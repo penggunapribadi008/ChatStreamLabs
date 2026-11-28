@@ -178,5 +178,34 @@
   } catch (_) { document.documentElement.classList.remove('js'); }
 })();
 </script>
+<script>
+/* Tombol Unduh: ambil rilis terbaru dari GitHub dan langsung unduh installer .exe-nya.
+   Kalau gagal (offline, batas API, JavaScript mati), tombol tetap membuka halaman rilis terbaru. */
+(function () {
+  try {
+    var links = [].slice.call(document.querySelectorAll('a[href$="/releases/latest"]'));
+    if (!links.length || !window.fetch) return;
+    fetch('https://api.github.com/repos/penggunapribadi008/ChatStreamLabs/releases?per_page=10', { headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (list) {
+        var rel = null, asset = null;
+        for (var i = 0; i < list.length && !asset; i++) {
+          if (list[i].draft) continue;
+          var as = list[i].assets || [];
+          for (var j = 0; j < as.length; j++) {
+            if (/\.exe$/i.test(as[j].name)) { rel = list[i]; asset = as[j]; break; }
+          }
+        }
+        if (!asset) return;
+        links.forEach(function (a) {
+          a.href = asset.browser_download_url;
+          a.setAttribute('download', asset.name);
+          a.title = 'Unduh ' + asset.name;
+        });
+      })
+      .catch(function () {});
+  } catch (_) {}
+})();
+</script>
 </body>
 </html>
