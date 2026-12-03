@@ -276,11 +276,15 @@ function ytTarget(s){s=(s||'').trim();let m;if(!s)return null;
   if(/^https?:\/\//i.test(s))return null; // link lain (bukan YouTube channel/video) tidak dikenali
   if(s.length>=2&&s.length<=100)return{name:s};return null;}
 function ytDec(x){try{return decodeURIComponent(x);}catch{return x;}}
-function ttTarget(s){const m=(s||'').trim().match(/tiktok\.com\/@([\w.]+)/)||(s||'').trim().match(/^@?([\w.]+)$/);return m?m[1]:null;}
+function ttTarget(s){s=(s||'').trim();const m=s.match(/tiktok\.com\/@([\w.]+)/i)||s.match(/^@?([\w.]+)$/);return m?m[1]:null;}
+// v1.1.17: pesan kalau isian bukan username (nama tampilan dengan spasi, link aneh): jelas apa yang harus diisi
+const BADUN={tiktok:'username tidak dikenali: isi @username TikTok (lihat di link tiktok.com/@...), bukan nama tampilan',twitch:'username tidak dikenali: isi nama dari link twitch.tv/NAMA, bukan nama tampilan',kick:'username tidak dikenali: isi nama dari link kick.com/NAMA, bukan nama tampilan'};
+// v1.1.17: jeda sebelum coba lagi makin lama kalau gagal terus (tidak membanjiri server / terkena batas): dasar, 2x, 4x, mentok 60 detik. n = jumlah gagal beruntun.
+const backoff=(n,base)=>Math.min(60000,base*Math.pow(2,Math.min(n,2)));
 
-function twTarget(s){s=(s||'').trim();const m=s.match(/twitch\.tv\/([A-Za-z0-9_]{3,25})/)||s.match(/^@?([A-Za-z0-9_]{3,25})$/);return m?m[1].toLowerCase():null;}
+function twTarget(s){s=(s||'').trim();const m=s.match(/twitch\.tv\/(?:(?:popout|moderator|embed|u)\/)*([A-Za-z0-9_]{3,25})/i)||s.match(/^[@#]?([A-Za-z0-9_]{3,25})$/); /* v1.1.17: link popout/moderator tidak lagi terbaca sebagai "popout" */return m?m[1].toLowerCase():null;}
 // slug Kick = nama pengguna huruf kecil dengan garis bawah diganti tanda hubung
-function kkTarget(s){s=(s||'').trim();const m=s.match(/kick\.com\/([A-Za-z0-9_\-]{3,25})/)||s.match(/^@?([A-Za-z0-9_\-]{3,25})$/);return m?m[1].toLowerCase().replace(/_/g,'-'):null;}
+function kkTarget(s){s=(s||'').trim();const m=s.match(/kick\.com\/(?:popout\/)?([A-Za-z0-9_\-]{3,25})/i)||s.match(/^@?([A-Za-z0-9_\-]{3,25})$/); /* v1.1.17: link popout */return m?m[1].toLowerCase().replace(/_/g,'-'):null;}
 
 let genY=0,genT=0,genW=0,genK=0,stopY=null,stopT=null,stopW=null,stopK=null,vyTimer=null,vwTimer=null,vkTimer=null;
 function stopAll(){
@@ -334,7 +338,7 @@ function startTT(){
   const my=++genT;if(stopT){stopT();stopT=null;}setViewers('tiktok',null);setLikes('tiktok',null);
   if(!isEn('tiktok'))return setStatus('tiktok','nonaktif');
   if(!cfg.tiktok)return setStatus('tiktok','belum diisi');
-  const user=ttTarget(cfg.tiktok);if(!user)return setStatus('tiktok','username tidak dikenali');
+  const user=ttTarget(cfg.tiktok);if(!user)return setStatus('tiktok',BADUN.tiktok);
   const w=connWorker();
   if(w){const myStop=()=>w.post({cmd:'stop',k:'tiktok'});stopT=myStop;w.post({cmd:'tt',user,my});return;}
   stopT=CONN.startTT(user,localApi(()=>my===genT,()=>{}))||null;
@@ -356,22 +360,28 @@ function startTW(){
   const my=++genW;if(stopW){stopW();stopW=null;}clearTimeout(vwTimer);setViewers('twitch',null);
   if(!isEn('twitch'))return setStatus('twitch','nonaktif');
   if(!cfg.twitch)return setStatus('twitch','belum diisi');
-  const login=twTarget(cfg.twitch);if(!login)return setStatus('twitch','username tidak dikenali');
+  const login=twTarget(cfg.twitch);if(!login)return setStatus('twitch',BADUN.twitch);
   let WS;try{WS=require('ws');}catch(e){return setStatus('twitch','modul gagal dimuat: '+String(e&&e.message||e).split('\n')[0]);}
+  let fails=0; // v1.1.17: gagal beruntun (jeda makin lama); reset saat berhasil JOIN
   const attempt=()=>{
     if(my!==genW)return;
-    let ws=null,dead=false;
-    const retry=msg=>{if(dead)return;dead=true;try{ws&&ws.close()}catch{}if(my!==genW)return;setViewers('twitch',null);setStatus('twitch',msg+' - coba lagi 10 detik');setTimeout(attempt,10000);};
-    stopW=()=>{dead=true;try{ws&&ws.close()}catch{}};
+    let ws=null,dead=false,opened=false,last=Date.now(),wd=null;
+    const stopWd=()=>{if(wd){clearInterval(wd);wd=null;}};
+    const retry=msg=>{if(dead)return;dead=true;stopWd();try{ws&&ws.close()}catch{}if(my!==genW)return;setViewers('twitch',null);const d=backoff(fails++,10000);setStatus('twitch',msg+' - coba lagi '+Math.round(d/1000)+' detik');setTimeout(attempt,d);};
+    stopW=()=>{dead=true;stopWd();try{ws&&ws.close()}catch{}};
     setStatus('twitch','menyambung...');
     try{ws=new WS('wss://irc-ws.chat.twitch.tv:443');}catch(e){return retry('gagal: '+(e&&e.message||e));}
-    ws.on('open',()=>{ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');ws.send('PASS SCHMOOPIIE');ws.send('NICK justinfan'+(10000+Math.floor(Math.random()*80000)));ws.send('JOIN #'+login);});
+    // v1.1.17: pengawas. Sambungan yang diam-diam mati (tanpa 'close') dulu tidak terdeteksi: chat berhenti tapi status tetap "terhubung".
+    //   Tidak ada kabar 4 menit = kirim PING; 7 menit = anggap putus dan sambung ulang. Belum terbuka dalam 20 detik = macet, ulangi.
+    wd=setInterval(()=>{const i=Date.now()-last;if(!opened&&i>20000)return retry('koneksi macet');if(i>420000)return retry('tidak ada kabar dari Twitch');if(i>240000){try{ws.send('PING :tmi.twitch.tv');}catch{}}},30000);if(wd.unref)wd.unref();
+    ws.on('open',()=>{opened=true;last=Date.now();ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');ws.send('PASS SCHMOOPIIE');ws.send('NICK justinfan'+(10000+Math.floor(Math.random()*80000)));ws.send('JOIN #'+login);});
     ws.on('message',raw=>{
+      last=Date.now();
       for(const line of String(raw).split('\r\n')){
         if(!line)continue;
         if(line.startsWith('PING')){try{ws.send('PONG'+line.slice(4));}catch{}continue;}
         const m=P.parseIrc(line);if(!m)continue;
-        if(m.cmd==='JOIN'){setStatus('twitch','terhubung');pollTW(login,my);continue;}
+        if(m.cmd==='JOIN'){fails=0;setStatus('twitch','terhubung');pollTW(login,my);continue;}
         if(m.cmd==='RECONNECT'){retry('Twitch meminta sambung ulang');return;}
         try{P.twitchLine(m).forEach(push);}catch(e){console.log('[twitch] '+(e&&e.message||e));}
       }
@@ -390,6 +400,11 @@ async function kickGet(url){
   if(hooks.netFetch){try{const r=await hooks.netFetch(url);if(r.status===200)return JSON.parse(r.text);err='HTTP '+r.status;}catch(e){err=String(e&&e.message||e);}}
   throw new Error(err);
 }
+// v1.1.17: ID chatroom Kick yang pernah berhasil diambil disimpan (kick-cache.json). API Kick dijaga Cloudflare dan kadang menolak (penyebab "kadang tersambung kadang tidak");
+//   dengan simpanan ini, sambung ulang setelah putus atau saat API menolak tetap jalan tanpa API.
+const KC=path.join(base,'kick-cache.json');let kickCache=read(KC,{});if(!kickCache||typeof kickCache!=='object'||Array.isArray(kickCache))kickCache={};
+const kickSave=()=>{try{fs.writeFileSync(KC,JSON.stringify(kickCache));}catch{}};
+const kickRemember=(slug,room,chan)=>{if(!room)return;const o=kickCache[slug];if(o&&o.room===room&&o.chan===chan)return;kickCache[slug]={room,chan};kickSave();};
 async function kickInfo(slug){
   let j;try{j=await kickGet('https://kick.com/api/v2/channels/'+slug);}catch{j=await kickGet('https://kick.com/api/v1/channels/'+slug);}
   return{room:j&&j.chatroom&&Number(j.chatroom.id)||0,channel:Number(j&&(j.id||(j.user&&j.user.id)))||0,viewers:j&&j.livestream?(Number(j.livestream.viewer_count)||0):null};
@@ -403,26 +418,34 @@ function startKK(){
   const my=++genK;if(stopK){stopK();stopK=null;}clearTimeout(vkTimer);setViewers('kick',null);
   if(!isEn('kick'))return setStatus('kick','nonaktif');
   if(!cfg.kick)return setStatus('kick','belum diisi');
-  const slug=kkTarget(cfg.kick);if(!slug)return setStatus('kick','username tidak dikenali');
+  const slug=kkTarget(cfg.kick);if(!slug)return setStatus('kick',BADUN.kick);
   let WS;try{WS=require('ws');}catch(e){return setStatus('kick','modul gagal dimuat: '+String(e&&e.message||e).split('\n')[0]);}
+  let fails=0; // v1.1.17: gagal beruntun (jeda makin lama); reset saat masuk chatroom
   const attempt=async()=>{
     if(my!==genK)return;
-    let ws=null,dead=false,room=Number(cfg.kickRoom)||0,chan=0;
-    const retry=msg=>{if(dead)return;dead=true;try{ws&&ws.close()}catch{}if(my!==genK)return;setViewers('kick',null);setStatus('kick',msg+' - coba lagi 15 detik');setTimeout(attempt,15000);};
-    stopK=()=>{dead=true;try{ws&&ws.close()}catch{}};
+    let ws=null,dead=false,room=Number(cfg.kickRoom)||0,chan=0,usedCache=false,connected=false,opened=false,last=Date.now(),t0=Date.now(),wd=null;
+    const stopWd=()=>{if(wd){clearInterval(wd);wd=null;}};
+    const retry=msg=>{if(dead)return;dead=true;stopWd();try{ws&&ws.close()}catch{}if(my!==genK)return;setViewers('kick',null);const d=backoff(fails++,15000);setStatus('kick',msg+' - coba lagi '+Math.round(d/1000)+' detik');setTimeout(attempt,d);};
+    stopK=()=>{dead=true;stopWd();try{ws&&ws.close()}catch{}};
     setStatus('kick','menyambung...');
-    try{const i=await kickInfo(slug);if(!room)room=i.room;chan=i.channel;}
-    catch(e){if(!room)return retry('gagal ambil info channel ('+(e&&e.message||e)+'); isi "ID chatroom Kick" manual di Koneksi bila terus begini');}
+    try{const i=await kickInfo(slug);if(!room)room=i.room;chan=i.channel;if(!(Number(cfg.kickRoom)||0))kickRemember(slug,room,chan);}
+    catch(e){if(!room){const c=kickCache[slug];if(c&&c.room){room=c.room;chan=c.chan||0;usedCache=true;console.log('[kick] API menolak ('+(e&&e.message||e)+'), memakai ID chatroom simpanan');}else return retry('gagal ambil info channel ('+(e&&e.message||e)+'); isi "ID chatroom Kick" manual di Koneksi bila terus begini');}}
     if(my!==genK||dead)return;
-    if(!room)return retry('channel Kick tidak ditemukan');
+    if(!room)return retry('channel tidak ketemu di Kick, cek username');
     try{ws=new WS('wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0&flash=false');}catch(e){return retry('gagal: '+(e&&e.message||e));}
     const seen=new Set();
+    // v1.1.17: pengawas (lihat Twitch). Pusher mengirim ping tiap ±2 menit: diam 4 menit = kirim ping sendiri, 6 menit = putus. Belum terbuka 20 detik atau belum masuk chatroom 25 detik = ulangi
+    //   (kalau yang dipakai ID simpanan dan tidak bisa masuk, simpanan itu dibuang supaya diambil ulang dari API).
+    t0=Date.now();last=t0;
+    wd=setInterval(()=>{const n=Date.now(),i=n-last;if(!opened&&n-t0>20000)return retry('koneksi macet');if(opened&&!connected&&n-t0>25000){if(usedCache){delete kickCache[slug];kickSave();}return retry('tidak bisa masuk chatroom Kick');}if(i>360000)return retry('tidak ada kabar dari Kick');if(i>240000){try{ws.send(JSON.stringify({event:'pusher:ping',data:{}}));}catch{}}},30000);if(wd.unref)wd.unref();
+    ws.on('open',()=>{opened=true;last=Date.now();});
     ws.on('message',raw=>{
+      last=Date.now();
       let f;try{f=JSON.parse(String(raw));}catch{return;}
       const ev=String(f.event||'');
       if(ev==='pusher:connection_established'){
         ['chatrooms.'+room+'.v2',...(chan?['channel.'+chan,'channel_'+chan]:[])].forEach(c=>ws.send(JSON.stringify({event:'pusher:subscribe',data:{auth:'',channel:c}})));
-      }else if(ev==='pusher_internal:subscription_succeeded'){if(/^chatrooms\.\d+\.v2$/.test(f.channel||'')){setStatus('kick','terhubung');pollKK(slug,my);}}
+      }else if(ev==='pusher_internal:subscription_succeeded'){if(/^chatrooms\.\d+\.v2$/.test(f.channel||'')){connected=true;fails=0;setStatus('kick','terhubung');pollKK(slug,my);}}
       else if(ev==='pusher:ping'){try{ws.send(JSON.stringify({event:'pusher:pong',data:{}}));}catch{}}
       else if(ev&&!ev.startsWith('pusher')){
         const key=ev+'|'+f.data;if(seen.has(key))return;seen.add(key);if(seen.size>200)seen.delete(seen.values().next().value);

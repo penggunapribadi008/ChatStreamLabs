@@ -107,7 +107,7 @@ function startYT(t,api){
 function startTT(user,api){
   likeTot=new Map();likeBuf=new Map();roomLikes=0; // v15.6.6: likeBuf live sebelumnya ikut dibuang. v15.5.3: total like per orang dihitung ulang untuk tiap live; v15.6.3: total like seluruh live juga
   let lib;try{lib=require('tiktok-live-connector');}catch(e){api.status('tiktok','modul gagal dimuat: '+String(e&&e.message||e).split('\n')[0]);return null;}
-  let stopped=false,cur=null;
+  let stopped=false,cur=null,fails=0; // v1.1.17: fails = gagal beruntun, jeda coba lagi 15 -> 30 -> 60 detik (dulu tetap 15; terlalu sering bisa memicu batas dari TikTok); reset saat tersambung
   const {TikTokLiveConnection,WebcastEvent,ControlEvent}=lib;
   const attempt=()=>{
     if(stopped||!api.alive())return;
@@ -129,7 +129,7 @@ function startTT(user,api){
       if(++lnone===3&&api.note){try{const d=r&&r.data&&typeof r.data==='object'?r.data:r||{};api.note('likes: info room TikTok tidak memuat jumlah like; field data = '+Object.keys(d).slice(0,40).join(',')+(d.stats&&typeof d.stats==='object'?' | stats = '+Object.keys(d.stats).slice(0,40).join(','):''));}catch{}}return false;};
     const pollOnce=()=>{if(dead||stopped||!api.alive()){stopPoll();return;}Promise.resolve().then(()=>c.fetchRoomInfo()).then(r=>{lfail=0;takeLikes(r);}).catch(e=>{if(lfail===0&&api.note)api.note('likes: fetchRoomInfo gagal: '+String(e&&e.message||e).slice(0,200));if(++lfail>=3)stopPoll();});};
     const startPoll=()=>{stopPoll();if(typeof c.fetchRoomInfo!=='function')return;lpoll=setInterval(pollOnce,45000);if(lpoll.unref)lpoll.unref();if(!synced){const t=setTimeout(pollOnce,3000);if(t.unref)t.unref();}};
-    const retry=msg=>{if(dead)return;dead=true;stopPoll();try{c.disconnect()}catch{}if(stopped||!api.alive())return;api.viewers('tiktok',null);api.status('tiktok',msg+' - coba lagi 15 detik');setTimeout(attempt,15000);};
+    const retry=msg=>{if(dead)return;dead=true;stopPoll();try{c.disconnect()}catch{}if(stopped||!api.alive())return;api.viewers('tiktok',null);const d=Math.min(60000,15000*Math.pow(2,Math.min(fails++,2)));api.status('tiktok',msg+' - coba lagi '+Math.round(d/1000)+' detik');setTimeout(attempt,d);};
     cur=()=>{dead=true;stopPoll();try{c.disconnect()}catch{}};
     c.on(WebcastEvent.CHAT,d=>{const u=d.user||{};api.push({p:'tiktok',name:u.nickname||u.displayId||u.uniqueId||'?',avatar:first(u),mod:!!(u.isModerator||u.isModeratorOfAnchor||(u.userAttr&&u.userAttr.isAdmin)),text:String(d.content??d.comment??'')});});
     // Semua handler aktivitas dibungkus safe(): bentuk payload bisa beda antar versi, dan tidak boleh sampai menjatuhkan aplikasi.
@@ -161,7 +161,7 @@ function startTT(user,api){
       const n=a.find(x=>x>0);if(n!==undefined)api.viewers('tiktok',n);else if(a.length)api.viewers('tiktok',0);}));
     c.on(ControlEvent.DISCONNECTED,()=>retry('terputus'));
     api.status('tiktok','menyambung...');
-    c.connect().then(st=>{api.status('tiktok','terhubung');if(api.likes&&!synced)api.likes('tiktok',roomLikes); // v15.6.6: setelah pindah live, total like tampil (0 dulu) dan melompat ke angka asli begitu didapat, tidak tertahan "-"
+    c.connect().then(st=>{fails=0;api.status('tiktok','terhubung');if(api.likes&&!synced)api.likes('tiktok',roomLikes); // v15.6.6: setelah pindah live, total like tampil (0 dulu) dan melompat ke angka asli begitu didapat, tidak tertahan "-"
       try{takeLikes((st&&st.roomInfo)||c.roomInfo);}catch{}startPoll();}).catch(e=>retry('gagal: '+(e&&e.message||e)));
   };attempt();
   return ()=>{stopped=true;if(cur)cur();};

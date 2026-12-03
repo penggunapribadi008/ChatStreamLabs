@@ -13,7 +13,11 @@
 ## Proyek
 Aplikasi Windows untuk streamer: chat YouTube, TikTok, Twitch, Kick jadi satu jendela (dock) + overlay OBS + Browser Dock (donasi) + laporan. Cangkang Tauri (Rust) + server Node (sidecar). Repo GitHub `penggunapribadi008/CLS-Tauri`.
 
-## Versi terakhir: 1.1.16 (2026-12-03)
+## Versi terakhir: 1.1.17 (2026-12-03)
+Yang diminta: perbaikan koneksi v1.1.15 juga untuk semua platform, bukan YouTube saja.
+Yang dikerjakan: TikTok, Twitch, Kick: jeda coba lagi makin lama (15/30/60 dtk), pengawas sambungan yang diam-diam mati (Twitch dan Kick: ping sendiri lalu sambung ulang), Kick menyimpan ID chatroom (`kick-cache.json`) kalau API menolak, link popout Twitch/Kick terbaca benar, pesan username salah lebih jelas. Nama tampilan tidak bisa dicari untuk TikTok/Twitch/Kick (hanya YouTube). Tes `test/net-test.js` lulus; belum diuji ke platform sungguhan dan Windows.
+
+## Versi 1.1.16 (2026-12-03)
 Yang diminta: rilis masih pra-rilis di GitHub tapi aplikasi sudah mendeteksi pembaruan.
 Yang dikerjakan: updater sekarang melewati pra-rilis; pembaruan baru muncul setelah rilis dijadikan rilis biasa (hapus centang pra-rilis). Aplikasi lama (<=1.1.15) masih membaca pra-rilis. Tes updater lulus; belum diuji di Windows/GitHub sungguhan.
 
@@ -28,7 +32,8 @@ Status: lolos tes Node (termasuk `test/yt-test.js`), BELUM diuji ke YouTube sung
 - 1.1.11: polish UI Dashboard (buang ciri AI), lalu perbaikan tab Laporan dan UI datar.
 - 1.1.15: perbaikan koneksi YouTube (lihat atas).
 - 1.1.16: updater tidak lagi membaca pra-rilis.
+- 1.1.17: perbaikan koneksi untuk TikTok, Twitch, Kick (lihat atas).
 
 ## Yang masih perlu dikonfirmasi Rama
-- Apakah YouTube sekarang stabil tersambung, dan channel tanpa username (isi ID `UC...`) sudah terbaca?
-- Kalau masih gagal: salin tulisan status YouTube di tab Koneksi dan baris `youtube:` dari `log.txt`.
+- Apakah YouTube, TikTok, Twitch, dan Kick sekarang stabil tersambung, dan channel YouTube tanpa username (isi ID `UC...`) sudah terbaca?
+- Kalau masih gagal: salin tulisan status platform itu di tab Koneksi dan baris terkait dari `log.txt`.
