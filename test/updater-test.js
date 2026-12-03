@@ -13,7 +13,7 @@ const srv=http.createServer((q,s)=>{
     if(mode==='nosha'||mode==='bad'||mode==='body')assets[1].digest=mode==='bad'?'sha256:'+'0'.repeat(64):undefined;
     // v1.1.8: rilis dibuat sebagai PRA-RILIS; daftar juga memuat draf (harus dilewati) dan rilis lama (harus kalah)
     const body=mode==='body'?'Catatan.\n\nSHA-256: '+sha+'\n':'';
-    const list=[{tag_name:'v9.9.9',draft:true,prerelease:false,assets},{tag_name:'v2.0.0',draft:false,prerelease:true,body,assets},{tag_name:'v1.0.0',draft:false,prerelease:false,assets:[]}];
+    const list=mode==='onlypre'?[{tag_name:'v3.0.0',draft:false,prerelease:true,assets}]:[{tag_name:'v9.9.9',draft:true,prerelease:false,assets},{tag_name:'v3.0.0',draft:false,prerelease:true,assets},{tag_name:'v2.0.0',draft:false,prerelease:false,body,assets},{tag_name:'v1.0.0',draft:false,prerelease:false,assets:[]}]; // v1.1.16: pra-rilis v3.0.0 dan draf v9.9.9 harus dilewati
     s.writeHead(200,{'content-type':'application/json'});return s.end(JSON.stringify(list));
   }
   if(q.url==='/dl/setup.exe'){s.writeHead(200,{'content-length':exe.length});return s.end(exe);}
@@ -29,7 +29,8 @@ srv.listen(0,'127.0.0.1',async()=>{
   r=await run(['check','o/r','2.0.1']);ck(r[0].status==='none','check: lokal lebih baru');
   r=await run(['check','o/priv','1.0.0']);ck(r[0].status==='none','check: repo private/404 = none');
   r=await run(['check','bukan repo','1.0.0']);ck(r[0].status==='error','check: nama repo tidak sah');
-  mode='digest';r=await run(['check','o/r','1.1.7']);ck(r[0].status==='available'&&r[0].version==='2.0.0'&&r[0].tag==='v2.0.0','check: pra-rilis terbaru terbaca, draf v9.9.9 dilewati');
+  mode='digest';r=await run(['check','o/r','1.1.7']);ck(r[0].status==='available'&&r[0].version==='2.0.0'&&r[0].tag==='v2.0.0','check: rilis biasa v2.0.0 terbaca; pra-rilis v3.0.0 dan draf v9.9.9 dilewati');
+  mode='onlypre';r=await run(['check','o/r','1.1.7']);ck(r[0].status==='none','check: kalau hanya ada pra-rilis = tidak ada pembaruan');mode='digest';
   mode='digest';r=await run(['download','o/r',tmp]);ck(r.some(x=>x.p>0&&x.p<100)||r.some(x=>x.p===100),'download: ada progres');
   ck(r[r.length-1].status==='done'&&fs.readFileSync(tmp).equals(exe),'download: digest cocok, berkas utuh');fs.unlinkSync(tmp);
   mode='shafile';r=await run(['download','o/r',tmp]);ck(r[r.length-1].status==='done','download: lewat berkas .sha256');fs.unlinkSync(tmp);

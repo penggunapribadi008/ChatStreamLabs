@@ -129,7 +129,8 @@ setInterval(()=>{if(since!=null&&!document.hidden)showSince();},1000);
 function showViewers(){showLikes();$('vy').textContent=fmt(viewers.youtube);$('vt').textContent=fmt(viewers.tiktok);$('vw').textContent=fmt(viewers.twitch);$('vk').textContent=fmt(viewers.kick);
   [['chy','youtube'],['cht','tiktok'],['chl','tiktok'],['cw','twitch'],['ck','kick']].forEach(([i,p])=>$(i).classList.toggle('off',!EN[p]));
   const a=PF4.filter(p=>EN[p]).map(k=>viewers[k]).filter(x=>x!=null);$('vs').textContent=a.length?fmt(a.reduce((x,y)=>x+y,0)):'-';}
-function stView(v){v=String(v||'-');if(/^terhubung/i.test(v))return['ok','Terhubung'];if(/not found|not online|isn't online|tidak ditemukan|offline/i.test(v))return['wait','Belum live, mencoba lagi'];if(/gagal|coba lagi/i.test(v))return['bad','Gagal tersambung, mencoba lagi'];return['',v.charAt(0).toUpperCase()+v.slice(1)];}
+function stView(v){v=String(v||'-');if(/^terhubung/i.test(v))return['ok','Terhubung'];if(/^(channel tidak ketemu|nama channel kembar|youtube minta persetujuan)/i.test(v))return['bad',v.replace(/ - coba lagi \d+ detik$/,'').replace(/^./,c=>c.toUpperCase())]; // v1.1.15: alasan jelas untuk isian channel yang salah (bukan "belum live")
+  if(/not found|not online|isn't online|tidak ditemukan|offline/i.test(v))return['wait','Belum live, mencoba lagi'];if(/gagal|coba lagi/i.test(v))return['bad','Gagal tersambung, mencoba lagi'];return['',v.charAt(0).toUpperCase()+v.slice(1)];}
 function showSt(s){status=s;PF4.forEach(k=>{const b=$('st_'+k);if(!b)return;b.textContent='';if(!EN[k])return;const [c,t]=stView(s[k]),v=document.createElement('span');v.className='sv'+(c?' '+c:'');v.textContent=t;b.appendChild(v);});showViewers();if(isDash)dashRender();}
 // dipanggil saat switch platform berubah (dan saat pertama dimuat)
 const fltIcon=p=>p==='all'?FLT_ALL:'<img src="'+PL[p]+'" alt="">';

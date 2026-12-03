@@ -3,6 +3,7 @@
 //   node updater.js download <pemilik/repo> <berkas-tujuan>
 // Keluaran: satu JSON per baris di stdout. Repo harus PUBLIC (tanpa token). Pemasangan TIDAK dilakukan di sini.
 // Keamanan: hanya aset *x64-setup.exe dari github.com; SHA-256 wajib cocok (dari 'digest' aset, berkas .sha256, atau baris "SHA-256: ..." di catatan rilis), kalau tidak berkas dihapus.
+// v1.1.16: pra-rilis TIDAK lagi dibaca (supaya bisa diuji dulu); hanya rilis biasa yang non-draf. Sisanya di bawah masih berlaku.
 // v1.1.8: rilis dibuat sebagai PRA-RILIS (prerelease) dan tanpa berkas .sha256, jadi: (1) yang dicari = rilis non-draf TERBARU dari daftar rilis (pra-rilis ikut), bukan /releases/latest (itu mengabaikan pra-rilis);
 //   (2) checksum diambil dari 'digest' aset (diisi GitHub sendiri), dengan cadangan baris SHA-256 di catatan rilis.
 'use strict';
@@ -38,7 +39,7 @@ async function latest(repo){
   const list=Array.isArray(g.json)?g.json:[];
   let best=null;
   for(const j of list){
-    if(!j||j.draft||!j.tag_name)continue; // draf dilewati; pra-rilis (prerelease) ikut dihitung
+    if(!j||j.draft||j.prerelease||!j.tag_name)continue; // v1.1.16: draf DAN pra-rilis dilewati; pembaruan baru muncul di aplikasi setelah rilis dijadikan rilis biasa (hapus centang pra-rilis di GitHub)
     const r=pick(j);
     if(r&&(!best||newer(r.tag,best.tag)))best=r;
   }

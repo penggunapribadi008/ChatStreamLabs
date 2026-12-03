@@ -1,0 +1,34 @@
+# KONTEKS-PROYEK — ChatStream Labs (Tauri)
+
+> Untuk Claude di chat baru: baca file ini dulu, lalu `HANDOFF.md` (rincian teknis, changelog, jebakan). Rama tidak perlu menjelaskan ulang.
+> Perbarui file ini di akhir setiap sesi kerja.
+
+## Siapa dan aturan kerja
+- Rama (bukan programmer), bahasa Indonesia santai, singkat, jujur soal mana yang sudah teruji dan belum.
+- Tiap update: kirim HANYA file yang berubah (jalur sama seperti di proyek, satu folder supaya tinggal ditimpa), bukan seluruh zip.
+- Jangan ubah, baca, atau sentuh apa pun di luar yang diminta.
+- Versi harus sama di semua tempat: `node scripts/version.js set x.y.z`.
+- Kode Rust tidak bisa dikompilasi di sandbox; JS bisa dites (`node test/*.js`).
+
+## Proyek
+Aplikasi Windows untuk streamer: chat YouTube, TikTok, Twitch, Kick jadi satu jendela (dock) + overlay OBS + Browser Dock (donasi) + laporan. Cangkang Tauri (Rust) + server Node (sidecar). Repo GitHub `penggunapribadi008/CLS-Tauri`.
+
+## Versi terakhir: 1.1.16 (2026-12-03)
+Yang diminta: rilis masih pra-rilis di GitHub tapi aplikasi sudah mendeteksi pembaruan.
+Yang dikerjakan: updater sekarang melewati pra-rilis; pembaruan baru muncul setelah rilis dijadikan rilis biasa (hapus centang pra-rilis). Aplikasi lama (<=1.1.15) masih membaca pra-rilis. Tes updater lulus; belum diuji di Windows/GitHub sungguhan.
+
+## Versi 1.1.15 (2026-12-03)
+Yang diminta: YouTube kadang tersambung kadang tidak; channel tanpa username (hanya ID `UC...` di URL) dan nama channel tidak terbaca.
+Yang dikerjakan: header browser untuk semua permintaan ke YouTube, pencarian ID live sendiri dengan cadangan, isian bisa berupa @handle / link channel / ID channel `UC...` / nama channel (dicari, hanya dipakai kalau persis sama), error sesaat tidak memutus sambungan, pesan status lebih jelas.
+Status: lolos tes Node (termasuk `test/yt-test.js`), BELUM diuji ke YouTube sungguhan dan di Windows.
+
+## Riwayat singkat
+- 1.1.7: pengaturan Chat Dock di Dashboard, Spatial UI jadi satu-satunya tema, "Pribadi" jadi "Monitor", dll.
+- 1.1.8 sampai 1.1.10: bingkai resize, Hadiah eksperimental, mata OBS per jendela, hotkey per Browser Dock.
+- 1.1.11: polish UI Dashboard (buang ciri AI), lalu perbaikan tab Laporan dan UI datar.
+- 1.1.15: perbaikan koneksi YouTube (lihat atas).
+- 1.1.16: updater tidak lagi membaca pra-rilis.
+
+## Yang masih perlu dikonfirmasi Rama
+- Apakah YouTube sekarang stabil tersambung, dan channel tanpa username (isi ID `UC...`) sudah terbaca?
+- Kalau masih gagal: salin tulisan status YouTube di tab Koneksi dan baris `youtube:` dari `log.txt`.

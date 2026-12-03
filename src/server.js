@@ -88,7 +88,7 @@ function preload(){
   return preloadP;
 }
 function chatUrl(p){
-  if(p==='youtube'){const t=ytTarget(cfg.youtube);if(!t)return '';if(t.liveId)return 'https://www.youtube.com/watch?v='+t.liveId;if(t.handle)return 'https://www.youtube.com/'+t.handle+'/live';if(t.channelId)return 'https://www.youtube.com/channel/'+t.channelId+'/live';return '';}
+  if(p==='youtube'){const t=ytTarget(cfg.youtube);if(!t)return '';if(t.liveId)return 'https://www.youtube.com/watch?v='+t.liveId;if(t.handle)return 'https://www.youtube.com/'+t.handle+'/live';if(t.channelId)return 'https://www.youtube.com/channel/'+t.channelId+'/live';if(t.legacy)return 'https://www.youtube.com/'+t.legacy+'/live';return '';}
   if(p==='twitch'){const u=twTarget(cfg.twitch);return u?'https://www.twitch.tv/popout/'+u+'/chat?popout=':'';}
   if(p==='kick'){const u=kkTarget(cfg.kick);return u?'https://kick.com/'+u:'';}
   const u=ttTarget(cfg.tiktok);return u?'https://www.tiktok.com/@'+u+'/live':'';}
@@ -262,11 +262,20 @@ function tryListen(p,left){
 tryListen(PORT,10);
 
 
-function ytTarget(s){s=(s||'').trim();let m;
-  if(m=s.match(/(?:v=|youtu\.be\/|\/live\/|\/shorts\/)([\w-]{11})/))return{liveId:m[1]};
-  if(m=s.match(/youtube\.com\/(@[\w.\-]+)/)||s.match(/^(@[\w.\-]+)$/))return{handle:m[1]};
-  if(m=s.match(/youtube\.com\/channel\/(UC[\w-]+)/))return{channelId:m[1]};
-  if(/^[\w.\-]{3,30}$/.test(s))return{handle:'@'+s};return null;}
+// v1.1.15: bentuk isian YouTube yang dikenali: link video/live, @handle, link channel (/channel/UC..., /@handle, /c/nama, /user/nama, boleh ada /live /streams di belakangnya),
+//   ID channel saja (UC + 22 karakter, mis. yang tertulis di URL channel tanpa username), kata biasa (dianggap handle), dan nama tampilan channel (ada spasi): dicari lewat pencarian YouTube di konektor.
+function ytTarget(s){s=(s||'').trim();let m;if(!s)return null;
+  if(m=s.match(/(?:[?&]v=|youtu\.be\/|\/live\/|\/shorts\/)([\w-]{11})(?![\w-])/))return{liveId:m[1]};
+  if(m=s.match(/youtube\.com\/channel\/(UC[\w-]{22})/i))return{channelId:m[1]};
+  if(m=s.match(/youtube\.com\/(@[^\s\/?#]+)/i))return{handle:ytDec(m[1])};
+  if(m=s.match(/youtube\.com\/c\/([^\s\/?#]+)/i))return{legacy:'c/'+ytDec(m[1])};
+  if(m=s.match(/youtube\.com\/user\/([^\s\/?#]+)/i))return{legacy:'user/'+ytDec(m[1])};
+  if(/^UC[\w-]{22}$/.test(s))return{channelId:s};
+  if(/^@[^\s\/?#]{2,}$/.test(s))return{handle:ytDec(s)};
+  if(/^[\w.\-\u00C0-\uFFFF]{3,40}$/.test(s))return{handle:'@'+s,alt:s}; // kata tunggal: coba sebagai handle dulu, kalau tidak ada dicari sebagai nama
+  if(/^https?:\/\//i.test(s))return null; // link lain (bukan YouTube channel/video) tidak dikenali
+  if(s.length>=2&&s.length<=100)return{name:s};return null;}
+function ytDec(x){try{return decodeURIComponent(x);}catch{return x;}}
 function ttTarget(s){const m=(s||'').trim().match(/tiktok\.com\/@([\w.]+)/)||(s||'').trim().match(/^@?([\w.]+)$/);return m?m[1]:null;}
 
 function twTarget(s){s=(s||'').trim();const m=s.match(/twitch\.tv\/([A-Za-z0-9_]{3,25})/)||s.match(/^@?([A-Za-z0-9_]{3,25})$/);return m?m[1].toLowerCase():null;}

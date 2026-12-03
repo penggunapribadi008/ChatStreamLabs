@@ -16,19 +16,90 @@ function likeAdd(api,name,n){likeBuf.set(name,(likeBuf.get(name)||0)+n);likeTot.
 const yImg=o=>{let u=String((o&&(o.url||(o.thumbnail&&o.thumbnail.url)))||'');if(u.startsWith('//'))u='https:'+u;return /^https:\/\//.test(u)?u:undefined;};
 // teks pesan + posisi emoji kustom ([mulai,akhir,url] dalam hitungan karakter, format yang sama dengan emote Twitch/Kick: fillText di app.js)
 function yMsg(c){let t='';const emo=[];for(const x of (c.message||[])){const s=String(x.text||x.emojiText||x.alt||''),u=(x&&x.isCustomEmoji)?yImg(x):undefined,a=Array.from(t).length;t+=s;if(u&&s)emo.push([a,a+Array.from(s).length,u]);}return{t,emo:emo.length?emo:undefined};}
+// v1.1.15: pencarian live YouTube yang lebih tahan banting.
+//   Masalah lama: pustaka youtube-chat mengambil halaman YouTube sebagai "axios" polos (tanpa User-Agent browser, bahasa, cookie persetujuan) dan hanya mengerti @handle / ID channel / ID video.
+//   Akibatnya kadang tersambung kadang tidak (YouTube kadang menjawab halaman lain), channel tanpa username (hanya ID UC...) dan nama tampilan channel tidak terbaca.
+//   Sekarang: (1) semua permintaan ke www.youtube.com (termasuk milik pustaka) memakai header browser; (2) ID live dicari sendiri dengan beberapa cara, hasilnya diberikan ke pustaka sebagai {liveId};
+//   (3) nama channel (mis. "Mori Calliope Ch. hololive") dicari lewat pencarian YouTube dan hanya dipakai kalau judul channel PERSIS sama (supaya tidak nyasar ke channel orang lain);
+//   (4) error sesaat saat chat berjalan tidak lagi langsung memutus sambungan.
+const YUA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+let ytAx;
+function ytHttp(){
+  if(ytAx!==undefined)return ytAx;
+  try{ytAx=require('axios');}catch{ytAx=null;return ytAx;}
+  try{ytAx.interceptors.request.use(c=>{try{if(/^https:\/\/www\.youtube\.com\//.test(String(c.url||''))){const h=c.headers,set=(k,v)=>{if(h&&typeof h.set==='function')h.set(k,v,false);else if(h&&!h[k])h[k]=v;};set('User-Agent',YUA);set('Accept-Language','en-US,en;q=0.9');set('Cookie','CONSENT=YES+1; SOCS=CAI');}}catch{}return c;});}catch{}
+  return ytAx;
+}
+const yEnc=encodeURIComponent,yNorm=x=>String(x||'').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
+// ID video live dari isi halaman .../live atau /watch. Hanya menolak kalau ADA tanda jelas bukan live (tayang ulang / belum mulai); tanda "live" yang hilang dari markup YouTube tidak boleh membuat gagal.
+function ytLiveId(h){
+  h=String(h||'');
+  const m=h.match(/<link\s+rel=["']canonical["']\s+href=["']https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})["']/i)||h.match(/<meta\s+property=["']og:url["']\s+content=["']https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})["']/i)||h.match(/"videoDetails":\{"videoId":"([\w-]{11})"/);
+  if(!m)return null;
+  if(/["']isReplay["']\s*:\s*true/.test(h)||/["']isLiveNow["']\s*:\s*false/.test(h)||/["']isUpcoming["']\s*:\s*true/.test(h))return null;
+  return m[1];
+}
+// daftar channel dari halaman hasil pencarian: [{id,title,handle}]
+function ytChannels(h){
+  const out=[],m=String(h||'').match(/var ytInitialData\s*=\s*(\{[\s\S]+?\});\s*<\/script>/)||String(h||'').match(/ytInitialData["']?\]?\s*=\s*(\{[\s\S]+?\});\s*<\/script>/);
+  if(!m)return out;let j;try{j=JSON.parse(m[1]);}catch{return out;}
+  const txt=t=>t?(t.simpleText||(t.runs||[]).map(r=>r.text).join('')):'';
+  const walk=(o,d)=>{if(!o||typeof o!=='object'||d>14)return;
+    if(o.channelRenderer&&o.channelRenderer.channelId){const c=o.channelRenderer,be=c.navigationEndpoint&&c.navigationEndpoint.browseEndpoint;out.push({id:c.channelId,title:txt(c.title),handle:(be&&be.canonicalBaseUrl)||''});return;}
+    for(const k in o)walk(o[k],d+1);};
+  walk(j,0);return out;
+}
+async function ytSearchChannel(get,q){
+  const r=await get('https://www.youtube.com/results?search_query='+yEnc(q)+'&sp=EgIQAg%253D%253D');
+  if(r.status!==200)return{err:'pencarian YouTube menjawab '+r.status};
+  const L=ytChannels(r.data),n=yNorm(q),hq=n.startsWith('@')?n:'@'+n.replace(/\s/g,'');
+  const hit=L.filter(c=>yNorm(c.title)===n||yNorm(decodeURIComponent((c.handle||'').replace(/^\//,'')))===hq);
+  if(hit.length===1)return{id:hit[0].id};
+  if(hit.length>1)return{err:'nama channel kembar ('+hit.length+' channel), pakai ID channel UC... dari URL'};
+  return{err:L.length?'channel tidak ketemu dengan nama persis "'+q+'", pakai link atau ID channel (UC...)':'channel tidak ketemu: "'+q+'" (pencarian kosong), pakai link atau ID channel (UC...)'};
+}
+// target: {liveId}|{channelId}|{handle[,alt]}|{legacy}|{name}. Hasil: {id} (video live) | {err,soft?,hard?}. memo.cid = ID channel yang sudah ditemukan lewat nama (tidak dicari ulang tiap percobaan).
+async function ytFind(t,memo,note){
+  if(t.liveId)return{id:t.liveId};
+  const H=ytHttp();if(!H)return{err:'modul axios tidak tersedia'};
+  const get=url=>H.get(url,{timeout:15000,responseType:'text',transformResponse:[x=>x],validateStatus:()=>true,maxRedirects:5});
+  let path=memo.cid?'/channel/'+memo.cid:t.channelId?'/channel/'+t.channelId:t.handle?'/@'+yEnc(String(t.handle).replace(/^@/,'')):t.legacy?'/'+t.legacy.split('/').map(yEnc).join('/'):'';
+  if(path){
+    const r=await get('https://www.youtube.com'+path+'/live');
+    if(r.status===404){if(!(t.alt||t.name)||memo.cid)return{err:'channel tidak ketemu, cek username / link / ID channel',hard:true};path='';}
+    else if(r.status>=400)return{err:'YouTube menjawab '+r.status};
+    else{
+      const h=String(r.data||'');
+      if(/consent\.youtube\.com/.test(String((r.request&&r.request.res&&r.request.res.responseUrl)||''))||/action=["']https:\/\/consent\.youtube\.com/.test(h))return{err:'YouTube minta persetujuan cookie dulu (coba buka youtube.com di browser)'};
+      const id=ytLiveId(h);if(id)return{id};
+      if(note&&!memo.noted){memo.noted=true;note('youtube: halaman '+path+'/live terbuka tapi tidak ada live ('+h.length+' karakter)');}
+      return{err:'belum live (offline)',soft:true};
+    }
+  }
+  const q=t.name||t.alt,f=await ytSearchChannel(get,q);
+  if(f.err)return{err:f.err,hard:true};
+  memo.cid=f.id;if(note)note('youtube: nama "'+q+'" -> channel '+f.id);
+  return ytFind(t,memo,note);
+}
 function startYT(t,api){
   let LiveChat;try{({LiveChat}=require('youtube-chat'));}catch(e){api.status('youtube','modul gagal dimuat: '+String(e&&e.message||e).split('\n')[0]);return null;}
-  let stopped=false,cur=null;
-  const attempt=()=>{
+  ytHttp(); // pasang header browser sebelum pustaka dipakai
+  let stopped=false,cur=null;const memo={};
+  const attempt=async()=>{
     if(stopped||!api.alive())return;
-    const lc=new LiveChat(t);let dead=false;
-    const retry=msg=>{if(dead)return;dead=true;try{lc.stop()}catch{}if(stopped||!api.alive())return;api.status('youtube',msg+' - coba lagi 15 detik');setTimeout(attempt,15000);};
-    cur=()=>{dead=true;try{lc.stop()}catch{}};
-    lc.on('start',id=>{if(id)api.live(id);api.status('youtube','terhubung');});
-    lc.on('chat',c=>api.push({p:'youtube',member:!!c.isMembership,newMember:!!(c.isMembership&&!c.superchat&&!(c.message||[]).some(x=>String(x.text||x.emojiText||x.alt||'').trim())),sticker:!!(c.superchat&&c.superchat.sticker),stk:yImg(c.superchat&&c.superchat.sticker),mbd:yImg(c.author&&c.author.badge&&c.author.badge.thumbnail),emo:yMsg(c).emo,sc:c.superchat?{amount:String(c.superchat.amount||''),color:/^#?[0-9a-f]{6}$/i.test(c.superchat.color||'')?('#'+String(c.superchat.color).replace('#','')):'#ffca28'}:undefined,name:c.author.name,avatar:(c.author.thumbnail&&c.author.thumbnail.url)||'',mod:!!c.isModerator,owner:!!c.isOwner,text:yMsg(c).t||((c.superchat&&c.superchat.sticker)?'[Super Sticker]':'')}));
-    lc.on('error',e=>retry('gagal: '+(e&&e.message||e)));
-    lc.on('end',()=>retry('live berakhir/terputus'));
+    let dead=false,started=false,errs=[],lc=null;
+    const retry=(msg,ms)=>{if(dead)return;dead=true;try{lc&&lc.stop()}catch{}if(stopped||!api.alive())return;ms=ms||15000;api.status('youtube',msg+' - coba lagi '+Math.round(ms/1000)+' detik');setTimeout(attempt,ms);};
+    cur=()=>{dead=true;try{lc&&lc.stop()}catch{}};
     api.status('youtube','menyambung...');
+    let f;try{f=await ytFind(t,memo,api.note);}catch(e){f={err:'gagal: '+String(e&&e.message||e).split('\n')[0]};}
+    if(stopped||!api.alive()||dead)return;
+    if(f.err)return retry(f.err,f.hard?60000:15000);
+    try{lc=new LiveChat({liveId:f.id});}catch(e){return retry('gagal: '+(e&&e.message||e));}
+    lc.on('start',id=>{started=true;if(id)api.live(id);api.status('youtube','terhubung');});
+    lc.on('chat',c=>api.push({p:'youtube',member:!!c.isMembership,newMember:!!(c.isMembership&&!c.superchat&&!(c.message||[]).some(x=>String(x.text||x.emojiText||x.alt||'').trim())),sticker:!!(c.superchat&&c.superchat.sticker),stk:yImg(c.superchat&&c.superchat.sticker),mbd:yImg(c.author&&c.author.badge&&c.author.badge.thumbnail),emo:yMsg(c).emo,sc:c.superchat?{amount:String(c.superchat.amount||''),color:/^#?[0-9a-f]{6}$/i.test(c.superchat.color||'')?('#'+String(c.superchat.color).replace('#','')):'#ffca28'}:undefined,name:c.author.name,avatar:(c.author.thumbnail&&c.author.thumbnail.url)||'',mod:!!c.isModerator,owner:!!c.isOwner,text:yMsg(c).t||((c.superchat&&c.superchat.sticker)?'[Super Sticker]':'')}));
+    // v1.1.15: sebelum "start" satu error = gagal. Sesudah tersambung, error sesaat (sinyal putus 1-2 detik) diabaikan; baru dianggap putus kalau 6 error dalam 20 detik (mis. live sudah berakhir).
+    lc.on('error',e=>{const msg='gagal: '+(e&&e.message||e);if(!started)return retry(msg);const n=Date.now();errs=errs.filter(x=>n-x<20000);errs.push(n);if(errs.length>=6)retry(msg+' (berulang)');});
+    lc.on('end',()=>retry('live berakhir/terputus'));
     lc.start().then(ok=>{if(!ok)retry('live tidak ditemukan (sudah mulai?)');}).catch(e=>retry('gagal: '+(e&&e.message||e)));
   };attempt();
   return ()=>{stopped=true;if(cur)cur();};
@@ -95,4 +166,4 @@ function startTT(user,api){
   };attempt();
   return ()=>{stopped=true;if(cur)cur();};
 }
-module.exports={startYT,startTT};
+module.exports={startYT,startTT,ytFind,ytLiveId,ytChannels};
