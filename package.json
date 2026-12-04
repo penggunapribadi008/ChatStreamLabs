@@ -1,6 +1,6 @@
 {
   "name": "chatstream-labs",
-  "version": "1.1.17",
+  "version": "1.1.18",
   "description": "ChatStream Labs",
   "private": true,
   "main": "build/main.js",

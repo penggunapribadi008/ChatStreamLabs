@@ -1731,7 +1731,7 @@ fn update_flow_inner(app: &AppHandle, manual: bool, on_pct: &dyn Fn(i64)) -> Str
     let fail = |msg: &str| -> String {
         log(app, &format!("update: {}", msg));
         if manual {
-            app.dialog().message(format!("Pembaruan gagal: {}", msg)).title("Update").blocking_show();
+            app.dialog().message(format!("Pembaruan gagal: {}", msg)).title("Pembaruan").blocking_show();
             "error".to_string()
         } else {
             "none".to_string()
@@ -1759,15 +1759,15 @@ fn update_flow_inner(app: &AppHandle, manual: bool, on_pct: &dyn Fn(i64)) -> Str
     let yes = app
         .dialog()
         .message(format!("Versi baru v{} tersedia.\n\nKamu memakai v{}.", nv, ver))
-        .title("Update")
-        .buttons(MessageDialogButtons::OkCancelCustom("Update Now".into(), "Later".into()))
+        .title("Pembaruan")
+        .buttons(MessageDialogButtons::OkCancelCustom("Perbarui sekarang".into(), "Nanti".into()))
         .blocking_show();
     if !yes {
         // Pertanyaan kedua (dialog Tauri hanya punya 2 tombol): abaikan versi ini selamanya, atau tanya lagi saat aplikasi dibuka berikutnya.
         let ignore = app
             .dialog()
-            .message(format!("Abaikan v{}?\n\n\"Abaikan\" = tidak ditanya lagi untuk versi ini (tombol Cek Update tetap menanyakannya).", nv))
-            .title("Update")
+            .message(format!("Abaikan v{}?\n\n\"Abaikan\" = tidak ditanya lagi untuk versi ini (tombol Cek pembaruan tetap menanyakannya).", nv))
+            .title("Pembaruan")
             .buttons(MessageDialogButtons::OkCancelCustom("Abaikan".into(), "Ingatkan nanti".into()))
             .blocking_show();
         if ignore {

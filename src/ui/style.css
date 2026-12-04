@@ -1,15 +1,16 @@
-/* Hallmark · checked: 2026-11-23 · genre: modern-minimal (inferred)
- * floor: 0 FAIL · fixed: 17 (4, 10a, 19, 26a, 26b, 27, 30a, 34, 38i, 38iii, 39a, 39b, 40, 41, 48, 63, 67) · structural: none printed (app scope)
+/* Hallmark · checked: 2026-12-04 · genre: modern-minimal (inferred)
+ * floor: 0 FAIL · fixed: 20 (4, 7b, 10a, 19, 26a, 26b, 27, 30a, 34, 38i, 38iii, 39a, 39b, 40, 41, 48, 63, 67) · structural: none printed (app scope)
  * built: the project · redesign: polish · v2.0.0 */
 /* Hallmark · dismissed 3 · the side stripe marks a Super Chat or a highlighted message in the chat list, a colour code per message and not the edge of a card */
 /* Hallmark · dismissed 49 · the platform buttons are deliberate two-line cards, a name above its one-line summary, in a window that has a fixed minimum width */
 /* Hallmark · answered F7 · fields, selects, platform buttons and tabs share one control recipe on purpose, so every control in the dashboard reads as a control */
 /* Hallmark · answered F21 · the dialogs open over the dashboard and their title is a modal heading, not part of the page outline */
 :root{--fs:16px;--fsn:16px;--fst:16px;--bg:.9;--gap:12px;--cbg:transparent;
---base:14,18,20;--winbg:#0e1214;--card-bg:#151b1f;--sh-card:none;--blur:none;--line:#26323a;--ctl-bg:#0b0f11;--ctl-line:#26323a;--sh-in:none;--sh-btn:none;--rad:14px;--rad-c:10px;
---text:#e8eef0;--muted:#8ea1ab;--acc:#ff7a3d;--acc-t:#1a0e08;--acc2:#35d0ba;--bad:#ff6b6b;--good:#3ecf8e;--yc:#ff8f8a;--tcl:#6fe3ee;--wc:#b794ff;--kc:#53fc18;--btn2:#232d33;
+--flat-win:#0e1214;--flat-card:#151b1f;--flat-line:#26323a;--flat-ctl:#0b0f11;--flat-btn:#232d33;--flat-off:#5a6770;
+--base:14,18,20;--winbg:var(--flat-win);--card-bg:var(--flat-card);--sh-card:none;--blur:none;--line:var(--flat-line);--ctl-bg:var(--flat-ctl);--ctl-line:var(--flat-line);--sh-in:none;--sh-btn:none;--rad:14px;--rad-c:10px;
+--text:#e8eef0;--muted:#8ea1ab;--acc:#ff7a3d;--acc-t:#1a0e08;--acc2:#35d0ba;--bad:#ff6b6b;--good:#3ecf8e;--yc:#ff8f8a;--tcl:#6fe3ee;--wc:#b794ff;--kc:#53fc18;--btn2:var(--flat-btn);--on-danger:#fff4f2;--fs-xs:12px;--fs-sm:13px;--fs-md:15px;--fs-lg:18px;--dur-micro:.12s;--dur-short:.18s;
 --font-ui:'Segoe UI',system-ui,sans-serif;--font-mono:Consolas,Menlo,monospace;--font-emoji:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif;
---black:#000;--black-a40:rgba(0,0,0,.4);--black-a45:rgba(0,0,0,.45);--black-a50:rgba(0,0,0,.5);--black-a53:#0008;--black-a55:rgba(0,0,0,.55);--black-a67:#000a;--c-0d0e12:#0d0e12;--c-101114:#101114;--c-12181c:#12181c;--c-14141c:#14141c;--c-1a1405:#1a1405;--c-1b2329:#1b2329;--c-1c1c25:#1c1c25;--c-1d2a31:#1d2a31;--c-1f6f4a:#1f6f4a;--c-1f7a3a:#1f7a3a;--c-24262f:#24262f;--c-2a2a35:#2a2a35;--c-2f3747:#2f3747;--c-33414a:#33414a;--c-343a4c:#343a4c;--c-3a3d4a:#3a3d4a;--c-3b3b52:#3b3b52;--c-59647a:#59647a;--c-5e84f1:#5e84f1;--c-a3a6b3:#a3a6b3;--c-a8741a:#a8741a;--c-b0306f:#b0306f;--c-b4b4c8:#b4b4c8;--c-c9d3da:#c9d3da;--c-e8eef0:#e8eef0;--c-f5f5f7:#f5f5f7;--c-ff4d6d:#ff4d6d;--c-ffca28:#ffca28;--c-rgba-11-15-17-94:rgba(11,15,17,.94);--c-rgba-15-15-22-92:rgba(15,15,22,.92);--c-rgba-170-34-34-94:rgba(170,34,34,.94);--c-rgba-70-74-88-42:rgba(70,74,88,.42);--danger:#d03a33;--grey-a14:rgba(127,127,127,.14);--grey-a20:rgba(127,127,127,.2);--st-bad:#f87171;--st-ok:#4ade80;--st-warn:#fbbf24;--white:#fff;--white-a08:rgba(255,255,255,.08);--white-a10:rgba(255,255,255,.1);--white-a12:rgba(255,255,255,.12);--white-a14:rgba(255,255,255,.14);--white-a20:rgba(255,255,255,.2);--white-a40:rgba(255,255,255,.4);--white-a80:rgba(255,255,255,.8)}
+--black:#000;--black-a40:rgba(0,0,0,.4);--black-a45:rgba(0,0,0,.45);--black-a50:rgba(0,0,0,.5);--black-a53:#0008;--black-a55:rgba(0,0,0,.55);--black-a67:#000a;--c-0d0e12:#0d0e12;--c-101114:#101114;--c-12181c:#12181c;--c-14141c:#14141c;--c-1a1405:#1a1405;--c-1b2329:#1b2329;--c-1c1c25:#1c1c25;--c-1d2a31:#1d2a31;--c-1f6f4a:#1f6f4a;--c-1f7a3a:#1f7a3a;--c-24262f:#24262f;--c-2a2a35:#2a2a35;--c-2f3747:#2f3747;--c-33414a:#33414a;--c-343a4c:#343a4c;--c-3a3d4a:#3a3d4a;--c-3b3b52:#3b3b52;--c-59647a:#59647a;--c-5e84f1:#5e84f1;--c-a3a6b3:#a3a6b3;--c-a8741a:#a8741a;--c-b0306f:#b0306f;--c-b4b4c8:#b4b4c8;--c-c9d3da:#c9d3da;--c-e8eef0:#e8eef0;--c-f5f5f7:#f5f5f7;--c-ff4d6d:#ff4d6d;--c-ffca28:#ffca28;--c-rgba-11-15-17-94:rgba(11,15,17,.94);--c-rgba-15-15-22-92:rgba(15,15,22,.92);--c-rgba-170-34-34-94:rgba(170,34,34,.94);--c-rgba-70-74-88-42:rgba(70,74,88,.42);--danger:#d03a33;--grey-a14:rgba(127,127,127,.14);--grey-a20:rgba(127,127,127,.2);--st-bad:#f87171;--st-ok:#4ade80;--st-warn:#fbbf24;--white:#f6f9fa;--white-a08:rgba(255,255,255,.08);--white-a10:rgba(255,255,255,.1);--white-a12:rgba(255,255,255,.12);--white-a14:rgba(255,255,255,.14);--white-a20:rgba(255,255,255,.2);--white-a40:rgba(255,255,255,.4);--white-a80:rgba(255,255,255,.8)}
 *{box-sizing:border-box;scrollbar-width:none;-webkit-user-select:none;user-select:none}
 /* Hanya jendela aplikasi yang menghilangkan garis fokus. Overlay TIDAK boleh: CSS buatan pengguna (mis. jahitan putus-putus lewat outline) harus tampil apa adanya. */
 body:not(.overlay) *{outline:none}
@@ -28,7 +29,7 @@ body.preview{background:repeating-conic-gradient(var(--c-2a2a35) 0 25%,var(--c-1
 body.settings #tb,body.tplwin #tb,body.addwin #tb,body.reportwin #tb,body.donatewin #tb{display:flex}
 #tb .ttl{display:flex;align-items:center;gap:8px;font:600 12px var(--font-ui);color:var(--muted)}#tb .ttl img{width:16px;height:16px}
 #tb .wb{width:46px;height:34px;border:0;background:transparent;color:var(--text);cursor:pointer;font-size:14px;-webkit-app-region:no-drag}
-#tb .wb:hover{background:var(--grey-a20)}#tb .wb.x:hover{background:var(--danger);color:var(--white)}
+#tb .wb:hover{background:var(--grey-a20)}#tb .wb.x:hover{background:var(--danger);color:var(--on-danger)}
 /* header penonton */
 #top{display:none;flex:none;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;background:var(--card-bg);border-bottom:1px solid var(--line);backdrop-filter:var(--blur)}
 body.sv #top{display:flex}
@@ -159,8 +160,8 @@ body.addwin #addwin{display:flex;position:absolute;inset:34px 0 0 0;flex-directi
 .pane{display:none}.pane.on{display:flex;flex-direction:column;flex:1;padding-top:14px}.pane>.card{flex:none}
 .card,.tcard{background:var(--card-bg);border:1px solid var(--line);border-radius:var(--rad);box-shadow:var(--sh-card);backdrop-filter:var(--blur);color:var(--text)}
 .card{padding:16px;margin-bottom:14px}
-.card h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--muted)}
-#panel label,#addwin label,#dnModal label,#cdModal label{display:flex;justify-content:space-between;margin:12px 0 5px;color:var(--muted);font-size:12px}
+.card h3{margin:0 0 10px;font-size:var(--fs-sm);font-weight:600;color:var(--text)}
+#panel label,#addwin label,#dnModal label,#cdModal label{display:flex;justify-content:space-between;margin:12px 0 6px;color:var(--muted);font-size:var(--fs-sm)}
 #panel label b,#dnModal label b,#cdModal label b{color:var(--text);font-weight:600}
 #panel input[type=text],#panel input[type=number],#panel select,#cdModal select,#dnModal input[type=text],#addwin input[type=text],#addwin textarea{width:100%;height:38px;background:var(--ctl-bg);border:1px solid color-mix(in srgb,var(--muted) 62%,var(--ctl-bg));box-shadow:var(--sh-in);border-radius:var(--rad-c);padding:0 11px;color:var(--text);font:inherit}
 #panel select option,#cdModal select option{background:var(--c-1b2329);color:var(--c-e8eef0)}
@@ -169,12 +170,16 @@ body.addwin #addwin{display:flex;position:absolute;inset:34px 0 0 0;flex-directi
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;cursor:pointer;margin:0;touch-action:none}
 input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:6px;background:linear-gradient(90deg,var(--acc) var(--pct,50%),var(--ctl-bg) var(--pct,50%));box-shadow:var(--sh-in);border:1px solid var(--ctl-line)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--acc);border:3px solid var(--winbg);box-shadow:0 1px 6px var(--black-a45)}
-body:not(.overlay) .row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:9px 0;padding:2px 0;font-size:13px}body:not(.overlay) .row input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc)}
+body:not(.overlay) .row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0;padding:4px 0;font-size:var(--fs-sm)}body:not(.overlay) .row input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;flex:none;width:40px;height:24px;margin:0;border-radius:99px;background:var(--btn2);border:1px solid color-mix(in srgb,var(--muted) 62%,var(--ctl-bg));cursor:pointer;transition:background var(--dur-short),border-color var(--dur-short)}
+body:not(.overlay) .row input[type=checkbox]::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:transform var(--dur-short),background var(--dur-short)}
+body:not(.overlay) .row input[type=checkbox]:checked{background:var(--acc);border-color:var(--acc)}
+body:not(.overlay) .row input[type=checkbox]:checked::after{transform:translateX(16px);background:var(--acc-t)}
+body:not(.overlay) .row input[type=checkbox]:disabled{cursor:not-allowed;background:var(--btn2);border-color:var(--ctl-line)}body:not(.overlay) .row input[type=checkbox]:disabled::after{background:var(--flat-off)}
 .btn{white-space:nowrap;border:0;border-radius:var(--rad-c);height:38px;padding:0 14px;color:var(--text);cursor:pointer;font:700 13px var(--font-ui);flex:1;transition:filter .15s;box-shadow:var(--sh-btn)}.btn:hover{filter:brightness(1.12)}.btn.sm{height:34px;flex:none}
-.b1{background:var(--acc);color:var(--acc-t)}.b2{background:var(--danger);color:var(--white)}.b3{background:transparent;border:1px solid var(--acc);color:var(--text);box-shadow:none}.b4{background:var(--btn2)}
+.b1{background:var(--acc);color:var(--acc-t)}.b2{background:transparent;border:1px solid var(--st-bad);color:var(--st-bad);box-shadow:none}.b2:hover{background:var(--danger);border-color:var(--danger);color:var(--on-danger);filter:none}.b3{background:transparent;border:1px solid var(--acc);color:var(--text);box-shadow:none}.b4{background:var(--btn2)}
 .btns{display:flex;gap:8px;margin-top:10px}
 .bar{position:sticky;bottom:0;margin:auto -18px 0;padding:14px 18px;display:flex;gap:8px;flex:none;background:var(--winbg);border-top:1px solid var(--line);backdrop-filter:var(--blur)}
-.hint{font-size:12px;color:var(--muted);line-height:1.55;margin:6px 0}.dim{color:var(--muted);font-size:12px}
+.hint{font-size:var(--fs-sm);color:var(--muted);line-height:1.55;margin:6px 0}.dim{color:var(--muted);font-size:12px}
 #st{font-size:12px;line-height:1.6;color:var(--muted);margin-top:8px;white-space:pre-line}
 .acc{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}.acc img{width:16px;height:16px;vertical-align:-3px;margin-right:4px}.ok{color:var(--good)}.no{color:var(--bad)}
 .g2{display:flex;gap:8px}#obsmsg{margin-top:8px}
@@ -194,7 +199,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600;font-size:13px}
 .tcard .tf b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag2{font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--btn2);color:var(--muted);flex:none}
 .tcard.cu{cursor:pointer}.tcard.cu:hover{border-color:var(--acc)}
-.tcard .del{border:0;border-radius:8px;background:var(--danger);color:var(--white);font:700 12px var(--font-ui);padding:6px 10px;cursor:pointer;flex:none}
+.tcard .del{border:0;border-radius:8px;background:var(--danger);color:var(--on-danger);font:700 12px var(--font-ui);padding:6px 10px;cursor:pointer;flex:none}
 #addwin .cols{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;flex:1;min-height:0}
 #addwin .colL{display:flex;flex-direction:column;min-height:0}
 #addwin .colR{display:flex;flex-direction:column;min-height:0}
@@ -291,7 +296,7 @@ body.reportwin #rep{display:flex;flex-direction:column;position:absolute;inset:3
 .seg button:last-child{border-right:0}.seg button:hover{color:var(--text);background:var(--grey-a14)}
 .seg button.on{background:var(--btn2);color:var(--text);box-shadow:inset 0 -2px 0 var(--pc,var(--text))}
 .seg [data-f=y]{--pc:var(--yc)}.seg [data-f=t]{--pc:var(--tcl)}.seg [data-f=w]{--pc:var(--wc)}.seg [data-f=k]{--pc:var(--kc)}
-.btn:disabled{opacity:.45;cursor:default;filter:none}
+.btn:disabled,.btn:disabled:hover{background:var(--btn2);color:var(--muted);border:1px solid var(--ctl-line);box-shadow:none;cursor:not-allowed;filter:none}
 /* dialog Mulai sesi baru / Hapus sesi (di dalam aplikasi, bukan confirm() bawaan) */
 .rdbox{max-width:420px}.rdbox p{margin:6px 0;font-size:13px;line-height:1.55;color:var(--muted)}.rdbox .rdt{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
 .rdbox .btns{justify-content:flex-end;flex-wrap:wrap;margin-top:14px}.rdbox .btns .btn{flex:none;min-width:96px}
@@ -301,7 +306,7 @@ body.reportwin #rep{display:flex;flex-direction:column;position:absolute;inset:3
 .rg{display:grid;gap:14px}.rg4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.rg2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
 #rbody .card{margin:0}.kpi .lb{font-size:12px;color:var(--muted)}.kpi .vl{font-size:30px;font-weight:700;margin:4px 0 2px;line-height:1.1}.kpi .sb2{font-size:12px;color:var(--muted);line-height:1.5}
 .dy{color:var(--yc)}.dt{color:var(--tcl)}.dw{color:var(--wc)}.dk{color:var(--kc)}
-.kkopt{margin:10px 0 2px}.kkopt summary{cursor:pointer;font-size:12px;color:var(--muted)}.kkopt input{width:100%;margin-top:6px}
+.kkopt{margin:10px 0 2px}.kkopt summary{cursor:pointer;font-size:var(--fs-sm);color:var(--muted)}.kkopt summary:hover{color:var(--text)}.kkopt input{width:100%;margin-top:6px}
 .chartbox{position:relative;margin-top:6px}.chartbox svg{display:block;width:100%;height:auto}
 .leg{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:4px}.leg i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .tip{position:absolute;pointer-events:none;background:var(--card-bg);border:1px solid var(--line);box-shadow:0 6px 18px var(--black-a40);border-radius:8px;padding:6px 10px;font-size:12px;line-height:1.5;white-space:nowrap;display:none;z-index:5}
@@ -323,8 +328,8 @@ table.rt{width:100%;border-collapse:collapse;font-size:13px}.rt th{text-align:le
 #sb,#dpv{display:none}
 body.dashboard .tabs{display:none}
 body.dashboard #sb{display:flex;flex-direction:column;gap:4px;position:absolute;left:0;top:34px;bottom:0;width:190px;padding:12px 10px;background:var(--card-bg);border-right:1px solid var(--line);font-size:13px}
-.sbi{width:100%;text-align:left;padding:10px 12px;border:0;border-radius:var(--rad-c);background:transparent;color:var(--text);font:600 13px var(--font-ui);cursor:pointer}
-.sbi:hover{background:var(--grey-a14)}.sbi.on{background:var(--btn2)}
+.sbi{width:100%;text-align:left;padding:10px 12px;border:0;border-radius:var(--rad-c);background:transparent;color:var(--muted);font:600 14px var(--font-ui);cursor:pointer;transition:background var(--dur-micro),color var(--dur-micro)}
+.sbi:hover{background:var(--grey-a14);color:var(--text)}.sbi.on{background:var(--btn2);color:var(--text)}
 .sbl{height:1px;background:var(--line);margin:8px 4px}.sbsp{flex:1}
 .sbver{padding:6px 12px 2px;font-size:11px;color:var(--muted);letter-spacing:.02em}
 .sbvr{display:flex;align-items:center;justify-content:space-between}
@@ -439,6 +444,7 @@ body.dock .wbs{display:flex;flex:none}
 #pd.on{display:flex;flex-direction:column;gap:22px;padding-bottom:90px}
 #pd .card{margin:0}
 #pd .dwel,#pd .dwide{grid-column:1/-1}
+#pd .dwide{padding-inline:4px}
 /* beranda dipisah per bagian: Dock (Chat + Donate Dock) dan Platform (status koneksi) */
 .dsec{display:flex;flex-direction:column;gap:10px}
 .dsh{display:flex;align-items:center;gap:12px;padding:0 4px;font-size:15px;font-weight:700;color:var(--text)}
@@ -467,9 +473,9 @@ body.dock .wbs{display:flex;flex:none}
 .dkc h3{margin:0 0 6px}.dkc .dkb{flex-wrap:wrap;margin-top:12px;justify-content:flex-end}.dkc .dkb .btn{min-width:0}
 .btn.ic{width:38px;padding:0;display:inline-flex;align-items:center;justify-content:center}.btn.ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #dDockHint:empty{display:none}
-.fab{position:absolute;right:22px;bottom:22px;z-index:5;width:54px;height:54px;border:0;border-radius:50%;background:var(--acc);color:var(--acc-t);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 6px 18px var(--black-a45);transition:filter .15s,transform .15s}.fab:hover{filter:brightness(1.12);transform:scale(1.05)}
-.fab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
-#dnModal .row{margin:12px 0 0}#dnModal .btns{margin-top:14px}
+.fab{position:absolute;right:22px;bottom:22px;z-index:5;height:44px;border:0;border-radius:var(--rad-c);background:var(--acc);color:var(--acc-t);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 18px 0 14px;font:700 var(--fs-sm) var(--font-ui);box-shadow:0 6px 18px var(--black-a45);transition:filter var(--dur-short)}.fab:hover{filter:brightness(1.12)}
+.fab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+#dnModal .row{margin:12px 0 0}#dnModal .btns{margin-top:16px;justify-content:flex-end}
 /* v1.1.8: dialog "Atur Chat Dock" dirapikan: label di atas kotak pilihan, kotak pilihan selebar dialog, baris centang rata kiri-kanan */
 #cdModal .avbox{max-width:400px}#cdModal h3{margin:0 0 4px;font-size:16px}
 #cdModal label{margin:14px 0 6px}#cdModal select{appearance:auto;cursor:pointer}
@@ -477,7 +483,7 @@ body.dock .wbs{display:flex;flex:none}
 #cdModal .btns{margin-top:12px;justify-content:flex-end}
 
 /* status koneksi tiap platform: di dalam kartu platformnya (Sambungkan live) */
-.cst{font-size:12px;line-height:1.6;color:var(--muted);margin-top:6px}
+.cst{font-size:var(--fs-sm);line-height:1.5;color:var(--muted);margin-top:6px}
 .cst:empty{display:none}
 .cst .sv{display:flex;align-items:center;gap:6px}
 .cst .sv::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--muted)}
@@ -490,7 +496,7 @@ body.dock .wbs{display:flex;flex:none}
 #pd .dkc h3{grid-column:1;margin:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pd .dkc .dki{grid-column:1}#pd .dkc .dki b{display:none}
 #pd .dkc .dkb{grid-column:2;grid-row:1/3;margin:0;flex-wrap:nowrap}
-.exp{font-style:normal;font-weight:inherit;font-size:max(11px,.9em);color:inherit;margin-left:2px;white-space:nowrap}
+.exp{display:inline-block;margin-left:6px;padding:1px 6px;border:1px solid var(--ctl-line);border-radius:4px;font-style:normal;font-weight:500;font-size:var(--fs-xs);line-height:1.5;color:var(--muted);vertical-align:.08em;white-space:nowrap}
 
 /* v15.6.6: judul di dalam kotak aktivitas TikTok (kini kotak sendiri, bukan di dalam kotak pembungkus) */
 #pgb_dock_tt .card>.acttl:first-child,#pgb_overlay_tt .card>.acttl:first-child{margin-top:0}
@@ -513,5 +519,5 @@ h1,h2,h3{text-wrap:balance}
 #panel .portrow input[type=number]{flex:1;min-width:0;border:0;outline:0;background:transparent;color:inherit;font:inherit;padding:9px 12px 9px 0}
 
 /* ===== v1.1.12: Dashboard dan jendela pengaturan = datar, sudut kecil (tanpa kaca/blur, tanpa lengkung besar). Chat Dock dan overlay OBS tidak ikut berubah. ===== */
-body.th-spatial:is(.settings,.tplwin,.addwin,.reportwin){--winbg:#0e1214;--card-bg:#151b1f;--line:#26323a;--ctl-bg:#0b0f11;--ctl-line:#26323a;--btn2:#232d33;--blur:none;--sh-card:none;--rad:6px;--rad-c:4px}
+body.th-spatial:is(.settings,.tplwin,.addwin,.reportwin){--winbg:var(--flat-win);--card-bg:var(--flat-card);--line:var(--flat-line);--ctl-bg:var(--flat-ctl);--ctl-line:var(--flat-line);--btn2:var(--flat-btn);--blur:none;--sh-card:none;--rad:6px;--rad-c:4px}
 body:is(.settings,.tplwin,.addwin,.reportwin) :is(.fab,.apv,.portrow,.addbtn){border-radius:var(--rad)}

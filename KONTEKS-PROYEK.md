@@ -13,7 +13,11 @@
 ## Proyek
 Aplikasi Windows untuk streamer: chat YouTube, TikTok, Twitch, Kick jadi satu jendela (dock) + overlay OBS + Browser Dock (donasi) + laporan. Cangkang Tauri (Rust) + server Node (sidecar). Repo GitHub `penggunapribadi008/CLS-Tauri`.
 
-## Versi terakhir: 1.1.17 (2026-12-03)
+## Versi terakhir: 1.1.18 (2026-12-04)
+Yang diminta: perbaiki UI dan kata-katanya.
+Yang dikerjakan (polish UI dan teks): Dashboard: judul kartu lebih jelas, sidebar aktif/redup, semua centang jadi saklar, badge "eksperimental" tanpa kurung, tombol "Tambah Browser Dock" berlabel (dulu bulat "+"), "Putuskan" dan "Hapus" jadi tombol garis merah, tombol nonaktif jelas, lint Hallmark 0 FAIL. Teks: splash dan dialog pembaruan berbahasa Indonesia, README ditulis ulang (versi 1.1.17, tanpa emoji dan badge ungu). Hanya CSS dan teks, tidak ada logika diubah. Belum dites di Windows; `node --check` app.js lulus. Gambar di `docs/` masih tangkapan Dashboard lama.
+
+## Versi 1.1.17 (2026-12-03)
 Yang diminta: perbaikan koneksi v1.1.15 juga untuk semua platform, bukan YouTube saja.
 Yang dikerjakan: TikTok, Twitch, Kick: jeda coba lagi makin lama (15/30/60 dtk), pengawas sambungan yang diam-diam mati (Twitch dan Kick: ping sendiri lalu sambung ulang), Kick menyimpan ID chatroom (`kick-cache.json`) kalau API menolak, link popout Twitch/Kick terbaca benar, pesan username salah lebih jelas. Nama tampilan tidak bisa dicari untuk TikTok/Twitch/Kick (hanya YouTube). Tes `test/net-test.js` lulus; belum diuji ke platform sungguhan dan Windows.
 
@@ -33,6 +37,7 @@ Status: lolos tes Node (termasuk `test/yt-test.js`), BELUM diuji ke YouTube sung
 - 1.1.15: perbaikan koneksi YouTube (lihat atas).
 - 1.1.16: updater tidak lagi membaca pra-rilis.
 - 1.1.17: perbaikan koneksi untuk TikTok, Twitch, Kick (lihat atas).
+- 1.1.18: polish UI Dashboard dan perbaikan teks (lihat atas).
 
 ## Yang masih perlu dikonfirmasi Rama
 - Apakah YouTube, TikTok, Twitch, dan Kick sekarang stabil tersambung, dan channel YouTube tanpa username (isi ID `UC...`) sudah terbaca?

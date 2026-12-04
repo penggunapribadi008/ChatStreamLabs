@@ -2,7 +2,7 @@
 <div id="boot">Memuat…</div>
 <div id="tb"><div class="ttl"><img src="/icon.png" alt=""><span id="tbt">ChatStream Labs</span></div><div class="wbs"><button class="wb" id="wmin" title="Perkecil" aria-label="Perkecil"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5h8"/></svg></button><button class="wb x" id="wclose" title="Tutup" aria-label="Tutup"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1L1 9"/></svg></button></div></div>
 <div id="app">
-  <div id="top"><div class="vchip" id="chy"><img src="/yt.png" alt=""><b id="vy">-</b></div><div class="vchip" id="cht"><img src="/tt.png" alt=""><b id="vt">-</b></div><div class="vchip off" id="cw"><img src="/tw.png" alt=""><b id="vw">-</b></div><div class="vchip off" id="ck"><img src="/kick.png" alt=""><b id="vk">-</b></div><div id="tot" class="vchip" title="Penonton yang sedang menonton sekarang (semua platform yang tersambung), bukan puncak"><small>Total penonton</small><b id="vs">-</b></div></div>
+  <div id="top"><div class="vchip" id="chy"><img src="/yt.png" alt=""><b id="vy">-</b></div><div class="vchip" id="cht"><img src="/tt.png" alt=""><b id="vt">-</b></div><div class="vchip off" id="cw"><img src="/tw.png" alt=""><b id="vw">-</b></div><div class="vchip off" id="ck"><img src="/kick.png" alt=""><b id="vk">-</b></div><div id="tot" class="vchip" title="Penonton yang menonton saat ini, dari semua platform yang tersambung. Bukan angka puncak."><small>Total penonton</small><b id="vs">-</b></div></div>
   <div id="lw"><div id="nt"><div id="ntj"></div><div id="ntl"></div></div><div id="list"><div id="msgs"></div></div><div id="lkstrip"><i></i></div><button id="tobottom">&#8595; Chat terbaru</button></div>
   <div id="cbar">
     <div id="cmp"><input id="msg" type="text" placeholder="Ketik pesan untuk penonton…" maxlength="150"><button type="button" class="cbb rnd" id="send" title="Kirim" aria-label="Kirim"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button></div>
@@ -21,9 +21,9 @@
   <div class="sbl"></div>
   <button class="sbi" data-t="r">Laporan penonton</button>
   <div class="sbsp"></div>
-  <div class="sbvr"><div class="sbver">v{{VERSION}}</div><button class="sbupd" id="sbupd" type="button">Cek Update</button></div>
+  <div class="sbvr"><div class="sbver">v{{VERSION}}</div><button class="sbupd" id="sbupd" type="button">Cek pembaruan</button></div>
 </div>
-<div id="dpv"><div class="pvbar"><button class="btn sm" id="pvm_prev">Kirim Chat Pratinjau</button><button class="btn sm" id="pvm_live">Kirim Chat ke Dock</button></div><div class="pvwrap"><iframe id="pvD" title="Pratinjau Monitor"></iframe><iframe id="pvO" title="Pratinjau Overlay"></iframe><div class="pvnote" id="pvnote" hidden></div></div></div>
+<div id="dpv"><div class="pvbar"><button class="btn sm" id="pvm_prev">Kirim chat ke pratinjau</button><button class="btn sm" id="pvm_live">Kirim chat ke dock</button></div><div class="pvwrap"><iframe id="pvD" title="Pratinjau Monitor"></iframe><iframe id="pvO" title="Pratinjau Overlay"></iframe><div class="pvnote" id="pvnote" hidden></div></div></div>
 <div id="panel">
   <div class="tabs"><div class="tabrow"><button class="tab on" data-t="k">Koneksi</button><button class="tab" data-t="p">Monitor</button><button class="tab" data-t="o">Overlay</button><button class="tab" data-t="h">Hotkey</button></div></div>
   <div id="panes">
@@ -40,78 +40,78 @@
       </div></div>
     <div class="dsec"><div class="dsh">Platform</div>
       <div class="card"><h3>Status koneksi</h3><div id="dst"></div></div></div>
-    <button class="fab" id="dDockAdd" title="Tambah Browser Dock" aria-label="Tambah Browser Dock"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="fab" id="dDockAdd" title="Tambah Browser Dock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tambah Browser Dock</button>
   </div>
   <div class="pane on" id="pk">
     <div class="card"><h3>Sambungkan live</h3>
       <div class="cng">
       <div class="cn" id="cn_youtube"><div class="cnh"><img src="/yt.png" alt=""><b>YouTube</b><label class="sw" title="Aktifkan / nonaktifkan YouTube"><input type="checkbox" id="en_youtube"><i></i></label></div><div class="cnr"><input type="text" id="yt" placeholder="@username, link channel, atau ID channel (UC...)"><div class="cst" id="st_youtube"></div></div></div>
       <div class="cn" id="cn_tiktok"><div class="cnh"><img src="/tt.png" alt=""><b>TikTok</b><label class="sw" title="Aktifkan / nonaktifkan TikTok"><input type="checkbox" id="en_tiktok"><i></i></label></div><div class="cnr"><input type="text" id="tk" placeholder="Username TikTok, contoh @namakamu"><div class="cst" id="st_tiktok"></div></div></div>
-      <div class="cn" id="cn_twitch"><div class="cnh"><img src="/tw.png" alt=""><b>Twitch <span class="exp">(eksperimental)</span></b><label class="sw" title="Aktifkan / nonaktifkan Twitch"><input type="checkbox" id="en_twitch"><i></i></label></div><div class="cnr"><input type="text" id="twu" placeholder="Username Twitch, contoh namakamu"><div class="cst" id="st_twitch"></div></div></div>
-      <div class="cn" id="cn_kick"><div class="cnh"><img src="/kick.png" alt=""><b>Kick <span class="exp">(eksperimental)</span></b><label class="sw" title="Aktifkan / nonaktifkan Kick"><input type="checkbox" id="en_kick"><i></i></label></div><div class="cnr"><input type="text" id="kku" placeholder="Username Kick, contoh namakamu"><div class="cst" id="st_kick"></div></div><details class="kkopt"><summary>Kick tidak mau tersambung?</summary><input type="number" id="kkroom" placeholder="ID chatroom Kick (opsional)"></details></div>
+      <div class="cn" id="cn_twitch"><div class="cnh"><img src="/tw.png" alt=""><b>Twitch <span class="exp">eksperimental</span></b><label class="sw" title="Aktifkan / nonaktifkan Twitch"><input type="checkbox" id="en_twitch"><i></i></label></div><div class="cnr"><input type="text" id="twu" placeholder="Username Twitch, contoh namakamu"><div class="cst" id="st_twitch"></div></div></div>
+      <div class="cn" id="cn_kick"><div class="cnh"><img src="/kick.png" alt=""><b>Kick <span class="exp">eksperimental</span></b><label class="sw" title="Aktifkan / nonaktifkan Kick"><input type="checkbox" id="en_kick"><i></i></label></div><div class="cnr"><input type="text" id="kku" placeholder="Username Kick, contoh namakamu"><div class="cst" id="st_kick"></div></div><details class="kkopt"><summary>Kick tidak mau tersambung?</summary><input type="number" id="kkroom" placeholder="ID chatroom Kick (opsional)"></details></div>
       </div>
       <div class="row"><span>Sambung otomatis saat aplikasi dibuka</span><input type="checkbox" id="autoConn"></div>
       <div class="btns"><button class="btn b1" id="conn">Sambungkan</button><button class="btn b2" id="disc">Putuskan</button></div></div>
-    <div class="card"><h3 class="h3sw"><span>Kirim Chat <span class="exp">(eksperimental)</span></span><label class="sw" title="Aktifkan / nonaktifkan kolom kirim chat di dock (eksperimental, bawaannya mati)"><input type="checkbox" id="sendOn"><span class="kn"></span></label></h3>
+    <div class="card"><h3 class="h3sw"><span>Kirim Chat <span class="exp">eksperimental</span></span><label class="sw" title="Aktifkan / nonaktifkan kolom kirim chat di dock (eksperimental, bawaannya mati)"><input type="checkbox" id="sendOn"><span class="kn"></span></label></h3>
       <div class="row"><span>Buka halaman chat otomatis di Chrome</span><input type="checkbox" id="autoOpen" checked></div>
-      <div class="stat"><div class="chip2" data-pf="youtube"><img src="/yt.png" alt=""><span>YouTube</span><b id="ay">-</b></div><div class="chip2" data-pf="tiktok"><img src="/tt.png" alt=""><span>TikTok</span><b id="at">-</b></div><div class="chip2" data-pf="twitch"><img src="/tw.png" alt=""><span>Twitch <span class="exp">(eksperimental)</span></span><b id="aw">-</b></div><div class="chip2" data-pf="kick"><img src="/kick.png" alt=""><span>Kick <span class="exp">(eksperimental)</span></span><b id="ak">-</b></div></div>
+      <div class="stat"><div class="chip2" data-pf="youtube"><img src="/yt.png" alt=""><span>YouTube</span><b id="ay">-</b></div><div class="chip2" data-pf="tiktok"><img src="/tt.png" alt=""><span>TikTok</span><b id="at">-</b></div><div class="chip2" data-pf="twitch"><img src="/tw.png" alt=""><span>Twitch <span class="exp">eksperimental</span></span><b id="aw">-</b></div><div class="chip2" data-pf="kick"><img src="/kick.png" alt=""><span>Kick <span class="exp">eksperimental</span></span><b id="ak">-</b></div></div>
       <ol class="steps">
-        <li><div class="sn">1</div><div class="sb"><b>Buka folder ekstensi</b><div class="btns"><button class="btn b3 sm" id="oe">Buka folder ekstensi</button></div></div></li>
+        <li><div class="sn">1</div><div class="sb"><b>Siapkan ekstensi</b><div class="btns"><button class="btn b3 sm" id="oe">Buka folder ekstensi</button></div></div></li>
         <li><div class="sn">2</div><div class="sb"><b>Pasang di Chrome</b><div class="btns"><button class="btn b3 sm" id="cx">Salin alamat chrome://extensions</button></div></div></li>
       </ol>
       <details class="kkopt"><summary>Buka halaman chat manual</summary>
         <div class="btns" style="flex-wrap:wrap"><button class="btn b3 sm" data-pf="youtube" id="op_youtube">Buka chat YouTube</button><button class="btn b3 sm" data-pf="tiktok" id="op_tiktok">Buka live TikTok</button><button class="btn b3 sm" data-pf="twitch" id="op_twitch">Buka chat Twitch</button><button class="btn b3 sm" data-pf="kick" id="op_kick">Buka chat Kick</button></div>
         <div class="btns" style="flex-wrap:wrap"><button class="btn b4 sm" data-pf="youtube" id="cp_youtube">Salin alamat YouTube</button><button class="btn b4 sm" data-pf="tiktok" id="cp_tiktok">Salin alamat TikTok</button><button class="btn b4 sm" data-pf="twitch" id="cp_twitch">Salin alamat Twitch</button><button class="btn b4 sm" data-pf="kick" id="cp_kick">Salin alamat Kick</button></div></details></div>
-    <div class="card"><h3>Nama bot tambahan</h3><input type="text" id="botNames" placeholder="pisahkan dengan koma, contoh: moobot, fossabot">
+    <div class="card"><h3>Nama bot tambahan</h3><input type="text" id="botNames" placeholder="Pisahkan dengan koma, mis. moobot, fossabot">
       <div class="btns"><button class="btn b1" id="sbot">Terapkan</button></div></div>
   </div>
   <div class="pane" id="pp"><div class="card"><h3>Aktivitas per platform</h3><div class="hint nop" style="display:none">Belum ada platform yang menyala.</div>
       <button class="plat" data-pf="youtube" data-pg="dock_yt"><img src="/yt.png" alt=""><span><b>YouTube</b><small>Super Chat, Super Sticker, Member</small></span><i aria-hidden="true"></i></button>
       <button class="plat" data-pf="tiktok" data-pg="dock_tt"><img src="/tt.png" alt=""><span><b>TikTok</b><small>Bergabung, hadiah, suka, ikuti, bagikan, langganan</small></span><i aria-hidden="true"></i></button>
-      <button class="plat" data-pf="twitch" data-pg="dock_tw"><img src="/tw.png" alt=""><span><b>Twitch <span class="exp">(eksperimental)</span></b><small>Bits, subscribe, gift sub, raid, pengumuman, chatter baru</small></span><i aria-hidden="true"></i></button>
-      <button class="plat" data-pf="kick" data-pg="dock_kk"><img src="/kick.png" alt=""><span><b>Kick <span class="exp">(eksperimental)</span></b><small>Kicks, subscribe, gift sub, follow, raid, hadiah poin</small></span><i aria-hidden="true"></i></button></div>
+      <button class="plat" data-pf="twitch" data-pg="dock_tw"><img src="/tw.png" alt=""><span><b>Twitch <span class="exp">eksperimental</span></b><small>Bits, subscribe, gift sub, raid, pengumuman, chatter baru</small></span><i aria-hidden="true"></i></button>
+      <button class="plat" data-pf="kick" data-pg="dock_kk"><img src="/kick.png" alt=""><span><b>Kick <span class="exp">eksperimental</span></b><small>Kicks, subscribe, gift sub, follow, raid, hadiah poin</small></span><i aria-hidden="true"></i></button></div>
   <div id="pp_b"></div>
     <div class="bar"><button class="btn b4" data-reset="dock">Reset</button><button class="btn b1" data-apply="dock">Terapkan</button></div></div>
   <div class="pane" id="po"><div class="card"><h3>Aktivitas per platform</h3><div class="hint nop" style="display:none">Belum ada platform yang menyala.</div>
       <button class="plat" data-pf="youtube" data-pg="overlay_yt"><img src="/yt.png" alt=""><span><b>YouTube</b><small>Super Chat, Super Sticker, Member</small></span><i aria-hidden="true"></i></button>
       <button class="plat" data-pf="tiktok" data-pg="overlay_tt"><img src="/tt.png" alt=""><span><b>TikTok</b><small>Bergabung, hadiah, suka, ikuti, bagikan, langganan</small></span><i aria-hidden="true"></i></button>
-      <button class="plat" data-pf="twitch" data-pg="overlay_tw"><img src="/tw.png" alt=""><span><b>Twitch <span class="exp">(eksperimental)</span></b><small>Bits, subscribe, gift sub, raid, pengumuman, chatter baru</small></span><i aria-hidden="true"></i></button>
-      <button class="plat" data-pf="kick" data-pg="overlay_kk"><img src="/kick.png" alt=""><span><b>Kick <span class="exp">(eksperimental)</span></b><small>Kicks, subscribe, gift sub, follow, raid, hadiah poin</small></span><i aria-hidden="true"></i></button></div>
+      <button class="plat" data-pf="twitch" data-pg="overlay_tw"><img src="/tw.png" alt=""><span><b>Twitch <span class="exp">eksperimental</span></b><small>Bits, subscribe, gift sub, raid, pengumuman, chatter baru</small></span><i aria-hidden="true"></i></button>
+      <button class="plat" data-pf="kick" data-pg="overlay_kk"><img src="/kick.png" alt=""><span><b>Kick <span class="exp">eksperimental</span></b><small>Kicks, subscribe, gift sub, follow, raid, hadiah poin</small></span><i aria-hidden="true"></i></button></div>
   <div id="po_b"></div>
     <div class="card"><h3>Sambungkan ke OBS</h3>
       <div class="g2"><div style="flex:1"><label><span>Lebar (px)</span></label><input type="number" id="obsW" min="100" max="3840"></div><div style="flex:1"><label><span>Tinggi (px)</span></label><input type="number" id="obsH" min="100" max="2160"></div></div>
       <label><span>Password WebSocket OBS (kosongkan kalau tidak ada)</span></label><input type="text" id="obsPass">
-      <div class="btns"><button class="btn b1" id="obsadd">+ Tambahkan overlay ke OBS</button></div>
+      <div class="btns"><button class="btn b1" id="obsadd">Tambahkan overlay ke OBS</button></div>
       <div id="obsmsg" class="hint"></div>
       <ol class="steps">
         <li><div class="sn">1</div><div class="sb"><b>Buka OBS</b></div></li>
-        <li><div class="sn">2</div><div class="sb"><b>Aktifkan WebSocket</b></div></li>
+        <li><div class="sn">2</div><div class="sb"><b>Aktifkan WebSocket</b><span>Di OBS: Tools, WebSocket Server Settings.</span></div></li>
         <li><div class="sn">3</div><div class="sb"><b>Isi password (kalau ada)</b></div></li>
         <li><div class="sn">4</div><div class="sb"><b>Tambahkan overlay</b></div></li>
       </ol>
       <label><span>Alamat overlay (kalau mau pasang manual)</span></label><input type="text" readonly id="u2"></div>
     <div class="card"><h3>Port lokal</h3>
       <div class="portrow"><span>http://localhost:</span><input type="number" id="portIn" min="1024" max="65535" inputmode="numeric"></div>
-      <div class="btns"><button class="btn b1 sm" id="portsave">Simpan port</button><button class="btn b4 sm" id="portavoid">Hindari</button><button class="btn b3 sm" id="portrestart" style="display:none">Mulai ulang sekarang</button></div>
+      <div class="btns"><button class="btn b1 sm" id="portsave">Simpan port</button><button class="btn b4 sm" id="portavoid">Port yang dihindari</button><button class="btn b3 sm" id="portrestart" style="display:none">Mulai ulang sekarang</button></div>
       <div id="portmsg" class="hint"></div></div>
     <div class="bar"><button class="btn b4" data-reset="overlay">Reset</button><button class="btn b1" data-apply="overlay">Terapkan</button></div></div>
   <div class="pane" id="ph"><div id="hkl"></div>
-    <div class="bar"><button class="btn b4" id="hkdef">Kembalikan default</button><button class="btn b1" id="hkapply">Terapkan</button></div></div>
-  <div class="pane" id="pgdock_yt"><div class="pghead"><button class="btn b4 sm" data-back="p">&#8249; Kembali</button><b><img src="/yt.png" alt="">YouTube &middot; Monitor</b></div><div id="pgb_dock_yt"></div>
+    <div class="bar"><button class="btn b4" id="hkdef">Kembalikan bawaan</button><button class="btn b1" id="hkapply">Terapkan</button></div></div>
+  <div class="pane" id="pgdock_yt"><div class="pghead"><button class="btn b4 sm" data-back="p">&#8249; Kembali</button><b><img src="/yt.png" alt="">YouTube di Monitor</b></div><div id="pgb_dock_yt"></div>
     <div class="bar"><button class="btn b4" data-resetp="dock:yt">Reset</button><button class="btn b1" data-apply="dock">Terapkan</button></div></div>
-  <div class="pane" id="pgdock_tt"><div class="pghead"><button class="btn b4 sm" data-back="p">&#8249; Kembali</button><b><img src="/tt.png" alt="">TikTok &middot; Monitor</b></div><div id="pgb_dock_tt"></div>
+  <div class="pane" id="pgdock_tt"><div class="pghead"><button class="btn b4 sm" data-back="p">&#8249; Kembali</button><b><img src="/tt.png" alt="">TikTok di Monitor</b></div><div id="pgb_dock_tt"></div>
     <div class="bar"><button class="btn b4" data-resetp="dock:tt">Reset</button><button class="btn b1" data-apply="dock">Terapkan</button></div></div>
-  <div class="pane" id="pgoverlay_yt"><div class="pghead"><button class="btn b4 sm" data-back="o">&#8249; Kembali</button><b><img src="/yt.png" alt="">YouTube &middot; Overlay</b></div><div id="pgb_overlay_yt"></div>
+  <div class="pane" id="pgoverlay_yt"><div class="pghead"><button class="btn b4 sm" data-back="o">&#8249; Kembali</button><b><img src="/yt.png" alt="">YouTube di Overlay</b></div><div id="pgb_overlay_yt"></div>
     <div class="bar"><button class="btn b4" data-resetp="overlay:yt">Reset</button><button class="btn b1" data-apply="overlay">Terapkan</button></div></div>
-  <div class="pane" id="pgoverlay_tt"><div class="pghead"><button class="btn b4 sm" data-back="o">&#8249; Kembali</button><b><img src="/tt.png" alt="">TikTok &middot; Overlay</b></div><div id="pgb_overlay_tt"></div>
+  <div class="pane" id="pgoverlay_tt"><div class="pghead"><button class="btn b4 sm" data-back="o">&#8249; Kembali</button><b><img src="/tt.png" alt="">TikTok di Overlay</b></div><div id="pgb_overlay_tt"></div>
     <div class="bar"><button class="btn b4" data-resetp="overlay:tt">Reset</button><button class="btn b1" data-apply="overlay">Terapkan</button></div></div>
-  <div class="pane" id="pgdock_tw"><div class="pghead"><button class="btn b4 sm" data-back="p">&#8249; Kembali</button><b><img src="/tw.png" alt="">Twitch &middot; Monitor</b></div><div id="pgb_dock_tw"></div>
+  <div class="pane" id="pgdock_tw"><div class="pghead"><button class="btn b4 sm" data-back="p">&#8249; Kembali</button><b><img src="/tw.png" alt="">Twitch di Monitor</b></div><div id="pgb_dock_tw"></div>
     <div class="bar"><button class="btn b4" data-resetp="dock:tw">Reset</button><button class="btn b1" data-apply="dock">Terapkan</button></div></div>
-  <div class="pane" id="pgdock_kk"><div class="pghead"><button class="btn b4 sm" data-back="p">&#8249; Kembali</button><b><img src="/kick.png" alt="">Kick &middot; Monitor</b></div><div id="pgb_dock_kk"></div>
+  <div class="pane" id="pgdock_kk"><div class="pghead"><button class="btn b4 sm" data-back="p">&#8249; Kembali</button><b><img src="/kick.png" alt="">Kick di Monitor</b></div><div id="pgb_dock_kk"></div>
     <div class="bar"><button class="btn b4" data-resetp="dock:kk">Reset</button><button class="btn b1" data-apply="dock">Terapkan</button></div></div>
-  <div class="pane" id="pgoverlay_tw"><div class="pghead"><button class="btn b4 sm" data-back="o">&#8249; Kembali</button><b><img src="/tw.png" alt="">Twitch &middot; Overlay</b></div><div id="pgb_overlay_tw"></div>
+  <div class="pane" id="pgoverlay_tw"><div class="pghead"><button class="btn b4 sm" data-back="o">&#8249; Kembali</button><b><img src="/tw.png" alt="">Twitch di Overlay</b></div><div id="pgb_overlay_tw"></div>
     <div class="bar"><button class="btn b4" data-resetp="overlay:tw">Reset</button><button class="btn b1" data-apply="overlay">Terapkan</button></div></div>
-  <div class="pane" id="pgoverlay_kk"><div class="pghead"><button class="btn b4 sm" data-back="o">&#8249; Kembali</button><b><img src="/kick.png" alt="">Kick &middot; Overlay</b></div><div id="pgb_overlay_kk"></div>
+  <div class="pane" id="pgoverlay_kk"><div class="pghead"><button class="btn b4 sm" data-back="o">&#8249; Kembali</button><b><img src="/kick.png" alt="">Kick di Overlay</b></div><div id="pgb_overlay_kk"></div>
     <div class="bar"><button class="btn b4" data-resetp="overlay:kk">Reset</button><button class="btn b1" data-apply="overlay">Terapkan</button></div></div>
   </div>
 </div>
@@ -119,7 +119,7 @@
   <div class="rhead">
     <div class="rrow">
       <div class="rsw"><button type="button" id="rsb" class="rsb" aria-haspopup="listbox" aria-expanded="false" title="Pilih sesi laporan yang mau dilihat"><span id="rsl">Memuat&hellip;</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div id="rsm" class="rsm" role="listbox" hidden></div></div>
-      <span id="rlive" hidden>&#9679; LIVE</span><span class="sp"></span>
+      <span id="rlive" hidden>Sedang live</span><span class="sp"></span>
       <button class="btn b3 sm" id="rnew" type="button" title="Akhiri sesi sekarang dan mulai hitung dari nol">Mulai sesi baru</button><button class="btn b4 sm" id="rdel" type="button" title="Hapus laporan sesi">Hapus sesi&hellip;</button>
     </div>
     <div class="rrow"><span class="rfl">Platform</span><div id="rflt" class="seg" role="group" aria-label="Tampilkan laporan untuk satu platform saja"><button type="button" data-f="all">Semua</button><button type="button" data-f="y">YouTube</button><button type="button" data-f="t">TikTok</button><button type="button" data-f="w">Twitch</button><button type="button" data-f="k">Kick</button></div></div>
@@ -128,7 +128,7 @@
 </div>
 <div id="tpl">
   <h1>Kelola gaya overlay</h1>
-  <button class="addbtn" id="tAdd">+ Tambah gaya baru</button>
+  <button class="addbtn" id="tAdd">Tambah gaya baru</button>
   <div class="btns" style="margin:-6px 0 16px"><button class="btn b4 sm" id="tRestore">Pulihkan gaya bawaan</button></div>
   <div id="tplList"></div>
 </div>
@@ -139,7 +139,7 @@
       <textarea id="tc" spellcheck="false" placeholder="/* tempel CSS di sini */"></textarea><input type="file" id="tf" accept=".css,text/css" hidden></div>
     <div class="colR"><label><span>Pratinjau</span></label><div class="pvbox"><iframe id="tlive" src="about:blank"></iframe></div></div>
   </div>
-  <div class="foot"><button class="btn b3" id="tguide" style="margin-right:auto">Salin panduan struktur (untuk AI)</button><button class="btn b4" id="tcancel">Batal</button><button class="btn b1" id="tsave">Simpan</button></div>
+  <div class="foot"><button class="btn b3" id="tguide" style="margin-right:auto">Salin panduan struktur untuk AI</button><button class="btn b4" id="tcancel">Batal</button><button class="btn b1" id="tsave">Simpan</button></div>
 </div>
 <div id="dnModal" class="avm" hidden><div class="avbox"><h3 id="dnmT">Atur Browser Dock</h3>
   <label><span>Nama</span></label><input type="text" id="dnmName" placeholder="Browser Dock 1" maxlength="40" spellcheck="false">

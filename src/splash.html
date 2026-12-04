@@ -16,18 +16,18 @@ body:not(.s2) #fill{width:30%!important;animation:ind 1.3s ease-in-out infinite;
 #ver{position:absolute;right:2.2%;bottom:3.2%;color:rgba(217,212,247,.7);font-size:max(11px,1.5vw);letter-spacing:.04em}
 </style></head><body oncontextmenu="return false">
 <img id="bg" src="splash-bg.webp" alt=""><img id="logo" src="splash-logo.png" alt="ChatStream Labs">
-<div id="st"><i id="ring"></i><span id="tx">Checking for updates...</span></div>
+<div id="st"><i id="ring"></i><span id="tx">Memeriksa pembaruan…</span></div>
 <div id="bar"><div id="fill"></div></div>
 <div id="ver">v{{VERSION}}</div>
 <script>
-// Tahap 1: cek update (bar bergerak bolak-balik). Kalau ada versi baru: unduh (bar naik sesuai persen) lalu pasang.
+// Tahap 1: cek pembaruan (bar bergerak bolak-balik). Kalau ada versi baru: unduh (bar naik sesuai persen) lalu pasang.
 // Tahap 2: menyambungkan; bar naik pelan sampai aplikasi memanggil finish(). Semua tahap dikendalikan main.js.
 const tx=document.getElementById('tx'),fill=document.getElementById('fill');let p=0,done=false,tick=null;
-window.updProgress=n=>{document.body.classList.add('s2');tx.style.opacity=1;tx.textContent='Downloading update... '+n+'%';fill.style.width=n+'%';};
-window.updInstall=()=>{document.body.classList.add('s2');tx.textContent='Installing update...';fill.style.width='100%';};
+window.updProgress=n=>{document.body.classList.add('s2');tx.style.opacity=1;tx.textContent='Mengunduh pembaruan… '+n+'%';fill.style.width=n+'%';};
+window.updInstall=()=>{document.body.classList.add('s2');tx.textContent='Memasang pembaruan…';fill.style.width='100%';};
 window.toConnect=()=>{
   tx.style.opacity=0;
-  setTimeout(()=>{tx.textContent='Connecting your streaming universe...';tx.style.opacity=1;document.body.classList.add('s2');p=0;fill.style.width='0%';
+  setTimeout(()=>{tx.textContent='Menyambungkan chat…';tx.style.opacity=1;document.body.classList.add('s2');p=0;fill.style.width='0%';
     if(!tick)tick=setInterval(()=>{if(done)return;p+=(0.9-p)*0.025;fill.style.width=(p*100).toFixed(1)+'%';},60);},350);
 };
 window.finish=()=>{done=true;document.body.classList.add('s2');tx.style.opacity=1;fill.style.width='100%';};

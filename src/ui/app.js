@@ -567,7 +567,7 @@ const PLAT={
   ['Super Sticker',[['chk','ytSticker','Tampilkan Super Sticker']]],
   ['Member',[['chk','ytMemBadge','Label MEMBER pada chat anggota'],['chk','ytMemNameOn','Warnai nama anggota'],['dep','ytMemNameOn',null,[['col','ytMemC','Warna nama anggota']]],['pv','mem','youtube']]],
   ['Moderator',[['chk','ytModBadge','Label MOD pada chat moderator'],['chk','ytModNameOn','Warnai nama moderator'],['dep','ytModNameOn',null,[['col','ytModC','Warna moderator (nama dan label MOD)']]],['pv','mod','youtube']]], // v1.1.0 (bawaan biru, seperti di YouTube)
-  ['Hadiah <span class="exp">(eksperimental)</span>',[['vw','dock',[['box',[['chk','ytGiftAl','Alert hadiah di samping dock (ukuran, lama, dan jumlah ikut pengaturan alert TikTok)'],['chk','ytGift','Tampilkan hadiah di chat']]]]],['vw','overlay',[['chk','ytGift','Tampilkan hadiah di chat']]]]]]};
+  ['Hadiah <span class="exp">eksperimental</span>',[['vw','dock',[['box',[['chk','ytGiftAl','Alert hadiah di samping dock (ukuran, lama, dan jumlah ikut pengaturan alert TikTok)'],['chk','ytGift','Tampilkan hadiah di chat']]]]],['vw','overlay',[['chk','ytGift','Tampilkan hadiah di chat']]]]]]};
 const dflat=l=>l.flatMap(it=>it[0]==='box'?dflat(it[1]):it[0]==='vw'?dflat(it[2]):it[0]==='dep'?dflat(it[3]):['hint','pv','ttl','apv'].includes(it[0])?[]:[it]);
 const PKEYS={},PITEMS=[];['tt','tw','kk','yt'].forEach(p=>{PKEYS[p]=PLAT[p].flatMap(g=>dflat(g[1]));PITEMS.push(...PKEYS[p]);});
 const items=v=>[...FIELDS[v].flatMap(g=>g[1]),...PITEMS];
@@ -779,7 +779,7 @@ if(isDash){const ub=$('sbupd'),t0=ub.textContent;let ut=null;
   ub.onclick=async()=>{if(ub.disabled)return;ub.disabled=true;setU('Mengecek…',true);
     let st='error';try{st=(await(await post('/update-check')).json()).status||'error';}catch{}
     ub.disabled=false;if(st==='installing')return;
-    setU({none:'Sudah terbaru',error:'Gagal cek',dev:'Mode pengembang',busy:'Sedang mengecek'}[st]||t0);};
+    setU({none:'Sudah terbaru',error:'Gagal memeriksa',dev:'Mode pengembang',busy:'Sedang mengecek'}[st]||t0);};
 }
 $('sbot').onclick=applyBot;
 $('tplMng').onclick=()=>openC('templates');
@@ -808,7 +808,7 @@ $('sendOn').onchange=()=>post('/send-set',{on:$('sendOn').checked}).catch(()=>{}
 $('autoOpen').onchange=()=>post('/autoopen-set',{on:$('autoOpen').checked}).catch(()=>{});
 $('autoConn').onchange=()=>post('/autoconn-set',{on:$('autoConn').checked}).catch(()=>{});
 $('u2').onclick=()=>{$('u2').select();try{document.execCommand('copy')}catch{}};
-$('obsadd').onclick=async()=>{const m=$('obsmsg');m.className='hint';m.textContent='Menghubungi OBS...';
+$('obsadd').onclick=async()=>{const m=$('obsmsg');m.className='hint';m.textContent='Menghubungi OBS…';
   const r=await(await post('/obs-add',{width:+$('obsW').value||500,height:+$('obsH').value||900,password:$('obsPass').value})).json();
   if(r.error){m.className='hint no';m.textContent='Gagal: '+r.error;}else{m.className='hint ok';m.textContent='Berhasil ditambahkan ke OBS.';}};
 }
@@ -822,7 +822,7 @@ const PVA_SRC='/?view=galert&preview=1'; // v15.4.0: pratinjau alert ada di dala
 let pvTarget='',repLoad=null;
 // bersihkan chat contoh yang pernah dikirim ke Dock / Overlay
 function pvLiveStop(){if(pvTarget){pvTarget='';post('/sample-clear').catch(()=>{});}}
-function pvUI(){const t=document.body.dataset.pv;if(t!=='p'&&t!=='o')return;$('pvm_live').textContent=t==='p'?'Kirim Chat ke Dock':'Kirim Chat ke Overlay';}
+function pvUI(){const t=document.body.dataset.pv;if(t!=='p'&&t!=='o')return;$('pvm_live').textContent=t==='p'?'Kirim chat ke dock':'Kirim chat ke overlay';}
 // tombol "Kirim Chat Pratinjau": tambah satu chat acak ke pratinjau
 const PV_N=10,PV_GAP=300; // sekali tekan = 10 chat contoh, muncul berurutan tiap 0,3 dtk
 function pvAddOne(){const t=document.body.dataset.pv;if(t!=='p'&&t!=='o')return;
@@ -919,7 +919,7 @@ function dashChat(){const box=$('dChatBtns'),s2=$('dChatSt');if(!box)return;cons
 const DN_MAX=5;
 const dnList=()=>{const g=S.global||{};return Array.isArray(g.donateDocks)?g.donateDocks:[];};
 function dashDocks(){const box=$('dDocks');if(!box)return;const L=dnList(),full=L.length>=DN_MAX;
-  $('dDockHint').textContent=L.length?'':'Belum ada Browser Dock.';
+  $('dDockHint').textContent=L.length?'':'Belum ada Browser Dock. Klik Tambah Browser Dock, lalu tempel URL widget, misalnya alert Saweria.';
   $('dDockAdd').style.display=full?'none':'';
   box.textContent='';
   L.forEach(d=>{const st=(dashSt.docks||{})[d.id]||{},c=document.createElement('div');c.className='card dkc';
@@ -1130,7 +1130,7 @@ function evOpen(key,title){evKey=key;let m=$('evm');
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&evKey)evClose();});
 function drawRep(r){
   const box=$('rbody');lastRep=r;
-  if(!r){box.innerHTML='<div class="card"><h3>Belum ada data</h3></div>';return;}
+  if(!r){box.innerHTML='<div class="card"><h3>Belum ada data</h3><div class="hint">Laporan terisi begitu ada penonton atau chat masuk.</div></div>';return;}
   const F=repF,T=r.total,Y=r.yt,K=r.tt,W=r.tw,KK=r.kk,last=r.series[r.series.length-1]||[0,null,null,null,null];
   const nY=r.now?r.now.yt:last[1],nK=r.now?r.now.tt:last[2],nW=r.now?r.now.tw:last[3],nKk=r.now?r.now.kk:last[4],nT=sumN(nY,nK,nW,nKk);
   const when=p=>p?hhmm(p.t)+' &middot; menit ke-'+p.min:'-';
