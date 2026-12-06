@@ -5,7 +5,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:transparent;font-famil
 #galert{display:flex;position:fixed;inset:0;overflow:hidden;flex-direction:column;justify-content:space-between;gap:6px;padding:6px 10px;pointer-events:none}
 #gat{display:flex;flex-direction:column;gap:6px}
 body[data-side=left] #galert .ga{align-self:flex-end}
-#galert .ga{display:flex;align-items:center;gap:calc(10px*var(--gs,1));align-self:flex-start;max-width:100%;padding:calc(6px*var(--gs,1)) calc(14px*var(--gs,1)) calc(6px*var(--gs,1)) calc(8px*var(--gs,1));border-radius:calc(14px*var(--gs,1));background:rgba(15,15,22,.92);border:1px solid rgba(255,255,255,.2);color:#fff;font:600 calc(13px*var(--gs,1)) 'Segoe UI',sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.5);animation:gaIn .35s ease both}
+#galert .ga{display:flex;align-items:center;gap:calc(10px*var(--gs,1));align-self:flex-start;max-width:100%;padding:calc(6px*var(--gs,1)) calc(14px*var(--gs,1)) calc(6px*var(--gs,1)) calc(8px*var(--gs,1));border-radius:calc(14px*var(--gs,1));background:rgba(15,15,22,.92);border:1px solid rgba(255,255,255,.2);color:#fff;font:600 calc(13px*var(--gs,1)) 'Segoe UI',sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.5);animation:gaIn .35s ease}
 #galert .ga img,#galert .ga .gi{width:calc(40px*var(--gs,1));height:calc(40px*var(--gs,1));flex:none;object-fit:contain;font-size:calc(30px*var(--gs,1));line-height:calc(40px*var(--gs,1));text-align:center}
 /* v1.1.8: teks alert tidak lagi dipotong "...": baris pertama boleh turun baris (tampil semua), baris kedua menunjukkan jumlah koin */
 #galert .ga .gt{min-width:0;display:flex;flex-direction:column;gap:calc(1px*var(--gs,1))}
@@ -23,6 +23,7 @@ const gImgAlt=u=>{const r=/\.(image|heic|heif|webp|png|jpe?g)(?=$|\?)/i,m=r.exec
 function gImgLoad(im,u,fail){const q=[u,...gImgAlt(u)];let i=0;im.onerror=()=>{if(++i<q.length)im.src=q[i];else fail();};im.src=q[0];}
 // alert hadiah saja (alert like dihapus di v15.5.5); lama tampil (dur), jumlah maksimal (max), ukuran (size, %) dan arah (order) datang dari pengaturan Dock
 const Q_PREVIEW=/[?&]preview=1/.test(location.search);
+if(!Q_PREVIEW)document.addEventListener('DOMContentLoaded',()=>{const g=document.getElementById('galert');if(g)g.style.cssText+=';outline:2px solid rgba(255,0,0,.7);outline-offset:-2px';}); // v1.1.19 SEMENTARA: bingkai merah untuk memastikan jendela alert kelihatan; dibuang di versi berikutnya
 function giftAlert(m){
   if(Date.now()-(m.t||0)>8000)return;
   if(m.kind==='like')return;const box=$('gat');if(!box)return;
