@@ -272,7 +272,6 @@ function styleMsg(d,m,s){
 // Halaman dock hanya meneruskan datanya (POST /galert -> main.js); yang menggambar adalah halaman ?view=galert (giftAlert di bawah).
 function galertSend(m,s){
   if(Date.now()-(m.t||0)>8000){try{post('/log',{msg:'alert: dock membuang alert karena sudah lewat 8 dtk ('+Math.round((Date.now()-(m.t||0))/1000)+' dtk)'});}catch{}return;}
-  try{post('/log',{msg:'alert: dock mengirim alert "'+String(m.gift||'')+'"'});}catch{} // v1.1.19
   const K='ttGift'; // v15.5.5: hanya alert hadiah (alert like sudah dihapus)
   post('/galert',{m:{kind:m.kind,name:m.name,gift:m.gift,n:m.n,coins:m.coins,others:m.others,img:m.img,t:m.t,dur:s&&s[K+'AlDur'],max:s&&s[K+'AlMax'],size:s&&s[K+'AlSz'],order:s&&s[K+'AlOrder']}}).catch(()=>{});}
 // giftAlert (penggambar alert) ada di galert.html sejak v15.5.0; halaman dock hanya meneruskan datanya lewat galertSend.

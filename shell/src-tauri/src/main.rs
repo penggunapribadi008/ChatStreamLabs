@@ -1632,20 +1632,6 @@ fn ga_show(app: &AppHandle, m: &Value) {
             SetWindowPos(h, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | SWP_NOACTIVATE | 0x0040); // HWND_TOPMOST, NOSIZE|NOMOVE|NOACTIVATE|SHOWWINDOW
         }
     }
-    let gp = g.outer_position().map(|p| (p.x, p.y)).unwrap_or((-1, -1));
-    let gs = g.outer_size().map(|s| (s.width, s.height)).unwrap_or((0, 0));
-    log(
-        app,
-        &format!(
-            "alert: jendela alert di ({},{}) ukuran {}x{} terlihat={} sisi={}",
-            gp.0,
-            gp.1,
-            gs.0,
-            gs.1,
-            g.is_visible().unwrap_or(false),
-            sh(app).ga_side.lock().map(|k| k.clone()).unwrap_or_default()
-        ),
-    );
     js(app, "galert", &format!("window.__ga&&window.__ga({})", m));
     let gen = sh(app).ga_gen.fetch_add(1, Ordering::SeqCst) + 1;
     let dur = num(m.get("dur")).filter(|d| *d > 0.0).unwrap_or(6.0);
@@ -1668,7 +1654,6 @@ fn ga_show(app: &AppHandle, m: &Value) {
 // Dipanggil server tiap ada hadiah TikTok yang lolos pengaturan dock; hanya tampil kalau jendela chat sedang terlihat.
 // v1.1.19: tiap alasan alert dilewati dicatat di log.txt (dulu diam-diam), dan balapan antrean diperbaiki (alert yang masuk tepat saat halaman selesai dimuat bisa tertinggal di antrean).
 fn galert_push(app: &AppHandle, m: &Value) {
-    log(app, "alert: cangkang menerima alert");
     let Some(c) = app.get_webview_window("chat") else {
         log(app, "alert: dilewati, jendela chat tidak ada");
         return;
