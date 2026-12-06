@@ -13,7 +13,12 @@
 ## Proyek
 Aplikasi Windows untuk streamer: chat YouTube, TikTok, Twitch, Kick jadi satu jendela (dock) + overlay OBS + Browser Dock (donasi) + laporan. Cangkang Tauri (Rust) + server Node (sidecar). Repo GitHub `penggunapribadi008/CLS-Tauri`.
 
-## Versi terakhir: 1.1.18 (2026-12-04)
+## Versi terakhir: 1.1.19 (2026-12-06)
+Yang diminta: "Aktifkan alert" sudah nyala tapi alert hadiah tidak tampil di samping dock.
+Yang dikerjakan: penyebab pastinya BELUM ketemu dari membaca kode (pengaturan, dock, server, jembatan sidecar, halaman alert semuanya tersambung; pratinjau di Dashboard jalan). Dua titik rawan di Rust ditambal: (1) kalau halaman alert tidak pernah melapor "selesai dimuat" (jendela masih tersembunyi), antrean alert menunggu selamanya -> sekarang pengawas 3 dtk memaksa antrean tampil; (2) balapan antrean: alert yang masuk tepat saat halaman selesai dimuat bisa tertinggal. Juga: tiap alasan alert dilewati sekarang dicatat di log.txt (baris berawalan "alert:"). Hanya `shell/src-tauri/src/main.rs` + nomor versi. Rust tidak bisa dikompilasi di sandbox; BELUM diuji di Windows.
+Kalau masih tidak tampil: kirim baris "alert:" dari log.txt, dan sebutkan alertnya dari hadiah TikTok asli atau tombol "Kirim Chat ke Dock".
+
+## Versi 1.1.18 (2026-12-04)
 Yang diminta: perbaiki UI dan kata-katanya.
 Yang dikerjakan (polish UI dan teks): Dashboard: judul kartu lebih jelas, sidebar aktif/redup, semua centang jadi saklar, badge "eksperimental" tanpa kurung, tombol "Tambah Browser Dock" berlabel (dulu bulat "+"), "Putuskan" dan "Hapus" jadi tombol garis merah, tombol nonaktif jelas, lint Hallmark 0 FAIL. Teks: splash dan dialog pembaruan berbahasa Indonesia, README ditulis ulang (versi 1.1.17, tanpa emoji dan badge ungu). Hanya CSS dan teks, tidak ada logika diubah. Belum dites di Windows; `node --check` app.js lulus. Gambar di `docs/` masih tangkapan Dashboard lama.
 
@@ -38,6 +43,7 @@ Status: lolos tes Node (termasuk `test/yt-test.js`), BELUM diuji ke YouTube sung
 - 1.1.16: updater tidak lagi membaca pra-rilis.
 - 1.1.17: perbaikan koneksi untuk TikTok, Twitch, Kick (lihat atas).
 - 1.1.18: polish UI Dashboard dan perbaikan teks (lihat atas).
+- 1.1.19: alert hadiah tidak tampil di samping dock: tambalan antrean + log (lihat atas).
 
 ## Yang masih perlu dikonfirmasi Rama
 - Apakah YouTube, TikTok, Twitch, dan Kick sekarang stabil tersambung, dan channel YouTube tanpa username (isi ID `UC...`) sudah terbaca?

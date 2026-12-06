@@ -1574,12 +1574,23 @@ fn ga_make(app: &AppHandle) {
             let _ = g.set_ignore_cursor_events(true);
             let _ = g.set_content_protected(prot_for(app, "galert"));
             pos_galert(app);
+            // v1.1.19: kalau halaman alert tidak pernah melapor "selesai dimuat" (jendela masih tersembunyi), alert menunggu selamanya di antrean.
+            // Sesudah 3 dtk anggap sudah siap supaya antrean tetap tampil.
+            let a = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(3));
+                if a.get_webview_window("galert").is_some() && !a.state::<Shell>().ga_ok.load(Ordering::SeqCst) {
+                    log(&a, "alert: halaman alert belum melapor selesai dimuat sesudah 3 dtk, antrean tetap ditampilkan");
+                    ga_loaded(&a);
+                }
+            });
         }
         Err(e) => log(app, &format!("gagal membuat jendela alert: {}", e)),
     }
 }
 
 fn ga_loaded(app: &AppHandle) {
+    log(app, "alert: halaman alert siap");
     sh(app).ga_ok.store(true, Ordering::SeqCst);
     if let Ok(mut k) = sh(app).ga_side.lock() {
         k.clear();
@@ -1624,22 +1635,39 @@ fn ga_show(app: &AppHandle, m: &Value) {
 }
 
 // Dipanggil server tiap ada hadiah TikTok yang lolos pengaturan dock; hanya tampil kalau jendela chat sedang terlihat.
+// v1.1.19: tiap alasan alert dilewati dicatat di log.txt (dulu diam-diam), dan balapan antrean diperbaiki (alert yang masuk tepat saat halaman selesai dimuat bisa tertinggal di antrean).
 fn galert_push(app: &AppHandle, m: &Value) {
-    let Some(c) = app.get_webview_window("chat") else { return };
+    let Some(c) = app.get_webview_window("chat") else {
+        log(app, "alert: dilewati, jendela chat tidak ada");
+        return;
+    };
     if !c.is_visible().unwrap_or(false) || c.is_minimized().unwrap_or(false) {
+        log(app, "alert: dilewati, jendela chat sedang tersembunyi atau diminimalkan");
         return;
     }
     if app.get_webview_window("galert").is_none() {
         ga_make(app);
+        if app.get_webview_window("galert").is_none() {
+            log(app, "alert: dilewati, jendela alert gagal dibuat");
+            return;
+        }
     }
     if !sh(app).ga_ok.load(Ordering::SeqCst) {
+        let mut queued = false;
         if let Ok(mut q) = sh(app).ga_q.lock() {
-            q.push(m.clone());
-            if q.len() > 5 {
-                q.remove(0);
+            // dicek ulang di dalam kunci: ga_loaded mengisi ga_ok lebih dulu lalu menguras antrean
+            if !sh(app).ga_ok.load(Ordering::SeqCst) {
+                q.push(m.clone());
+                if q.len() > 5 {
+                    q.remove(0);
+                }
+                queued = true;
             }
         }
-        return;
+        if queued {
+            log(app, "alert: halaman alert belum selesai dimuat, alert masuk antrean");
+            return;
+        }
     }
     ga_show(app, m);
 }
