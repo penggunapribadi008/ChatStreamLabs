@@ -1478,6 +1478,16 @@ fn chat_focus(app: &AppHandle, on: bool) {
 
 // ---------------------------------------------------------------- alert hadiah TikTok (jendela di samping jendela chat)
 // Dibuat saat alert pertama datang, disembunyikan sesudah selesai, dilepas (hemat RAM) 45 dtk kemudian. Seluruhnya tembus klik.
+// v1.1.19: jendela alert TIDAK lagi di-hide/show. Webview yang dibuat tersembunyi tidak menggambar apa-apa sesudah di-show (jendela terlihat tapi kosong/transparan).
+// Sekarang jendela selalu "terlihat" tapi diparkir di luar layar (-32000,-32000) saat tidak ada alert, dan dipindah ke samping dock saat alert tampil.
+static GA_ON: AtomicBool = AtomicBool::new(false);
+const GA_PARK: i32 = -32000;
+fn ga_park(app: &AppHandle) {
+    GA_ON.store(false, Ordering::SeqCst);
+    if let Some(g) = app.get_webview_window("galert") {
+        let _ = g.set_position(PhysicalPosition::new(GA_PARK, GA_PARK));
+    }
+}
 const GAW: i32 = 320;
 const GAH: i32 = 600;
 const GAM: i32 = 6;
@@ -1516,6 +1526,9 @@ fn ga_bounds(app: &AppHandle) -> Option<(i32, i32, &'static str, i32, i32)> {
 }
 
 fn pos_galert(app: &AppHandle) {
+    if !GA_ON.load(Ordering::SeqCst) {
+        return; // diparkir di luar layar
+    }
     let Some(g) = app.get_webview_window("galert") else { return };
     let Some((x, y, side, off, h)) = ga_bounds(app) else { return };
     let _ = g.set_position(PhysicalPosition::new(x, y));
@@ -1559,7 +1572,8 @@ fn ga_make(app: &AppHandle) {
         .skip_taskbar(true)
         .resizable(false)
         .focused(false)
-        .visible(false)
+        .position(GA_PARK as f64, GA_PARK as f64)
+        .visible(true)
         .on_page_load(|wv, p| {
             if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) {
                 let a = wv.app_handle().clone();
@@ -1573,7 +1587,7 @@ fn ga_make(app: &AppHandle) {
             set_owner(&g, &chat);
             let _ = g.set_ignore_cursor_events(true);
             let _ = g.set_content_protected(prot_for(app, "galert"));
-            pos_galert(app);
+            ga_park(app);
             // v1.1.19: kalau halaman alert tidak pernah melapor "selesai dimuat" (jendela masih tersembunyi), alert menunggu selamanya di antrean.
             // Sesudah 3 dtk anggap sudah siap supaya antrean tetap tampil.
             let a = app.clone();
@@ -1604,13 +1618,12 @@ fn ga_loaded(app: &AppHandle) {
 
 fn ga_hide(app: &AppHandle) {
     sh(app).ga_gen.fetch_add(1, Ordering::SeqCst);
-    if let Some(g) = app.get_webview_window("galert") {
-        let _ = g.hide();
-    }
+    ga_park(app);
 }
 
 fn ga_show(app: &AppHandle, m: &Value) {
     let Some(g) = app.get_webview_window("galert") else { return };
+    GA_ON.store(true, Ordering::SeqCst);
     pos_galert(app);
     let _ = g.show();
     // v1.1.19: paksa jendela alert ke lapisan paling atas tanpa merebut fokus, lalu catat letak/ukuran/terlihat-tidaknya ke shell-log.txt
@@ -1642,9 +1655,7 @@ fn ga_show(app: &AppHandle, m: &Value) {
         if a.state::<Shell>().ga_gen.load(Ordering::SeqCst) != gen {
             return; // ada alert yang lebih baru
         }
-        if let Some(g) = a.get_webview_window("galert") {
-            let _ = g.hide();
-        }
+        ga_park(&a);
         std::thread::sleep(Duration::from_secs(45));
         if a.state::<Shell>().ga_gen.load(Ordering::SeqCst) == gen {
             if let Some(g) = a.get_webview_window("galert") {
