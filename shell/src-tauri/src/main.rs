@@ -1613,6 +1613,26 @@ fn ga_show(app: &AppHandle, m: &Value) {
     let Some(g) = app.get_webview_window("galert") else { return };
     pos_galert(app);
     let _ = g.show();
+    // v1.1.19: paksa jendela alert ke lapisan paling atas tanpa merebut fokus, lalu catat letak/ukuran/terlihat-tidaknya ke shell-log.txt
+    if let Some(h) = hwnd_of(&g) {
+        unsafe {
+            SetWindowPos(h, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | SWP_NOACTIVATE | 0x0040); // HWND_TOPMOST, NOSIZE|NOMOVE|NOACTIVATE|SHOWWINDOW
+        }
+    }
+    let gp = g.outer_position().map(|p| (p.x, p.y)).unwrap_or((-1, -1));
+    let gs = g.outer_size().map(|s| (s.width, s.height)).unwrap_or((0, 0));
+    log(
+        app,
+        &format!(
+            "alert: jendela alert di ({},{}) ukuran {}x{} terlihat={} sisi={}",
+            gp.0,
+            gp.1,
+            gs.0,
+            gs.1,
+            g.is_visible().unwrap_or(false),
+            sh(app).ga_side.lock().map(|k| k.clone()).unwrap_or_default()
+        ),
+    );
     js(app, "galert", &format!("window.__ga&&window.__ga({})", m));
     let gen = sh(app).ga_gen.fetch_add(1, Ordering::SeqCst) + 1;
     let dur = num(m.get("dur")).filter(|d| *d > 0.0).unwrap_or(6.0);
