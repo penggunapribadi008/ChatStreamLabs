@@ -1241,3 +1241,54 @@ function initReport(emb){
   setInterval(()=>{if(!emb||curTab==='r')load();},5000);
   return load;}
 if(isRep)initReport();
+
+/* v1.2.0: dropdown buatan sendiri. <select> bawaan WebView2 membuka daftar pilihan lewat jendela popup terpisah yang di sini tidak muncul
+   (daftar kosong/tidak tampil). Tiap <select> tetap ada dan tetap jadi sumber nilai (value/onchange/selectedIndex tetap jalan),
+   hanya tampilannya diganti tombol + daftar buatan sendiri. */
+(function(){
+  const PV=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');
+  const PI=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'selectedIndex');
+  let open=null;
+  function closeDD(){if(!open)return;open.list.remove();open.btn.classList.remove('open');open=null;}
+  function enhance(sel){
+    if(sel.dataset.dd)return;sel.dataset.dd='1';
+    const btn=document.createElement('button');btn.type='button';btn.className='ddbtn';
+    sel.classList.add('ddnative');sel.after(btn);
+    const refresh=()=>{const o=sel.options[PI.get.call(sel)];btn.textContent=o?o.textContent:'';btn.disabled=sel.disabled;};
+    // kode lain mengisi pilihan lewat sel.value = ... : label tombol harus ikut berubah
+    Object.defineProperty(sel,'value',{configurable:true,get(){return PV.get.call(sel);},set(v){PV.set.call(sel,v);refresh();}});
+    Object.defineProperty(sel,'selectedIndex',{configurable:true,get(){return PI.get.call(sel);},set(v){PI.set.call(sel,v);refresh();}});
+    new MutationObserver(refresh).observe(sel,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled']});
+    sel.addEventListener('change',refresh);
+    refresh();
+    const pick=i=>{const was=PI.get.call(sel);PI.set.call(sel,i);refresh();if(i!==was){sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));}};
+    const show=()=>{
+      closeDD();
+      const list=document.createElement('div');list.className='ddlist';
+      const cur=PI.get.call(sel);
+      [...sel.options].forEach((o,i)=>{const d=document.createElement('div');d.textContent=o.textContent;if(i===cur)d.className='on';if(o.disabled)d.className+=' dis';
+        d.onmousedown=e=>e.preventDefault();d.onclick=()=>{if(o.disabled)return;closeDD();pick(i);btn.focus();};list.appendChild(d);});
+      document.body.appendChild(list);
+      const r=btn.getBoundingClientRect(),vh=innerHeight;
+      list.style.width=Math.max(r.width,120)+'px';list.style.left=Math.min(r.left,innerWidth-list.offsetWidth-4)+'px';
+      const below=vh-r.bottom-8,above=r.top-8,h=Math.min(list.scrollHeight+2,280);
+      if(below>=h||below>=above){list.style.top=(r.bottom+2)+'px';list.style.maxHeight=Math.max(80,Math.min(280,below))+'px';}
+      else{const mh=Math.max(80,Math.min(280,above));list.style.maxHeight=mh+'px';list.style.top=Math.max(4,r.top-2-Math.min(list.scrollHeight+2,mh))+'px';}
+      btn.classList.add('open');open={list,btn};
+      const on=list.querySelector('.on');if(on)on.scrollIntoView({block:'nearest'});
+    };
+    btn.addEventListener('click',()=>{if(open&&open.btn===btn)closeDD();else show();});
+    btn.addEventListener('keydown',e=>{
+      if(e.key==='Escape'){closeDD();return;}
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const n=PI.get.call(sel)+(e.key==='ArrowDown'?1:-1);if(n>=0&&n<sel.options.length){pick(n);if(open)show();}}
+    });
+  }
+  const scan=()=>document.querySelectorAll('select:not([data-dd])').forEach(enhance);
+  let q=false;
+  const later=()=>{if(q)return;q=true;Promise.resolve().then(()=>{q=false;scan();});};
+  document.addEventListener('mousedown',e=>{if(open&&!open.list.contains(e.target)&&e.target!==open.btn)closeDD();},true);
+  addEventListener('resize',closeDD);addEventListener('blur',closeDD);
+  document.addEventListener('scroll',e=>{if(open&&!open.list.contains(e.target))closeDD();},true);
+  const start=()=>{scan();new MutationObserver(later).observe(document.body,{childList:true,subtree:true});};
+  if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
+})();

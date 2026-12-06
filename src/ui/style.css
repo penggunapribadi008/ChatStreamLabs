@@ -521,3 +521,17 @@ h1,h2,h3{text-wrap:balance}
 /* ===== v1.1.12: Dashboard dan jendela pengaturan = datar, sudut kecil (tanpa kaca/blur, tanpa lengkung besar). Chat Dock dan overlay OBS tidak ikut berubah. ===== */
 body.th-spatial:is(.settings,.tplwin,.addwin,.reportwin){--winbg:var(--flat-win);--card-bg:var(--flat-card);--line:var(--flat-line);--ctl-bg:var(--flat-ctl);--ctl-line:var(--flat-line);--btn2:var(--flat-btn);--blur:none;--sh-card:none;--rad:6px;--rad-c:4px}
 body:is(.settings,.tplwin,.addwin,.reportwin) :is(.fab,.apv,.portrow,.addbtn){border-radius:var(--rad)}
+
+/* v1.2.0 dropdown buatan sendiri (pengganti daftar <select> bawaan yang tidak tampil) */
+.ddnative{display:none!important}
+.ddbtn{display:block;width:100%;height:38px;background:var(--ctl-bg);border:1px solid color-mix(in srgb,var(--muted) 62%,var(--ctl-bg));box-shadow:var(--sh-in);border-radius:var(--rad-c);padding:0 30px 0 11px;color:var(--text);font:inherit;text-align:left;cursor:pointer;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ddbtn::after{content:'';position:absolute;right:13px;top:50%;width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-70%) rotate(45deg);opacity:.8}
+.ddbtn.open::after{transform:translateY(-30%) rotate(225deg)}
+.ddbtn:focus-visible,.ddbtn.open{outline:2px solid var(--acc);outline-offset:-1px}
+.ddbtn:disabled{opacity:.5;cursor:default}
+.selrow .ddbtn{flex:1;width:auto;min-width:0}
+.ddlist{position:fixed;z-index:100000;box-sizing:border-box;background:var(--c-1b2329,#1b2329);color:var(--c-e8eef0,#e8eef0);border:1px solid var(--line,#2a343a);border-radius:var(--rad-c,4px);box-shadow:0 8px 24px rgba(0,0,0,.5);overflow-y:auto;padding:4px 0;font:inherit}
+.ddlist div{padding:8px 12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ddlist div:hover{background:color-mix(in srgb,var(--acc) 22%,transparent)}
+.ddlist div.on{background:color-mix(in srgb,var(--acc) 38%,transparent);font-weight:600}
+.ddlist div.dis{opacity:.4;cursor:default}
