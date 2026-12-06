@@ -1637,6 +1637,7 @@ fn ga_show(app: &AppHandle, m: &Value) {
 // Dipanggil server tiap ada hadiah TikTok yang lolos pengaturan dock; hanya tampil kalau jendela chat sedang terlihat.
 // v1.1.19: tiap alasan alert dilewati dicatat di log.txt (dulu diam-diam), dan balapan antrean diperbaiki (alert yang masuk tepat saat halaman selesai dimuat bisa tertinggal di antrean).
 fn galert_push(app: &AppHandle, m: &Value) {
+    log(app, "alert: cangkang menerima alert");
     let Some(c) = app.get_webview_window("chat") else {
         log(app, "alert: dilewati, jendela chat tidak ada");
         return;

@@ -271,7 +271,8 @@ function styleMsg(d,m,s){
 // alert hadiah TikTok: muncul beberapa detik di jendela kecil terpisah di LUAR jendela chat (kiri; pindah ke kanan kalau kiri mepet ujung layar).
 // Halaman dock hanya meneruskan datanya (POST /galert -> main.js); yang menggambar adalah halaman ?view=galert (giftAlert di bawah).
 function galertSend(m,s){
-  if(Date.now()-(m.t||0)>8000)return;
+  if(Date.now()-(m.t||0)>8000){try{post('/log',{msg:'alert: dock membuang alert karena sudah lewat 8 dtk ('+Math.round((Date.now()-(m.t||0))/1000)+' dtk)'});}catch{}return;}
+  try{post('/log',{msg:'alert: dock mengirim alert "'+String(m.gift||'')+'"'});}catch{} // v1.1.19
   const K='ttGift'; // v15.5.5: hanya alert hadiah (alert like sudah dihapus)
   post('/galert',{m:{kind:m.kind,name:m.name,gift:m.gift,n:m.n,coins:m.coins,others:m.others,img:m.img,t:m.t,dur:s&&s[K+'AlDur'],max:s&&s[K+'AlMax'],size:s&&s[K+'AlSz'],order:s&&s[K+'AlOrder']}}).catch(()=>{});}
 // giftAlert (penggambar alert) ada di galert.html sejak v15.5.0; halaman dock hanya meneruskan datanya lewat galertSend.
@@ -344,6 +345,7 @@ function addAct(m,re,s,stick){
     if(s.fade>0&&!isPrev&&!m.sample&&!re)setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),450);},s.fade*1000);return;}
   const A=ACT[m.p];if(!A||(!s[A.pre+'Act']&&!(view==='dock'&&A.pre==='tt')))return; // v1.1.8: Monitor > TikTok tidak punya kotak "Tampilkan aktivitas" lagi: aktivitas TikTok di Monitor selalu nyala (tiap jenis tetap bisa dimatikan sendiri)
   const al=view==='dock'&&!isPrev&&m.p==='tiktok'&&m.kind==='gift'&&s.ttGiftAl===true,inChat=!!s[A.pre+cap(m.kind)]; // v15.3.4: "alert" dan "tampil di chat" dicentang sendiri-sendiri; kalau dua-duanya dicentang, dua-duanya muncul
+  if(view==='dock'&&!isPrev&&m.p==='tiktok'&&m.kind==='gift'&&!re&&!al){try{post('/log',{msg:'alert: hadiah TikTok masuk tapi alert tidak dikirim (ttGiftAl='+s.ttGiftAl+')'});}catch{}} // v1.1.19
   if(!inChat&&!al)return;
   if(m.kind==='gift'&&(m.p==='tiktok'?(m.coins||0):(m.n||1))<(s[A.pre+'GiftMin']||0))return;
   if(!re&&view==='overlay'){msgsData.push(m);if(msgsData.length>80)msgsData.shift();}
