@@ -66,10 +66,10 @@ jobs:
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
           if ($env:GITHUB_REF_NAME -ne "v$v") { throw "Tag $env:GITHUB_REF_NAME tidak sama dengan versi v$v" }
 
-      - name: Tes jembatan sidecar, updater, dan pengukur dock
+      # Migrasi Rust tahap 1: jembatan sidecar, updater, server, stats, platforms sekarang Rust (shell/server); tesnya `cargo test` di bawah.
+      - name: Tes pekerja TikTok, pengukur dock, dan hotkey
         run: |
-          node test/sidecar-test.js
-          node test/updater-test.js
+          node test/tt-worker-test.js
           node test/dock-measure-test.js
           node test/protect-test.js
           node test/hotkey-test.js
@@ -77,7 +77,7 @@ jobs:
       - name: Siapkan bahan (UI, server, splash)
         run: node scripts/build-tauri.js
 
-      # node.exe dipakai sebagai proses pendamping (menjalankan server lama). Versi dikunci + diverifikasi SHA-256 dari nodejs.org.
+      # node.exe tinggal dipakai untuk konektor TikTok (src/tt-worker.js), dijalankan csl-server hanya saat TikTok dipakai. Versi dikunci + diverifikasi SHA-256 dari nodejs.org.
       - name: Unduh node.exe
         shell: pwsh
         run: |
@@ -95,7 +95,25 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: shell/src-tauri
+          workspaces: |
+            shell/src-tauri
+            shell/server
+
+      # Server lokal + konektor (Rust). Tes: port platforms/stats dibandingkan dengan keluaran kode JS lama (tests/fixtures), lalu tes konektor YouTube/Twitch/Kick
+      # terhadap server palsu lokal. csl-server.exe dipasang sebagai sidecar Tauri (nama berakhiran target triple).
+      - name: Tes dan build server Rust (csl-server)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shell/src-tauri/binaries | Out-Null
+          cargo test --release --locked --manifest-path shell/server/Cargo.toml
+          cargo build --release --locked --manifest-path shell/server/Cargo.toml
+          $env:WS_PATH = (Resolve-Path node_modules).Path
+          node shell/server/tests/mock-connectors.js (Resolve-Path shell/server/target/release/csl-server.exe).Path
+          if ($LASTEXITCODE -ne 0) { throw 'tes konektor gagal' }
+          node shell/server/tests/mock-updater.js (Resolve-Path shell/server/target/release/csl-server.exe).Path
+          if ($LASTEXITCODE -ne 0) { throw 'tes updater gagal' }
+          Copy-Item shell/server/target/release/csl-server.exe shell/src-tauri/binaries/csl-server-x86_64-pc-windows-msvc.exe
+          "{0:N1} MB (csl-server.exe)" -f ((Get-Item shell/src-tauri/binaries/csl-server-x86_64-pc-windows-msvc.exe).Length / 1MB)
 
       - name: Build installer (NSIS)
         working-directory: shell

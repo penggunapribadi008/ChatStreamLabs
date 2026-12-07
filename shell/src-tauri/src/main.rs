@@ -1,7 +1,8 @@
 // ChatStream Labs - cangkang Tauri (pengganti src/main.js Electron).
-// Server + konektor tetap kode lama (src/server.js) yang jalan sebagai proses pendamping (node + sidecar.js).
+// Server + konektor sekarang Rust (shell/server, program pendamping csl-server). Migrasi Rust tahap 1: satu-satunya yang masih Node adalah konektor TikTok (src/tt-worker.js,
+// dijalankan oleh csl-server hanya saat TikTok dipakai).
 // Berkas ini mengurus: splash, Dashboard, jendela chat (pin/klik-tembus), tray, hotkey global, sembunyikan dari tangkapan layar.
-// Protokol dengan sidecar: lihat src/sidecar.js (JSON per baris lewat stdin/stdout).
+// Protokol dengan csl-server: lihat shell/server/src/bridge.rs (JSON per baris lewat stdin/stdout; sama persis dengan sidecar.js lama).
 //
 // Belum ada di tahap ini (lihat shell/README.md): Browser Dock, jendela tombol (ctl) & alert hadiah, area klik di dalam jendela
 // ter-pin, simpan CSS, fallback Kick (netFetch), auto-update.
@@ -1714,7 +1715,7 @@ fn save_css(app: &AppHandle, name: &str, css: &str) -> Value {
 }
 
 // ---------------------------------------------------------------- pembaruan otomatis (GitHub Releases, repo harus PUBLIC)
-// Memeriksa/mengunduh lewat src/updater.js (node terpisah, SHA-256 wajib cocok), lalu menjalankan installer baru dan keluar.
+// Memeriksa/mengunduh lewat `csl-server updater ...` (shell/server/src/updater.rs, SHA-256 wajib cocok), lalu menjalankan installer baru dan keluar.
 // Nama repo diambil saat build dari GITHUB_REPOSITORY (otomatis di GitHub Actions); kosong = pembaruan nonaktif.
 const REPO: &str = match option_env!("GITHUB_REPOSITORY") {
     Some(r) => r,
@@ -1722,7 +1723,8 @@ const REPO: &str = match option_env!("GITHUB_REPOSITORY") {
 };
 
 fn node_run(app: &AppHandle, args: Vec<String>, mut on: impl FnMut(&Value)) -> Option<Value> {
-    let (mut rx, _child) = app.shell().sidecar("node").ok()?.args(args).spawn().ok()?;
+    // nama lama dipertahankan; sekarang yang dijalankan csl-server (Rust), bukan node
+    let (mut rx, _child) = app.shell().sidecar("csl-server").ok()?.args(args).spawn().ok()?;
     let mut last: Option<Value> = None;
     tauri::async_runtime::block_on(async {
         while let Some(ev) = rx.recv().await {
@@ -1786,9 +1788,8 @@ fn update_flow_inner(app: &AppHandle, manual: bool, on_pct: &dyn Fn(i64)) -> Str
         Ok(r) => dunce::simplified(&r).to_path_buf(),
         Err(e) => return fail(&e.to_string()),
     };
-    let script = res.join("app").join("updater.js").to_string_lossy().to_string();
     let ver = env!("CARGO_PKG_VERSION");
-    let Some(c) = node_run(app, vec![script.clone(), "check".into(), REPO.into(), ver.into()], |_| {}) else {
+    let Some(c) = node_run(app, vec!["updater".into(), "check".into(), REPO.into(), ver.into()], |_| {}) else {
         return fail("pemeriksa tidak berjalan");
     };
     match c.get("status").and_then(|s| s.as_str()) {
@@ -1825,7 +1826,7 @@ fn update_flow_inner(app: &AppHandle, manual: bool, on_pct: &dyn Fn(i64)) -> Str
     on_pct(0);
     let r = node_run(
         app,
-        vec![script, "download".into(), REPO.into(), dest.to_string_lossy().to_string()],
+        vec!["updater".into(), "download".into(), REPO.into(), dest.to_string_lossy().to_string()],
         |v| {
             if let Some(p) = v.get("p").and_then(|p| p.as_i64()) {
                 on_pct(p);
@@ -2342,19 +2343,18 @@ fn handle_line(app: &AppHandle, line: &str) {
     }
 }
 
-// ---------------------------------------------------------------- sidecar (node + sidecar.js)
+// ---------------------------------------------------------------- sidecar (csl-server, Rust)
 fn spawn_sidecar(app: &AppHandle) -> Result<(), String> {
     let res = app.path().resource_dir().map_err(|e| e.to_string())?;
-    let res = dunce::simplified(&res).to_path_buf(); // buang awalan \\?\ yang tidak disukai node
-    let script = res.join("app").join("sidecar.js");
+    let res = dunce::simplified(&res).to_path_buf(); // buang awalan \\?\ (juga tidak disukai node yang dijalankan csl-server untuk TikTok)
+    let appdir = res.join("app");
     let ext = res.join("app").join("extension");
     let (mut rx, child) = app
         .shell()
-        .sidecar("node")
+        .sidecar("csl-server")
         .map_err(|e| e.to_string())?
-        // hemat RAM node: batas heap 192 MB dan ruang objek muda 1 MB (cukup untuk server ini; naikkan kalau ada "out of memory" di shell-log.txt)
-        .args(["--max-old-space-size=192".to_string(), "--max-semi-space-size=1".to_string(), script.to_string_lossy().to_string()])
         .env("CG_DATA", data_dir(app).to_string_lossy().to_string())
+        .env("CSL_APP_DIR", appdir.to_string_lossy().to_string())
         .env("CSL_EXT_SRC", ext.to_string_lossy().to_string())
         .spawn()
         .map_err(|e| e.to_string())?;
