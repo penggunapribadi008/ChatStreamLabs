@@ -33,11 +33,6 @@ pub struct ExtConn {
     pub key: String,
 }
 
-pub struct Worker {
-    pub tx: UnboundedSender<Value>,
-    pub id: u64,
-}
-
 pub struct St {
     pub cfg: Map<String, Value>,
     pub settings: Value,
@@ -62,14 +57,9 @@ pub struct St {
     pub last_open: HashMap<String, i64>,
     pub opening: HashMap<String, Vec<tokio::sync::oneshot::Sender<String>>>,
     pub kick_cache: Map<String, Value>,
-    pub worker: Option<Worker>,
-    pub worker_seq: u64,
-    pub worker_crash: Vec<i64>,
     pub auto_started: bool,
     pub next_ext: u64,
     pub ext_src_ok: bool,
-    pub tt_on: bool,
-    pub worker_bad: bool,
 }
 
 pub struct Hub {
@@ -278,8 +268,8 @@ impl Srv {
         let st = St {
             cfg, settings, port, history: vec![], join_n: 0, seq: 0, status, viewers, likes_tt: None, likes_timer: false, since_last: None, stats, yt_live: String::new(),
             app_ver: String::new(), dash: json!({"chat": {}, "docks": {}}), gen: [0; 4], tasks: [None, None, None, None], vpoll: [None, None, None, None], ext: vec![],
-            pending_ext: HashMap::new(), last_open: HashMap::new(), opening: HashMap::new(), kick_cache: kc, worker: None, worker_seq: 0, worker_crash: vec![],
-            auto_started: false, next_ext: 0, ext_src_ok: false, tt_on: false, worker_bad: false,
+            pending_ext: HashMap::new(), last_open: HashMap::new(), opening: HashMap::new(), kick_cache: kc,
+            auto_started: false, next_ext: 0, ext_src_ok: false,
         };
         Arc::new(Srv {
             st: Mutex::new(st),

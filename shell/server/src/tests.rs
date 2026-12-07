@@ -79,3 +79,40 @@ fn parse_amount_beragam() {
         assert_eq!((c.as_str(), x), (cur, v), "{}", a);
     }
 }
+
+fn unhex(s: &str) -> Vec<u8> {
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
+}
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{:02x}", x)).collect()
+}
+
+#[test]
+fn tiktok_protobuf_sama_dengan_pustaka_js() {
+    let f = fx(include_str!("../tests/fixtures/tt.json"));
+    for c in f["cases"].as_array().unwrap() {
+        let msg = c["msg"].as_str().unwrap();
+        let got = crate::pb::decode(msg, &unhex(c["hex"].as_str().unwrap())).unwrap();
+        assert_eq!(got, c["expect"], "dekode {} {}", msg, c["hex"]);
+    }
+    for c in f["enc"].as_array().unwrap() {
+        let want = c["hex"].as_str().unwrap();
+        let got = match c["kind"].as_str().unwrap() {
+            "heartbeat" => crate::pb::push_frame("0", "hb", &crate::pb::heartbeat_payload(c["room"].as_str().unwrap(), c["seq"].as_u64().unwrap())),
+            "enter" => crate::pb::push_frame("0", "im_enter_room", &crate::pb::enter_room_payload(c["room"].as_str().unwrap(), c["uid"].as_str().unwrap())),
+            "ack" | "ack0" => crate::pb::push_frame(c["logId"].as_str().unwrap(), "ack", c["ext"].as_str().unwrap().as_bytes()),
+            k => panic!("{}", k),
+        };
+        assert_eq!(hex(&got), want, "enkode {}", c["kind"]);
+    }
+}
+
+#[test]
+fn tiktok_likes_dari_info_room() {
+    // port findLikes: angka terbesar dari field berbentuk like/likes/total_like..., cabang pemilik/hadiah dilewati
+    let j = serde_json::json!({"data": {"title": "x", "stats": {"like_count": 1500, "other": 3}, "owner": {"like_count": 99999}, "gift": {"likes": 8}, "deep": {"a": {"b": {"c": {"d": {"e": {"likes": 7}}}}}}}});
+    assert_eq!(crate::tiktok::likes_of_for_test(&j), Some(1500.0));
+    assert_eq!(crate::tiktok::likes_of_for_test(&serde_json::json!({"data": {"stats": {"totalLikes": "2.5"}}})), Some(2.5));
+    assert_eq!(crate::tiktok::likes_of_for_test(&serde_json::json!({"data": {"stats": {"total_like": "42"}}})), Some(42.0));
+    assert_eq!(crate::tiktok::likes_of_for_test(&serde_json::json!("x")), None);
+}

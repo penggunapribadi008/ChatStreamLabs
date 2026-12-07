@@ -1,4 +1,4 @@
-// Konektor: YouTube (yt.rs), Twitch (IRC lewat WebSocket), Kick (Pusher), TikTok (proses node terpisah: tt-worker.js, sampai diport di tahap berikutnya).
+// Konektor: YouTube (yt.rs), Twitch (IRC lewat WebSocket), Kick (Pusher), TikTok (tiktok.rs).
 // Port dari bagian startYT/startTT/startTW/startKK/pollXX di src/server.js.
 use crate::platforms;
 use crate::server::*;
@@ -7,10 +7,7 @@ use crate::util::*;
 use crate::yt;
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio_tungstenite::tungstenite::Message;
 
 pub const KUA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
@@ -156,189 +153,9 @@ pub fn poll_yt(s: &S, id: &str, my: u64) {
     st.vpoll[0] = Some(h.abort_handle());
 }
 
-// ---------------------------------------------------------------- TikTok (proses node terpisah)
-fn node_path() -> std::path::PathBuf {
-    if let Ok(p) = std::env::var("CSL_NODE") {
-        if !p.is_empty() {
-            return p.into();
-        }
-    }
-    let exe = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf()));
-    let name = if cfg!(windows) { "node.exe" } else { "node" };
-    match exe {
-        Some(d) if d.join(name).exists() => d.join(name),
-        _ => name.into(),
-    }
-}
-
-fn worker_send(s: &S, v: Value) -> bool {
-    let st = s.st.lock().unwrap();
-    match &st.worker {
-        Some(w) => w.tx.send(v).is_ok(),
-        None => false,
-    }
-}
-
-/// pastikan proses konektor TikTok berjalan; false = tidak bisa
-fn ensure_worker(s: &S) -> Result<(), String> {
-    {
-        let st = s.st.lock().unwrap();
-        if st.worker.is_some() {
-            return Ok(());
-        }
-        if st.worker_bad {
-            return Err("konektor TikTok berhenti terus; buka ulang aplikasi (lihat shell-log.txt)".into());
-        }
-    }
-    let node = node_path();
-    let script = s.appdir.join("tt-worker.js");
-    let mut cmd = tokio::process::Command::new(&node);
-    cmd.args(["--max-old-space-size=192", "--max-semi-space-size=1"]).arg(&script).env("CG_DATA", &s.base).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).kill_on_drop(true);
-    #[cfg(windows)]
-    {
-        cmd.creation_flags(0x0800_0000); // tanpa jendela konsol
-    }
-    let mut child = cmd.spawn().map_err(|e| format!("node tidak bisa dijalankan ({}): {}", node.display(), e))?;
-    let mut stdin = child.stdin.take().unwrap();
-    let stdout = child.stdout.take().unwrap();
-    let stderr = child.stderr.take().unwrap();
-    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
-    let id = {
-        let mut st = s.st.lock().unwrap();
-        st.worker_seq += 1;
-        st.worker = Some(Worker { tx, id: st.worker_seq });
-        st.worker_seq
-    };
-    let ready = Arc::new(AtomicBool::new(false));
-    tokio::spawn(async move {
-        while let Some(v) = rx.recv().await {
-            if stdin.write_all(format!("{}\n", v).as_bytes()).await.is_err() {
-                break;
-            }
-            let _ = stdin.flush().await;
-        }
-    });
-    {
-        let (s2, ready2) = (s.clone(), ready.clone());
-        tokio::spawn(async move {
-            let mut lines = BufReader::new(stdout).lines();
-            while let Ok(Some(l)) = lines.next_line().await {
-                let Ok(m) = serde_json::from_str::<Value>(&l) else { continue };
-                if vstr(m.get("t")) == "ready" {
-                    ready2.store(true, Ordering::SeqCst);
-                    continue;
-                }
-                on_conn_msg(&s2, &m);
-            }
-        });
-    }
-    tokio::spawn(async move {
-        let mut lines = BufReader::new(stderr).lines();
-        while let Ok(Some(l)) = lines.next_line().await {
-            eprintln!("[tiktok] {}", l);
-        }
-    });
-    let s2 = s.clone();
-    tokio::spawn(async move {
-        // v1.1.1: dulu 8 dtk; boot dingin bisa lambat. Tidak siap dalam 30 dtk = dianggap gagal.
-        let mut why = String::new();
-        let code = match tokio::time::timeout(Duration::from_secs(30), child.wait()).await {
-            Ok(r) => r.ok().and_then(|x| x.code()),
-            Err(_) => {
-                if ready.load(Ordering::SeqCst) {
-                    child.wait().await.ok().and_then(|x| x.code())
-                } else {
-                    why = "proses konektor tidak menjawab dalam 30 dtk".into();
-                    let _ = child.kill().await;
-                    None
-                }
-            }
-        };
-        if why.is_empty() {
-            why = format!("proses konektor berhenti (kode {:?})", code);
-        }
-        on_worker_exit(&s2, id, &why).await;
-    });
-    Ok(())
-}
-
-async fn on_worker_exit(s: &S, id: u64, why: &str) {
-    eprintln!("[konektor] {}", why);
-    let (restart, bad) = {
-        let mut st = s.st.lock().unwrap();
-        if st.worker.as_ref().map(|w| w.id) != Some(id) {
-            return;
-        }
-        st.worker = None;
-        let now = now_ms();
-        st.worker_crash.retain(|t| now - *t < 120_000);
-        st.worker_crash.push(now);
-        let bad = st.worker_crash.len() >= 3;
-        if bad {
-            st.worker_bad = true;
-        }
-        (st.tt_on, bad)
-    };
-    if !restart {
-        return;
-    }
-    if bad {
-        s.set_status("tiktok", "konektor TikTok berhenti terus; buka ulang aplikasi (lihat shell-log.txt)");
-        return;
-    }
-    s.set_status("tiktok", "konektor dimulai ulang...");
-    tokio::time::sleep(Duration::from_secs(2)).await;
-    if s.st.lock().unwrap().tt_on {
-        start_tt(s);
-    }
-}
-
-fn on_conn_msg(s: &S, m: &Value) {
-    let k = vstr(m.get("k"));
-    let want = if k == "youtube" { cur_gen(s, 0) } else { cur_gen(s, 1) };
-    let t = vstr(m.get("t"));
-    if t == "error" {
-        eprintln!("[konektor] {}", vstr(m.get("msg")));
-        return;
-    }
-    if t == "note" {
-        s.note_log(&vstr(m.get("msg")));
-        return;
-    }
-    if m.get("my").and_then(|x| x.as_u64()) != Some(want) {
-        return; // sambungan basi
-    }
-    let p = vstr(m.get("p"));
-    match t.as_str() {
-        "status" => s.set_status(&p, &vstr(m.get("v"))),
-        "push" => {
-            if let Some(x) = m.get("m") {
-                s.push(x.clone());
-            }
-        }
-        "viewers" => s.set_viewers(&p, m.get("n").and_then(to_num).map(|x| x as i64)),
-        "like" => {
-            let n = m.get("n").and_then(to_num).unwrap_or(0.0) as i64;
-            s.stats_do(|st| st.like(n));
-        }
-        "likes" => s.set_likes(&p, m.get("n").filter(|x| !x.is_null()).and_then(to_num)),
-        _ => {}
-    }
-}
-
+// ---------------------------------------------------------------- TikTok (Rust sejak tahap 2: tiktok.rs)
 pub fn start_tt(s: &S) {
     let my = bump(s, 1);
-    {
-        let was = {
-            let mut st = s.st.lock().unwrap();
-            let w = st.tt_on;
-            st.tt_on = false;
-            w
-        };
-        if was {
-            worker_send(s, json!({"cmd": "stop", "k": "tiktok"}));
-        }
-    }
     s.set_viewers("tiktok", None);
     s.set_likes("tiktok", None);
     if !s.is_en("tiktok") {
@@ -349,11 +166,8 @@ pub fn start_tt(s: &S) {
         return s.set_status("tiktok", "belum diisi");
     }
     let Some(user) = tt_target(&c) else { return s.set_status("tiktok", BADUN_TT) };
-    if let Err(e) = ensure_worker(s) {
-        return s.set_status("tiktok", &e);
-    }
-    s.st.lock().unwrap().tt_on = true;
-    worker_send(s, json!({"cmd": "tt", "user": user, "my": my}));
+    let h = crate::tiktok::spawn(s, my, user);
+    set_task(s, 1, h);
 }
 
 // ---------------------------------------------------------------- Twitch
@@ -683,16 +497,7 @@ pub fn stop_all(s: &S) {
     for i in 0..4 {
         bump(s, i);
     }
-    let was = {
-        let mut st = s.st.lock().unwrap();
-        st.yt_live.clear();
-        let w = st.tt_on;
-        st.tt_on = false;
-        w
-    };
-    if was {
-        worker_send(s, json!({"cmd": "stop", "k": "tiktok"}));
-    }
+    s.st.lock().unwrap().yt_live.clear();
     for k in PF4 {
         s.set_viewers(k, None);
     }

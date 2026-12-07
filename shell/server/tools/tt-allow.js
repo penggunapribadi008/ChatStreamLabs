@@ -1,0 +1,20 @@
+// Pesan dan field protobuf TikTok yang dipakai aplikasi (dipakai gen-tt-schema.js dan gen-tt-fixtures.js).
+module.exports={
+  ProtoMessageFetchResult:['messages','cursor','internalExt','needAck','pushServer','routeParams'],
+  BaseProtoMessage:['method','payload'],
+  ProtoMessageFetchResult_RouteParamsEntry:['key','value'],
+  WebcastPushFrame:['logId','payloadEncoding','payloadType','payload'],
+  User:['nickname','displayId','avatarThumb','avatarMedium','avatarLarge','userAttr'],
+  UserAttr:['isAdmin'],
+  ImageModel:['urlList'],
+  CommonMessageData:['displayText'],
+  Text:['key'],
+  WebcastChatMessage:['user','content'],
+  WebcastMemberMessage:['user'],
+  WebcastSocialMessage:['common','user','action'],
+  WebcastGiftMessage:['user','giftId','repeatCount','repeatEnd','gift'],
+  Gift:['image','diamondCount','name','icon'],
+  WebcastLikeMessage:['user','count','total'],
+  WebcastRoomUserSeqMessage:['total'],
+  WebcastControlMessage:['action'],
+};

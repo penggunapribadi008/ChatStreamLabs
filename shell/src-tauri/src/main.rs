@@ -1,6 +1,5 @@
 // ChatStream Labs - cangkang Tauri (pengganti src/main.js Electron).
-// Server + konektor sekarang Rust (shell/server, program pendamping csl-server). Migrasi Rust tahap 1: satu-satunya yang masih Node adalah konektor TikTok (src/tt-worker.js,
-// dijalankan oleh csl-server hanya saat TikTok dipakai).
+// Server + SEMUA konektor (YouTube, TikTok, Twitch, Kick) sekarang Rust: program pendamping csl-server (shell/server). Tidak ada lagi node.exe.
 // Berkas ini mengurus: splash, Dashboard, jendela chat (pin/klik-tembus), tray, hotkey global, sembunyikan dari tangkapan layar.
 // Protokol dengan csl-server: lihat shell/server/src/bridge.rs (JSON per baris lewat stdin/stdout; sama persis dengan sidecar.js lama).
 //
@@ -2346,7 +2345,7 @@ fn handle_line(app: &AppHandle, line: &str) {
 // ---------------------------------------------------------------- sidecar (csl-server, Rust)
 fn spawn_sidecar(app: &AppHandle) -> Result<(), String> {
     let res = app.path().resource_dir().map_err(|e| e.to_string())?;
-    let res = dunce::simplified(&res).to_path_buf(); // buang awalan \\?\ (juga tidak disukai node yang dijalankan csl-server untuk TikTok)
+    let res = dunce::simplified(&res).to_path_buf(); // buang awalan \\?\ 
     let appdir = res.join("app");
     let ext = res.join("app").join("extension");
     let (mut rx, child) = app

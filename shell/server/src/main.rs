@@ -1,7 +1,7 @@
 // csl-server: server lokal + konektor ChatStream Labs dalam Rust (pengganti node + sidecar.js + server.js + stats.js + platforms.js + updater.js).
-//   csl-server                      -> mode server (dijalankan cangkang Tauri; protokol stdin/stdout lihat bridge.rs)
+//   csl-server                      -> mode server (dijalankan cangkang Tauri; protokol stdin/stdout lihat bridge.rs); semua konektor di dalamnya, tanpa Node
 //   csl-server updater check|download ... -> pemeriksa pembaruan (lihat updater.rs)
-// Lingkungan: CG_DATA = folder data pengguna, CSL_APP_DIR = folder app/ (index.html, ctl.html, galert.html, *.png, tt-worker.js), CSL_EXT_SRC = folder extension/ aplikasi.
+// Lingkungan: CG_DATA = folder data pengguna, CSL_APP_DIR = folder app/ (index.html, ctl.html, galert.html, *.png), CSL_EXT_SRC = folder extension/ aplikasi.
 mod bridge;
 mod conn;
 mod ext;
@@ -10,7 +10,10 @@ mod http;
 mod platforms;
 mod server;
 mod stats;
+mod pb;
 mod targets;
+mod tiktok;
+mod tt_schema;
 mod updater;
 mod util;
 mod yt;
