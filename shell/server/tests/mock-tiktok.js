@@ -2,7 +2,8 @@
 //   WS_PATH=<node_modules> node shell/server/tests/mock-tiktok.js <path csl-server>        (jalankan dari akar repo setelah npm ci)
 const {spawn}=require('child_process'),fs=require('fs'),os=require('os'),path=require('path'),http=require('http'),zlib=require('zlib');
 const WS=require(path.join(process.env.WS_PATH||path.join(__dirname,'../../../node_modules'),'ws'));
-const bin=process.argv[2];let fails=0;const ck=(c,m)=>{if(!c){console.log('GAGAL:',m);fails++;}else console.log('ok:',m);};
+const bin=process.argv[2];process.on('uncaughtException',e=>{if(!/ECONNRESET|socket hang up/.test(String(e&&e.code||e)))throw e;});
+let fails=0;const ck=(c,m)=>{if(!c){console.log('GAGAL:',m);fails++;}else console.log('ok:',m);};
 const {fieldsOf}=require('../tools/pb-fields.js');
 (async()=>{
 const P=await import('tiktok-live-proto/v3');
@@ -53,9 +54,10 @@ const env={...process.env,CG_DATA:data,CSL_APP_DIR:app,CSL_TEST_TT_WEB:'http://1
 const p=spawn(bin,[],{stdio:['pipe','pipe','pipe'],env});let err='';p.stderr.on('data',d=>err+=d);let rr;const ready=new Promise(r=>rr=r);let buf='';
 p.stdout.on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i);buf=buf.slice(i+1);try{if(JSON.parse(l).t==='ready')rr();}catch{}}});
 await ready;
-const events=[];http.get({host:'127.0.0.1',port:PORT,path:'/events'},rs=>{let b='';rs.on('data',d=>{b+=d;let i;while((i=b.indexOf('\n\n'))>=0){const f=b.slice(0,i);b=b.slice(i+2);if(f.startsWith('data: '))events.push(JSON.parse(f.slice(6)));}});});
+const events=[];const sseReq=http.get({host:'127.0.0.1',port:PORT,path:'/events'},rs=>{let b='';rs.on('data',d=>{b+=d;let i;while((i=b.indexOf('\n\n'))>=0){const f=b.slice(0,i);b=b.slice(i+2);if(f.startsWith('data: '))events.push(JSON.parse(f.slice(6)));}});});
+sseReq.on('error',()=>{}); // server dimatikan di akhir tes: putus koneksi (ECONNRESET di Windows) bukan kegagalan
 await new Promise(r=>setTimeout(r,300));
-const post=(pth,b)=>new Promise(res=>{const s=JSON.stringify(b),r=http.request({host:'127.0.0.1',port:PORT,path:pth,method:'POST',headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(s)}},x=>{x.resume();x.on('end',res);});r.write(s);r.end();});
+const post=(pth,b)=>new Promise(res=>{const s=JSON.stringify(b),r=http.request({host:'127.0.0.1',port:PORT,path:pth,method:'POST',headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(s)}},x=>{x.resume();x.on('end',res);});r.on('error',()=>res());r.write(s);r.end();});
 await post('/ready',{});await post('/connect',{youtube:'',tiktok:'@someuser',twitch:'',kick:'',kickRoom:''});
 await new Promise(r=>setTimeout(r,6500));
 const msgs=()=>events.filter(e=>e.type==='msg').map(e=>e.data).filter(m=>m.p==='tiktok');

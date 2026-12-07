@@ -8,6 +8,7 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mc-')),data=path.join(dir,'data'
 fs.writeFileSync(path.join(app,'index.html'),'x');
 const PORT=4320;
 fs.writeFileSync(path.join(data,'config.json'),JSON.stringify({port:PORT,youtube:'@tester',tiktok:'',twitch:'Gamer_X',kick:'kick_fan',kickRoom:''}));
+process.on('uncaughtException',e=>{if(!/ECONNRESET|socket hang up/.test(String(e&&e.code||e)))throw e;});
 let fails=0;const ck=(c,m)=>{if(!c){console.log('GAGAL:',m);fails++;}else console.log('ok:',m);};
 // ---- YouTube palsu
 let polls=0;
@@ -44,10 +45,11 @@ const env={...process.env,CG_DATA:data,CSL_APP_DIR:app,CSL_TEST_YT:'http://127.0
 const p=spawn(bin,[],{stdio:['pipe','pipe','pipe'],env});let err='';p.stderr.on('data',d=>err+=d);
 const hooks=[];let buf='',rr;const ready=new Promise(r=>rr=r);
 p.stdout.on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i);buf=buf.slice(i+1);try{const m=JSON.parse(l);if(m.t==='ready')rr();else hooks.push(m);}catch{}}});
-const post=(pth,b)=>new Promise(res=>{const s=JSON.stringify(b),r=http.request({host:'127.0.0.1',port:PORT,path:pth,method:'POST',headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(s)}},x=>{x.resume();x.on('end',res);});r.write(s);r.end();});
+const post=(pth,b)=>new Promise(res=>{const s=JSON.stringify(b),r=http.request({host:'127.0.0.1',port:PORT,path:pth,method:'POST',headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(s)}},x=>{x.resume();x.on('end',res);});r.on('error',()=>res());r.write(s);r.end();});
 const events=[];
 (async()=>{await ready;
-  http.get({host:'127.0.0.1',port:PORT,path:'/events'},rs=>{let b='';rs.on('data',d=>{b+=d;let i;while((i=b.indexOf('\n\n'))>=0){const f=b.slice(0,i);b=b.slice(i+2);if(f.startsWith('data: '))events.push(JSON.parse(f.slice(6)));}});});
+  const sseReq=http.get({host:'127.0.0.1',port:PORT,path:'/events'},rs=>{let b='';rs.on('data',d=>{b+=d;let i;while((i=b.indexOf('\n\n'))>=0){const f=b.slice(0,i);b=b.slice(i+2);if(f.startsWith('data: '))events.push(JSON.parse(f.slice(6)));}});});
+sseReq.on('error',()=>{}); // server dimatikan di akhir tes: putus koneksi (ECONNRESET di Windows) bukan kegagalan
   await new Promise(r=>setTimeout(r,300));
   await post('/connect',{youtube:'@tester',tiktok:'',twitch:'Gamer_X',kick:'kick_fan',kickRoom:''});
   await new Promise(r=>setTimeout(r,6000));

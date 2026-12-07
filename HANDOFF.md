@@ -52,6 +52,7 @@ Perbaikannya kecil (ganti nama field di `tiktok.rs`, fungsi `handle`). Lakukan h
 
 ## Catatan CI (perbaikan setelah build Tahap 2 pertama)
 - Build pertama gagal di langkah "Tes dan build server Rust": `cargo ... --locked` menolak karena workflow menaikkan versi di `shell/server/Cargo.toml` sedangkan entri `csl-server` di `Cargo.lock` masih versi lama. Perbaikan: `--locked` dibuang dari workflow (versi pustaka lain tetap dikunci `Cargo.lock`), dan kegagalan `cargo` sekarang menghentikan langkah dengan pesan jelas. JANGAN tambahkan `--locked` lagi kecuali `scripts/version.js` ikut menulis `Cargo.lock`.
+- Build kedua: kode Rust ter-compile di Windows dan `cargo test` lulus; yang gagal skrip tes tiruan karena koneksi SSE putus (`ECONNRESET`) saat server dimatikan di akhir tes. Perbaikan: `tests/mock-connectors.js` dan `tests/mock-tiktok.js` menangani error itu.
 
 ## Yang SENGAJA tidak berubah
 `src/server.js`, `connectors.js`, `platforms.js`, `stats.js`, `updater.js`, `sidecar.js`, `conn-worker.js`, `extsync.js`, `main.js` (Electron) dan tes lamanya masih ada di repo dan masih bisa dijalankan, tetapi **tidak dipakai lagi oleh build Tauri** (kecuali `connectors.js` untuk TikTok). Hapus setelah Rama yakin Tahap 1 berjalan baik (lihat daftar di bawah). UI (`src/ui/*`), overlay, ekstensi Chrome tidak disentuh.
