@@ -90,8 +90,12 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force shell/src-tauri/binaries | Out-Null
-          cargo test --release --locked --manifest-path shell/server/Cargo.toml
-          cargo build --release --locked --manifest-path shell/server/Cargo.toml
+          # TANPA --locked: langkah "Samakan versi" menaikkan versi di shell/server/Cargo.toml, jadi entri csl-server di Cargo.lock ikut berubah
+          # (versi pustaka lain tetap dikunci oleh Cargo.lock).
+          cargo test --release --manifest-path shell/server/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw 'cargo test server gagal' }
+          cargo build --release --manifest-path shell/server/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw 'cargo build server gagal' }
           $env:WS_PATH = (Resolve-Path node_modules).Path
           node shell/server/tests/mock-connectors.js (Resolve-Path shell/server/target/release/csl-server.exe).Path
           if ($LASTEXITCODE -ne 0) { throw 'tes konektor gagal' }

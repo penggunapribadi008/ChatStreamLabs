@@ -50,6 +50,9 @@ Perbaikannya kecil (ganti nama field di `tiktok.rs`, fungsi `handle`). Lakukan h
 - Server tanda tangan Euler Stream (pihak ketiga) memberi batas tanpa API key (balasan 429 → status "Too many connections started..."). Sama seperti sebelumnya.
 - Pesan galat jaringan TikTok kata-katanya bisa beda dari pustaka JS (logika coba-lagi sama: 15 → 30 → 60 dtk).
 
+## Catatan CI (perbaikan setelah build Tahap 2 pertama)
+- Build pertama gagal di langkah "Tes dan build server Rust": `cargo ... --locked` menolak karena workflow menaikkan versi di `shell/server/Cargo.toml` sedangkan entri `csl-server` di `Cargo.lock` masih versi lama. Perbaikan: `--locked` dibuang dari workflow (versi pustaka lain tetap dikunci `Cargo.lock`), dan kegagalan `cargo` sekarang menghentikan langkah dengan pesan jelas. JANGAN tambahkan `--locked` lagi kecuali `scripts/version.js` ikut menulis `Cargo.lock`.
+
 ## Yang SENGAJA tidak berubah
 `src/server.js`, `connectors.js`, `platforms.js`, `stats.js`, `updater.js`, `sidecar.js`, `conn-worker.js`, `extsync.js`, `main.js` (Electron) dan tes lamanya masih ada di repo dan masih bisa dijalankan, tetapi **tidak dipakai lagi oleh build Tauri** (kecuali `connectors.js` untuk TikTok). Hapus setelah Rama yakin Tahap 1 berjalan baik (lihat daftar di bawah). UI (`src/ui/*`), overlay, ekstensi Chrome tidak disentuh.
 
