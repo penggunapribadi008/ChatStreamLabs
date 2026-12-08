@@ -1,0 +1,17 @@
+[package]
+name = "dock-core"
+version = "1.2.0"
+description = "Chat Dock tahap 3a: logika tampilan chat (port dari src/ui/app.js), diuji terhadap app.js asli"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "dock-render"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+regex = "1"

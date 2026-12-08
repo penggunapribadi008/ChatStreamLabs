@@ -83,6 +83,7 @@ jobs:
           workspaces: |
             shell/src-tauri
             shell/server
+            shell/dock-core
 
       # Server lokal + konektor (Rust). Tes: port platforms/stats dibandingkan dengan keluaran kode JS lama (tests/fixtures), lalu tes konektor YouTube/Twitch/Kick
       # (termasuk TikTok, dengan pesan yang dienkode pustaka JS asli) terhadap server palsu lokal. csl-server.exe dipasang sebagai sidecar Tauri (nama berakhiran target triple).
@@ -94,6 +95,8 @@ jobs:
           # (versi pustaka lain tetap dikunci oleh Cargo.lock).
           cargo test --release --manifest-path shell/server/Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw 'cargo test server gagal' }
+          cargo test --release --manifest-path shell/dock-core/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw 'cargo test dock-core gagal' }
           cargo build --release --manifest-path shell/server/Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw 'cargo build server gagal' }
           $env:WS_PATH = (Resolve-Path node_modules).Path

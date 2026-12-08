@@ -11,7 +11,7 @@ Cara kirim update: hanya file yang berubah/ditambah, dalam 1 folder (Rama menimp
 |---|---|---|
 | 1 | Server HTTP/SSE/WS, stats, platforms, updater, extsync, konektor YouTube/Twitch/Kick, OBS-websocket → Rust (`shell/server`, program `csl-server`) | **SELESAI** |
 | 2 | Konektor TikTok → Rust (`shell/server/src/tiktok.rs`, `pb.rs`), `node.exe` dan `tt-worker.js` dibuang | **SELESAI (folder ini)** |
-| 3 | UI Dashboard + Chat Dock → Rust (Blitz). Prototipe render selesai (lihat bagian Tahap 3); kedipan Chat Dock sudah diperbaiki; menunggu keputusan arsitektur (ganti cangkang Tauri) | **sedang: prototipe** |
+| 3 | UI Dashboard + Chat Dock → Rust (Blitz). Prototipe render selesai; kedipan Chat Dock diperbaiki; 3a langkah 1 (pesan chat) selesai; menunggu keputusan arsitektur (ganti cangkang Tauri) | **sedang: 3a** |
 | 4 | Halaman overlay OBS dan ekstensi Chrome → Rust dikompilasi ke WASM (sisa glue JS kecil dibuat otomatis `wasm-bindgen`; tidak bisa dihindari karena OBS/Chrome hanya menjalankan web) | belum |
 Browser Dock (memuat situs orang lain) tetap WebView2, dikendalikan Rust.
 
@@ -66,6 +66,16 @@ Perbaikannya kecil (ganti nama field di `tiktok.rs`, fungsi `handle`). Lakukan h
 - Tauri memakai event loop `tao`; Blitz memakai `winit`. Dua event loop dalam satu proses tidak praktis, jadi jendela Blitz kemungkinan berarti **mengganti seluruh cangkang Tauri** (`shell/src-tauri/src/main.rs`, ±2.570 baris: jendela, tray, hotkey, updater, pin/klik-tembus, grip resize) dengan cangkang berbasis `winit` + `tray-icon` + `global-hotkey`; Browser Dock tetap WebView2 lewat `wry` (bisa dipakai di jendela winit). Ini pekerjaan besar, dibagi bertahap: (3a) Chat Dock saja, (3b) Dashboard + jendela kecil, (3c) cangkang penuh, Tauri dibuang.
 - Pemakaian memori nyata hanya bisa diukur dengan jendela sungguhan di Windows (prototipe jendela belum ada).
 - Opsi UI: (a) pindahkan `app.js` ke Rust yang memanipulasi DOM Blitz memakai `body.html`/`style.css` apa adanya (kemiripan tertinggi), atau (b) tulis ulang tampilan dengan Dioxus (lebih bersih, tapi markup/CSS harus disesuaikan).
+
+## Tahap 3a — langkah 1 (SELESAI): pesan chat Dock di Rust (`shell/dock-core`)
+- Crate baru `shell/dock-core` (belum dipakai aplikasi; fondasi Chat Dock Blitz). `defaults.rs` = `DEF.dock`/`cur('dock')` app.js (termasuk migrasi lama). `chat.rs` = `FLAGS`, `badgesOf`, `fillText` (emote + Super Sticker), `buildStd`, `styleMsg`, `mbdPut`, `scColor`, `hhmm` dan penyaring `add()`. Struktur p5/rv/cozy hanya untuk OVERLAY OBS (tahap 4), bukan dock.
+- Bukti kesamaan: `TZ=Asia/Jakarta node shell/dock-core/tests/dock-parity.js <index.html> <dock-render>` menjalankan `app.js` ASLI di jsdom (npm i jsdom) dan membandingkan DOM pesan dengan keluaran Rust (dikanonkan) untuk 3 variasi pengaturan: 71 pesan IDENTIK (emoji, stiker, SC/Bits/Kicks, member, mod, VIP, sorot, avatar, karakter khusus). Atribut `referrerpolicy` diabaikan karena jsdom tidak memantulkannya. `cargo test` dock-core masuk CI.
+- Selisih yang diketahui: huruf avatar memakai karakter pertama (JS memakai unit UTF-16 pertama; berbeda hanya untuk huruf di luar BMP).
+**Sisa 3a (berurutan, tiap langkah diuji terhadap app.js):**
+ 2. Kartu aktivitas: `actText`, `actEl`, `addAct` (join/gift/follow/raid/dst.), `ntNotify`/`ntJoin`, `likeFx`, `heartBurst`.
+ 3. `applyStyle` + `applyUi` + `chatColors` (pengaturan -> kelas body/variabel CSS), templat gaya dan CSS buatan pengguna.
+ 4. Bilah penonton/status/waktu (`showViewers`, `showSt`, `showSince`), filter platform, tombol "Chat terbaru", scroll, `trim`, `order`, batch per frame.
+ 5. Jendela: pengikatan ke Blitz (`blitz-dom` mutasi DOM atau `set_inner_html`), muat gambar (ikon platform, emote, avatar), SVG bergaris, transparansi, klik-tembus, selalu-di-atas, mulai tanpa kedipan. Hanya bisa diuji di Windows sungguhan.
 
 ## Yang SENGAJA tidak berubah
 `src/server.js`, `connectors.js`, `platforms.js`, `stats.js`, `updater.js`, `sidecar.js`, `conn-worker.js`, `extsync.js`, `main.js` (Electron) dan tes lamanya masih ada di repo dan masih bisa dijalankan, tetapi **tidak dipakai lagi oleh build Tauri** (kecuali `connectors.js` untuk TikTok). Hapus setelah Rama yakin Tahap 1 berjalan baik (lihat daftar di bawah). UI (`src/ui/*`), overlay, ekstensi Chrome tidak disentuh.
