@@ -11,7 +11,7 @@ Cara kirim update: hanya file yang berubah/ditambah, dalam 1 folder (Rama menimp
 |---|---|---|
 | 1 | Server HTTP/SSE/WS, stats, platforms, updater, extsync, konektor YouTube/Twitch/Kick, OBS-websocket → Rust (`shell/server`, program `csl-server`) | **SELESAI** |
 | 2 | Konektor TikTok → Rust (`shell/server/src/tiktok.rs`, `pb.rs`), `node.exe` dan `tt-worker.js` dibuang | **SELESAI (folder ini)** |
-| 3 | UI Dashboard + Chat/Donate Dock → Rust (Blitz via Dioxus, atau Servo). Putuskan setelah prototipe kecil: CSS `backdrop-filter`, `@keyframes`, `color-mix`, `filter` mungkin belum penuh di Blitz | belum |
+| 3 | UI Dashboard + Chat Dock → Rust (Blitz). Prototipe render selesai (lihat bagian Tahap 3); kedipan Chat Dock sudah diperbaiki; menunggu keputusan arsitektur (ganti cangkang Tauri) | **sedang: prototipe** |
 | 4 | Halaman overlay OBS dan ekstensi Chrome → Rust dikompilasi ke WASM (sisa glue JS kecil dibuat otomatis `wasm-bindgen`; tidak bisa dihindari karena OBS/Chrome hanya menjalankan web) | belum |
 Browser Dock (memuat situs orang lain) tetap WebView2, dikendalikan Rust.
 
@@ -53,6 +53,19 @@ Perbaikannya kecil (ganti nama field di `tiktok.rs`, fungsi `handle`). Lakukan h
 ## Catatan CI (perbaikan setelah build Tahap 2 pertama)
 - Build pertama gagal di langkah "Tes dan build server Rust": `cargo ... --locked` menolak karena workflow menaikkan versi di `shell/server/Cargo.toml` sedangkan entri `csl-server` di `Cargo.lock` masih versi lama. Perbaikan: `--locked` dibuang dari workflow (versi pustaka lain tetap dikunci `Cargo.lock`), dan kegagalan `cargo` sekarang menghentikan langkah dengan pesan jelas. JANGAN tambahkan `--locked` lagi kecuali `scripts/version.js` ikut menulis `Cargo.lock`.
 - Build kedua: kode Rust ter-compile di Windows dan `cargo test` lulus; yang gagal skrip tes tiruan karena koneksi SSE putus (`ECONNRESET`) saat server dimatikan di akhir tes. Perbaikan: `tests/mock-connectors.js` dan `tests/mock-tiktok.js` menangani error itu.
+
+## Tahap 3 — prototipe awal (BELUM tahap 3 penuh)
+**Sudah dikerjakan**
+1. **Perbaikan kedipan Chat Dock** (berlaku untuk WebView2 sekarang DAN pola yang dibawa ke tahap 3). Penyebab: `#boot` ("Memuat…") berlatar BURAM penuh (`--winbg`) dan menutupi jendela transparan sampai pengaturan dari server tiba; baru setelah itu kelas `locked` memasang latar transparan + opacity pilihan pengguna, sehingga terlihat "kedipan opacity". Perbaikan di `shell/server/src/http.rs`: untuk `/?view=dock&locked=1` (bukan preview) server menyuntik kelas `boot0` di `<body>` dan gaya `body.boot0 #boot{display:none}` + latar transparan; `app.js` mengganti seluruh `className` saat pengaturan tiba sehingga `boot0` hilang sendiri; `bootFail()` tetap bisa menampilkan galat (style inline menang). Tes: `shell/server/tests/check-locked.js` (masuk CI).
+2. **Prototipe render Blitz** (`shell/proto/`, tidak ikut build aplikasi): `snapshot.js` menjalankan `app.js` ASLI di jsdom dengan chat contoh dan menyimpan DOM statis; `blitz-shot` (Rust, Blitz 0.3.0-beta.6 + anyrender_vello_cpu, butuh Rust >= 1.96) merendernya ke PNG tanpa GPU.
+**Temuan**
+- Chat Dock dan Dashboard ASLI tampil benar di Blitz (tata letak, warna, lencana, Super Chat/Kicks, kartu hadiah/raid, transparansi). Render pertama (parse+layout+paint) ±40-60 ms; RSS puncak proses uji ±29-31 MB (HANYA jalur dokumen, TANPA jendela/GPU; bukan angka akhir aplikasi).
+- Selisih yang terlihat: ikon SVG bergaris tampil sebagai bentuk padat (stroke dari CSS belum diterapkan), gambar PNG (ikon platform) belum dimuat di prototipe, ikon "+" tidak tampil. Belum dibandingkan piksel-ke-piksel dengan Chromium (tidak ada di sandbox).
+- Blitz TIDAK punya JavaScript: 1.294 baris `app.js` harus dipindah ke Rust.
+**Keputusan arsitektur yang menunggu persetujuan Rama (kesimpulan dari prototipe)**
+- Tauri memakai event loop `tao`; Blitz memakai `winit`. Dua event loop dalam satu proses tidak praktis, jadi jendela Blitz kemungkinan berarti **mengganti seluruh cangkang Tauri** (`shell/src-tauri/src/main.rs`, ±2.570 baris: jendela, tray, hotkey, updater, pin/klik-tembus, grip resize) dengan cangkang berbasis `winit` + `tray-icon` + `global-hotkey`; Browser Dock tetap WebView2 lewat `wry` (bisa dipakai di jendela winit). Ini pekerjaan besar, dibagi bertahap: (3a) Chat Dock saja, (3b) Dashboard + jendela kecil, (3c) cangkang penuh, Tauri dibuang.
+- Pemakaian memori nyata hanya bisa diukur dengan jendela sungguhan di Windows (prototipe jendela belum ada).
+- Opsi UI: (a) pindahkan `app.js` ke Rust yang memanipulasi DOM Blitz memakai `body.html`/`style.css` apa adanya (kemiripan tertinggi), atau (b) tulis ulang tampilan dengan Dioxus (lebih bersih, tapi markup/CSS harus disesuaikan).
 
 ## Yang SENGAJA tidak berubah
 `src/server.js`, `connectors.js`, `platforms.js`, `stats.js`, `updater.js`, `sidecar.js`, `conn-worker.js`, `extsync.js`, `main.js` (Electron) dan tes lamanya masih ada di repo dan masih bisa dijalankan, tetapi **tidak dipakai lagi oleh build Tauri** (kecuali `connectors.js` untuk TikTok). Hapus setelah Rama yakin Tahap 1 berjalan baik (lihat daftar di bawah). UI (`src/ui/*`), overlay, ekstensi Chrome tidak disentuh.

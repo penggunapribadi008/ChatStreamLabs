@@ -4,3 +4,4 @@ src-tauri/target/
 src-tauri/gen/
 src-tauri/binaries/*.exe
 server/target/
+proto/blitz-shot/target/

@@ -101,6 +101,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'tes konektor gagal' }
           node shell/server/tests/mock-tiktok.js (Resolve-Path shell/server/target/release/csl-server.exe).Path
           if ($LASTEXITCODE -ne 0) { throw 'tes TikTok gagal' }
+          node shell/server/tests/check-locked.js (Resolve-Path shell/server/target/release/csl-server.exe).Path (Resolve-Path shell/app).Path
+          if ($LASTEXITCODE -ne 0) { throw 'tes Chat Dock gagal' }
           node shell/server/tests/mock-updater.js (Resolve-Path shell/server/target/release/csl-server.exe).Path
           if ($LASTEXITCODE -ne 0) { throw 'tes updater gagal' }
           Copy-Item shell/server/target/release/csl-server.exe shell/src-tauri/binaries/csl-server-x86_64-pc-windows-msvc.exe

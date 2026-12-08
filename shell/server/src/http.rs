@@ -181,6 +181,12 @@ async fn get_route(s: &S, path: &str, q: &HashMap<String, String>) -> Response {
             let empty = |k: &str| q.get(k).map(|x| x.is_empty()).unwrap_or(true);
             if v != "overlay" && empty("locked") && empty("preview") {
                 h = h.replacen("<body class=\"dock p-polos\">", "<body class=\"dock p-polos th-spatial\">", 1); // tema satu-satunya: Spatial UI
+            } else if v == "dock" && !empty("locked") && empty("preview") {
+                // Tahap 3 (perbaikan kedipan Chat Dock): jendela Chat Dock transparan; selama menunggu pengaturan dari server, JANGAN tampilkan
+                // panel "Memuat..." yang buram. Kelas boot0 membuat latar transparan dan menyembunyikan #boot sampai app.js memasang kelas aslinya
+                // (className diganti utuh saat pengaturan tiba, jadi boot0 hilang sendiri). Pesan galat dari bootFail() tetap muncul (style inline menang).
+                h = h.replacen("<body class=\"dock p-polos\">", "<body class=\"dock p-polos boot0\">", 1);
+                h = h.replacen("</head>", "<style>html body.boot0.dock{background:transparent}body.boot0 #boot{display:none}</style></head>", 1);
             }
             html(h)
         }
