@@ -77,8 +77,16 @@ Perbaikannya kecil (ganti nama field di `tiktok.rs`, fungsi `handle`). Lakukan h
  4. Bilah penonton/status/waktu (`showViewers`, `showSt`, `showSince`), filter platform, tombol "Chat terbaru", scroll, `trim`, `order`, batch per frame.
  5. Jendela: pengikatan ke Blitz (`blitz-dom` mutasi DOM atau `set_inner_html`), muat gambar (ikon platform, emote, avatar), SVG bergaris, transparansi, klik-tembus, selalu-di-atas, mulai tanpa kedipan. Hanya bisa diuji di Windows sungguhan.
 
+## Pembersihan jalur Electron/JS lama (SELESAI)
+- **Dihapus** (tidak dipakai lagi oleh build Tauri sejak Tahap 2): `src/server.js`, `connectors.js`, `platforms.js`, `stats.js`, `updater.js`, `sidecar.js`, `conn-worker.js`, `extsync.js`, `main.js` (Electron); tes lama yang menguji file-file itu: `test/hotkey-test.js`, `net-test.js`, `protect-test.js`, `sidecar-test.js`, `smoke.js`, `updater-test.js`, `yt-test.js`; skrip Electron: `scripts/patch-exe.js`, `scripts/rename.js`.
+- **Konsekuensi**: `npm start` / `npm run dist` (Electron) tidak ada lagi. Build resmi = GitHub Actions (Tauri). `scripts/build.js` kini hanya menyiapkan bahan UI (index/ctl/galert/splash + gambar); tidak ada bundel `server.js`/`conn-worker.js`/`main.js` lagi. `package.json`: dependensi Electron/konektor JS dibuang; tinggal devDependencies untuk tes: `jsdom`, `ws`, `tiktok-live-proto` (data uji protobuf). `package-lock.json` dibuat ulang.
+- **Jaring pengaman**: server JS lama sudah hilang, jadi perilakunya diawetkan sebagai `shell/server/tests/e2e-golden.json` (transkrip 73 langkah HTTP + 46 event SSE + 33 hook, direkam dari server JS lama). `node shell/server/tests/e2e.js check <csl-server>` harus selalu "identik dengan golden" (masuk CI). Rekam ulang golden (`e2e.js rust <bin> > e2e-golden.json`) HANYA setelah perubahan perilaku yang disengaja.
+- Yang hilang: `smoke.js` (tes besar server+UI di jsdom) tidak digantikan 1:1; cakupannya dibagi ke `cargo test`, `e2e check`, tes konektor/TikTok/updater, dan `dock-parity`.
+- Sisa JS (±240 KB): UI `src/ui/app.js` (tahap 3), ekstensi Chrome (tahap 4), serta tes/alat bantu/skrip build.
+- `AGENTS.md` dan `README.md` masih menjelaskan arsitektur lama (Electron); perbarui setelah Tahap 3.
+
 ## Yang SENGAJA tidak berubah
-`src/server.js`, `connectors.js`, `platforms.js`, `stats.js`, `updater.js`, `sidecar.js`, `conn-worker.js`, `extsync.js`, `main.js` (Electron) dan tes lamanya masih ada di repo dan masih bisa dijalankan, tetapi **tidak dipakai lagi oleh build Tauri** (kecuali `connectors.js` untuk TikTok). Hapus setelah Rama yakin Tahap 1 berjalan baik (lihat daftar di bawah). UI (`src/ui/*`), overlay, ekstensi Chrome tidak disentuh.
+(riwayat: pada Tahap 1-2 file JS lama masih ada; sudah dihapus pada tahap pembersihan di bawah) Hapus setelah Rama yakin Tahap 1 berjalan baik (lihat daftar di bawah). UI (`src/ui/*`), overlay, ekstensi Chrome tidak disentuh.
 
 ## Cara memeriksa setelah build
 1. Build di GitHub Actions harus hijau (termasuk `cargo test` dan tes konektor/updater).

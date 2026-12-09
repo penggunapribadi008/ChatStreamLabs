@@ -1,13 +1,13 @@
 // Tes ujung-ke-ujung: menjalankan SERVER (Rust csl-server ATAU node sidecar.js lama) dengan cangkang palsu, lalu mencatat balasan HTTP, event SSE, dan hook ke cangkang.
-// Dipakai untuk membandingkan keluaran server Rust dengan server JS lama:
-//   node shell/server/tests/e2e.js rust <path csl-server> > rust.json
-//   node shell/server/tests/e2e.js js   > js.json          (butuh paket `ws` di NODE_PATH)
+// e2e-golden.json = transkrip yang direkam dari server JS LAMA (src/server.js, sebelum dihapus) pada skenario yang sama; server Rust harus menghasilkan transkrip identik.
+//   node shell/server/tests/e2e.js check <path csl-server>      -> membandingkan dengan e2e-golden.json (dipakai CI), keluar 1 kalau beda
+//   node shell/server/tests/e2e.js rust  <path csl-server>      -> mencetak transkrip (untuk merekam ulang golden SETELAH perubahan perilaku yang disengaja)
 const {spawn}=require('child_process'),fs=require('fs'),os=require('os'),path=require('path'),http=require('http');
-const mode=process.argv[2],bin=process.argv[3];
+const mode=process.argv[2]==='check'?'rust':process.argv[2],check=process.argv[2]==='check',bin=process.argv[3];
 const root=path.join(__dirname,'..','..','..');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'e2e-')),data=path.join(dir,'data'),app=path.join(dir,'app');
 fs.mkdirSync(data);fs.mkdirSync(app);
-const PORT=4310+(mode==='rust'?1:0);
+const PORT=4310;
 fs.writeFileSync(path.join(data,'config.json'),JSON.stringify({port:PORT,youtube:'',tiktok:'',twitch:'',kick:'',kickRoom:''}));
 fs.writeFileSync(path.join(app,'index.html'),'<html><body class="dock p-polos">INDEX</body></html>');
 fs.writeFileSync(path.join(app,'ctl.html'),'<html>CTL</html>');fs.writeFileSync(path.join(app,'galert.html'),'<html>GALERT</html>');
@@ -16,7 +16,8 @@ const extsrc=path.join(dir,'ext');fs.mkdirSync(extsrc);fs.writeFileSync(path.joi
 let p;
 const env={...process.env,CG_DATA:data,CSL_EXT_SRC:extsrc,NODE_PATH:[process.env.NODE_PATH,process.env.WS_PATH||'/tmp/nm/node_modules'].filter(Boolean).join(path.delimiter)};
 if(mode==='rust'){env.CSL_APP_DIR=app;p=spawn(bin,[],{stdio:['pipe','pipe','pipe'],env});}
-else{for(const f of fs.readdirSync(path.join(root,'src')))if(/\.(js|json)$/.test(f))fs.copyFileSync(path.join(root,'src',f),path.join(app,f));p=spawn(process.execPath,[path.join(app,'sidecar.js')],{stdio:['pipe','pipe','pipe'],env});}
+
+else{console.error('mode js sudah tidak ada (server JS lama dihapus)');process.exit(2);}
 const hooks=[],send=o=>p.stdin.write(JSON.stringify(o)+'\n');
 let buf='',readyRes;const ready=new Promise(r=>readyRes=r);
 p.stdout.on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i);buf=buf.slice(i+1);let m;try{m=JSON.parse(l);}catch{continue;}
@@ -30,7 +31,8 @@ const req=(method,pth,body,headers={})=>new Promise(res=>{const b=body===undefin
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const events=[];
 function sse(){const r=http.get({host:'127.0.0.1',port:PORT,path:'/events'},rs=>{let b='';rs.on('data',d=>{b+=d;let i;while((i=b.indexOf('\n\n'))>=0){const f=b.slice(0,i);b=b.slice(i+2);if(f.startsWith('data: ')){try{events.push(JSON.parse(f.slice(6)));}catch{}}}});});r.on('error',()=>{});}
-const strip=o=>JSON.parse(JSON.stringify(o,(k,v)=>(k==='t'||k==='id'||k==='since')&&typeof v==='number'?'#':v));
+// ID dock yang dibuat otomatis berbasis waktu ('d'+base36(waktu)+urutan) dan angka waktu/ID dinormalkan agar transkrip bisa dibandingkan antar-jalankan
+const strip=o=>JSON.parse(JSON.stringify(o,(k,v)=>(k==='t'||k==='id'||k==='since')&&typeof v==='number'?'#':(typeof v==='string'&&/^d(?=[a-z0-9]*\d)[a-z0-9]{8,10}$/.test(v)?'#dockid':v)));
 (async()=>{
   await ready;await sleep(300);sse();await sleep(300);
   const out=[],rec=async(name,r)=>{const x=await r;let b=x.body.toString('utf8');if(/json/.test(x.ct)){try{b=JSON.parse(b);}catch{}}out.push({name,status:x.status,ct:x.ct.replace(/;.*$/,''),body:/png/.test(x.ct)?x.body.length:b});};
@@ -74,6 +76,12 @@ const strip=o=>JSON.parse(JSON.stringify(o,(k,v)=>(k==='t'||k==='id'||k==='since
   const ev=events.filter(e=>e.type!=='msg'||(e.data&&e.data.test!==true)).map(e=>strip(e));
   const msgs=events.filter(e=>e.type==='msg'&&e.data&&e.data.test===true).map(e=>({p:e.data.p,name:e.data.name,text:e.data.text,kind:e.data.kind,bot:e.data.bot}));
   send({t:'quit'});await sleep(400);
-  console.log(JSON.stringify({out:strip(out),hooks,files,events:ev,msgs},null,1));
-  process.exit(0);
+  const T=strip({out,hooks,files,events:ev,msgs});
+  if(!check){console.log(JSON.stringify(T,null,1));process.exit(0);}
+  const G=strip(JSON.parse(fs.readFileSync(path.join(__dirname,'e2e-golden.json'),'utf8')));let diffs=[];
+  const df=(a,b,p)=>{if(diffs.length>12)return;if(typeof a!==typeof b||Array.isArray(a)!==Array.isArray(b)||(a===null)!==(b===null)){diffs.push(p+': '+JSON.stringify(a).slice(0,120)+' <> '+JSON.stringify(b).slice(0,120));return;}
+    if(a&&typeof a==='object'){const ks=new Set([...Object.keys(a),...Object.keys(b)]);for(const k of ks)df(a[k],b[k],p+'/'+k);}else if(a!==b)diffs.push(p+': '+JSON.stringify(a).slice(0,120)+' <> '+JSON.stringify(b).slice(0,120));};
+  df(G,JSON.parse(JSON.stringify(T)),'');
+  console.log(diffs.length?'GAGAL: transkrip e2e berbeda dari golden:\n  '+diffs.join('\n  '):'ok: transkrip e2e identik dengan golden ('+T.out.length+' langkah, '+T.hooks.length+' hook, '+T.events.length+' event)');
+  process.exit(diffs.length?1:0);
 })();

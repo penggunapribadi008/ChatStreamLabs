@@ -67,11 +67,8 @@ jobs:
           if ($env:GITHUB_REF_NAME -ne "v$v") { throw "Tag $env:GITHUB_REF_NAME tidak sama dengan versi v$v" }
 
       # Migrasi Rust tahap 1-2: server, stats, platforms, updater, dan semua konektor (termasuk TikTok) sekarang Rust (shell/server); tesnya `cargo test` + tes tiruan di bawah. node.exe tidak dipakai lagi.
-      - name: Tes pengukur dock dan hotkey
-        run: |
-          node test/dock-measure-test.js
-          node test/protect-test.js
-          node test/hotkey-test.js
+      - name: Tes pengukur dock
+        run: node test/dock-measure-test.js
 
       - name: Siapkan bahan (UI, server, splash)
         run: node scripts/build-tauri.js
@@ -104,6 +101,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'tes konektor gagal' }
           node shell/server/tests/mock-tiktok.js (Resolve-Path shell/server/target/release/csl-server.exe).Path
           if ($LASTEXITCODE -ne 0) { throw 'tes TikTok gagal' }
+          $env:WS_PATH = (Resolve-Path node_modules).Path
+          node shell/server/tests/e2e.js check (Resolve-Path shell/server/target/release/csl-server.exe).Path
+          if ($LASTEXITCODE -ne 0) { throw 'tes e2e (golden) gagal' }
           node shell/server/tests/check-locked.js (Resolve-Path shell/server/target/release/csl-server.exe).Path (Resolve-Path shell/app).Path
           if ($LASTEXITCODE -ne 0) { throw 'tes Chat Dock gagal' }
           node shell/server/tests/mock-updater.js (Resolve-Path shell/server/target/release/csl-server.exe).Path

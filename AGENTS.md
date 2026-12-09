@@ -1,3 +1,5 @@
+> **CATATAN (v1.2.x):** dokumen ini menjelaskan arsitektur lama (Electron + Node). Server, konektor, statistik, dan updater sekarang **Rust** (`shell/server`), dan jalur Electron/JS lama sudah dihapus. Baca `HANDOFF.md` untuk keadaan terbaru; bagian di bawah belum diperbarui.
+
 # AGENTS.md — panduan untuk AI yang mengembangkan ChatStream Labs
 
 Baca file ini dulu sebelum mengubah apa pun. Proyek ini dibuat bersama AI lewat banyak putaran perbaikan; di bawah ini

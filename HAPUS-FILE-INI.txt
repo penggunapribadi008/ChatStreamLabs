@@ -1,0 +1,22 @@
+HAPUS file-file berikut dari repo (lokasi dari akar repo). Lalu timpa semua file lain di folder ini ke repo.
+
+src/server.js
+src/connectors.js
+src/platforms.js
+src/stats.js
+src/updater.js
+src/sidecar.js
+src/conn-worker.js
+src/extsync.js
+src/main.js
+test/hotkey-test.js
+test/net-test.js
+test/protect-test.js
+test/sidecar-test.js
+test/smoke.js
+test/updater-test.js
+test/yt-test.js
+scripts/patch-exe.js
+scripts/rename.js
+
+(Total 18 file. JANGAN hapus src/seeds.json, src/splash.html, src/ui/*, test/dock-measure-test.js.)
