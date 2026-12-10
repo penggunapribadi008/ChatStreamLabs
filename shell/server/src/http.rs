@@ -110,6 +110,36 @@ async fn handler(State(s): State<S>, req: Request<Body>) -> Response {
                 return plain(StatusCode::FORBIDDEN, "forbidden");
             }
         }
+        if path == "/dock-preview/open" {
+            let local = parts.extensions.get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+                .is_some_and(|peer| peer.0.ip().is_loopback());
+            if !local || parts.headers.get("x-csl-dashboard").and_then(|v| v.to_str().ok()) != Some("1") {
+                return plain(StatusCode::FORBIDDEN, "forbidden");
+            }
+            let mut running = s.preview.lock().unwrap();
+            let launch = || -> std::io::Result<std::process::Child> {
+                use std::process::{Command, Stdio};
+                let path = std::env::current_exe()?.with_file_name("dock-preview.exe");
+                let mut cmd = Command::new(path);
+                #[cfg(windows)]
+                {
+                    use std::os::windows::process::CommandExt;
+                    cmd.creation_flags(0x08000000);
+                }
+                cmd.arg(port.to_string()).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
+            };
+            if let Some(child) = running.as_mut() {
+                match child.try_wait() {
+                    Ok(None) => return jr(json!({"state":"running"})),
+                    Err(e) => return jr(json!({"error":e.to_string()})),
+                    Ok(Some(_)) => {}
+                }
+            }
+            return match launch() {
+                Ok(child) => { *running = Some(child); jr(json!({"state":"opened"})) }
+                Err(e) => jr(json!({"error":format!("Dock Blitz gagal dibuka: {e}")})),
+            };
+        }
         let bytes = axum::body::to_bytes(body, 64 * 1024 * 1024).await.unwrap_or_default();
         if let Some(r) = post(&s, &path, &q, bytes).await {
             return r;

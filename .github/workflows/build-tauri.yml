@@ -81,6 +81,7 @@ jobs:
             shell/src-tauri
             shell/server
             shell/dock-core
+            shell/proto/blitz-shot
 
       # Server lokal + konektor (Rust). Tes: port platforms/stats dibandingkan dengan keluaran kode JS lama (tests/fixtures), lalu tes konektor YouTube/Twitch/Kick
       # (termasuk TikTok, dengan pesan yang dienkode pustaka JS asli) terhadap server palsu lokal. csl-server.exe dipasang sebagai sidecar Tauri (nama berakhiran target triple).
@@ -110,6 +111,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'tes updater gagal' }
           Copy-Item shell/server/target/release/csl-server.exe shell/src-tauri/binaries/csl-server-x86_64-pc-windows-msvc.exe
           "{0:N1} MB (csl-server.exe)" -f ((Get-Item shell/src-tauri/binaries/csl-server-x86_64-pc-windows-msvc.exe).Length / 1MB)
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Uji dan bundel Dock Blitz
+        shell: pwsh
+        run: |
+          $env:PYTHON3=(Get-Command python).Source
+          cargo test --release --locked --manifest-path shell/proto/blitz-shot/Cargo.toml --lib --bin dock-preview --test snapshot
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --release --locked --manifest-path shell/proto/blitz-shot/Cargo.toml --bin dock-preview
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item shell/proto/blitz-shot/target/release/dock-preview.exe shell/src-tauri/binaries/dock-preview-x86_64-pc-windows-msvc.exe
 
       - name: Build installer (NSIS)
         working-directory: shell

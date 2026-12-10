@@ -102,14 +102,14 @@ async fn run(ready_fallback: bool) {
         let l = tokio::net::TcpListener::from_std(l4).unwrap();
         let a = app.clone();
         tokio::spawn(async move {
-            let _ = axum::serve(l, a).await;
+            let _ = axum::serve(l, a.into_make_service_with_connect_info::<std::net::SocketAddr>()).await;
         });
     }
     if let Some(l6) = l6 {
         let l = tokio::net::TcpListener::from_std(l6).unwrap();
         let a = app.clone();
         tokio::spawn(async move {
-            let _ = axum::serve(l, a).await;
+            let _ = axum::serve(l, a.into_make_service_with_connect_info::<std::net::SocketAddr>()).await;
         });
     }
     eprintln!("ChatStream Labs jalan di http://localhost:{}", port);
@@ -139,6 +139,11 @@ async fn run(ready_fallback: bool) {
     }
 
     fn bye(s: &server::S) -> ! {
+        let mut child = s.preview.lock().unwrap();
+        if let Some(mut child) = child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
         s.st.lock().unwrap().stats.save();
         std::process::exit(0);
     }

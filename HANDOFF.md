@@ -1,3 +1,10 @@
+## Dock Blitz dari Dashboard dan kirim chat di Windows
+
+Terapkan sesudah patch gambar, efek like, dan kontrol jendela. Tidak ada file yang perlu dihapus.
+Installer menyertakan dock-preview.exe sebagai sidecar kedua. Dari Dashboard pilih Dock Blitz > Buka pratinjau. Server lokal meluncurkan satu proses pratinjau pada port aktif, mendeteksi proses yang sudah berjalan dan menutupnya saat aplikasi keluar. Dock Blitz masih opsional.
+Aktifkan Kirim Chat dan sambungkan ekstensi Chrome. Kolom ketik dan tombol Kirim tampil ketika server tersambung dan klik-tembus mati. F8 mengganti tujuan. Semua memilih platform aktif yang tersambung. Filter tunggal memilih satu platform. Kirim dengan Enter atau tombol Kirim, maksimal 190 karakter. Jika seluruh tujuan gagal, teks tetap ada. Jika sebagian berhasil, baca hasil per platform sebelum mengirim ulang.
+Tes lokal Windows mencakup server, pratinjau, dan alur Dashboard dengan DOM uji, jendela Win32 asli serta ekstensi WebSocket tiruan. Pengiriman live dan instalasi dari build GitHub masih perlu dicoba. Push ke main memicu workflow Build Tauri (installer ChatStream Labs).
+
 ## Pembaruan pratinjau Dock Blitz di Windows
 
 Terapkan setelah patch pratinjau Blitz pertama. Ekstrak ke akar repositori dan timpa file yang cocok. Tidak ada file yang perlu dihapus.

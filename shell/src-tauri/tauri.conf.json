@@ -25,7 +25,8 @@
       "icons/icon.ico"
     ],
     "externalBin": [
-      "binaries/csl-server"
+      "binaries/csl-server",
+      "binaries/dock-preview"
     ],
     "resources": {
       "../app/": "app/"

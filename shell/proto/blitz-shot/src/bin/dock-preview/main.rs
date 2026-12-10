@@ -45,6 +45,44 @@ fn read_events(url: &str, tx: &SyncSender<Update>) -> Result<(), Box<dyn Error>>
     Ok(())
 }
 
+#[cfg(windows)]
+fn send_message(port: u16, targets: &[&str], text: &str) -> (bool, String) {
+    let body = serde_json::json!({ "text":text, "targets":targets });
+    let request = ureq::AgentBuilder::new()
+        .redirects(0)
+        .timeout(Duration::from_secs(50))
+        .build()
+        .post(&format!("http://127.0.0.1:{port}/send"))
+        .set("Content-Type", "application/json")
+        .send_string(&body.to_string());
+    let reply: Value = match request
+        .map_err(|e| e.to_string())
+        .and_then(|r| serde_json::from_reader(r.into_reader()).map_err(|e| e.to_string()))
+    {
+        Ok(v) => v,
+        Err(_) => {
+            return (
+                false,
+                "Hasil kirim belum diketahui. Cek chat sebelum mencoba lagi.".into(),
+            )
+        }
+    };
+    let success = targets.iter().any(|p| reply[*p] == "ok");
+    let status = targets
+        .iter()
+        .map(|p| {
+            let message = match reply[*p].as_str() {
+                Some("ok") => "terkirim",
+                Some(e) => e,
+                None => "hasil tidak tersedia",
+            };
+            format!("{p}: {message}")
+        })
+        .collect::<Vec<_>>()
+        .join(" | ");
+    (success, status)
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("--snapshot") {
@@ -92,6 +130,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut next = Instant::now();
     let mut offset = 0usize;
     let mut connected = false;
+    #[cfg(windows)]
+    let (sent, feedback) = mpsc::channel();
+    #[cfg(windows)]
+    let mut sending = false;
+    #[cfg(windows)]
+    let mut notice = String::new();
     while window.open() {
         window.pump();
         if !window.open() {
@@ -118,7 +162,50 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         if window.filter_key() {
             dock.next_filter();
+            #[cfg(windows)]
+            notice.clear();
             offset = 0;
+        }
+        #[cfg(windows)]
+        {
+            if let Ok((ok, status)) = feedback.try_recv() {
+                sending = false;
+                if ok {
+                    window.clear_sent();
+                }
+                notice = status;
+            }
+            let enabled = dock.can_send() && connected;
+            let destination = if dock.send_filter() == "all" {
+                "semua platform tersambung"
+            } else {
+                dock.send_filter()
+            };
+            let label = if notice.is_empty() {
+                format!("Tujuan: {destination} (F8)")
+            } else {
+                notice.clone()
+            };
+            window.composer(enabled, sending, &label);
+            if let Some(text) = window
+                .submission()
+                .filter(|text| enabled && !sending && !text.is_empty())
+            {
+                let targets = dock.send_targets();
+                if targets.is_empty() {
+                    notice = "Belum ada platform yang tersambung.".into();
+                } else if text.chars().count() > 190 {
+                    notice = "Maksimal 190 karakter per pesan.".into();
+                } else {
+                    sending = true;
+                    notice = format!("Mengirim ke {}…", targets.join(", "));
+                    window.composer(enabled, true, &notice);
+                    let sent = sent.clone();
+                    std::thread::spawn(move || {
+                        let _ = sent.send(send_message(port, &targets, &text));
+                    });
+                }
+            }
         }
         offset = window.offset(offset, dock.max_offset(), dock.top());
         let (w, h) = window.size();

@@ -953,6 +953,16 @@ function initDnModal(){
   $('dnmDel').onclick=async()=>{if(!dnCur||dnCur.isNew)return;
     if(!dnDelArm){dnDelArm=true;$('dnmDel').textContent='Yakin hapus?';return;}
     await dnPost(dnList().filter(x=>x.id!==dnCur.d.id));};
+  $('dBlitzOpen').onclick=async()=>{
+    const button=$('dBlitzOpen'), status=$('dBlitzStatus');
+    button.disabled=true;
+    try {
+      const response=await fetch('/dock-preview/open',{method:'POST',headers:{'X-CSL-Dashboard':'1'}});
+      if(!response.ok)throw new Error('Buka pratinjau dari Dashboard pada komputer ini.');
+      const result=await response.json();
+      status.textContent=result.error||(result.state==='running'?'Pratinjau sudah terbuka.':'Pratinjau dibuka.');
+    }catch(e){status.textContent=e.message;}finally{button.disabled=false;}
+  };
   $('dDockAdd').onclick=()=>{const L=dnList();if(L.length>=DN_MAX)return;let n=1;while(L.some(x=>x.name==='Browser Dock '+n))n++;
     dnOpen({id:'d'+Date.now().toString(36),name:'Browser Dock '+n,url:'',opacity:100,dockOp:50,mute:true,fit:true,auto:false,refW:1280,refH:720},true);};
 }

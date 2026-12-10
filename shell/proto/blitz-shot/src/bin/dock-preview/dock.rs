@@ -66,6 +66,7 @@ pub struct Dock {
     saved: Value,
     settings: Map<String, Value>,
     platforms: Platforms,
+    status: Value,
     viewers: Value,
     likes: Value,
     since: Option<i64>,
@@ -82,6 +83,7 @@ impl Default for Dock {
             saved: Value::Null,
             settings: defaults::cur_dock(&Value::Null),
             platforms: Platforms::default(),
+            status: Value::Null,
             viewers: Value::Null,
             likes: Value::Null,
             since: None,
@@ -120,6 +122,30 @@ impl Dock {
     pub fn top(&self) -> bool {
         self.settings["order"] == "top"
     }
+    #[cfg(windows)]
+    pub fn can_send(&self) -> bool {
+        self.saved["global"]["sendOn"] == true
+    }
+    #[cfg(windows)]
+    pub fn send_filter(&self) -> &str {
+        &self.filter
+    }
+    #[cfg(windows)]
+    pub fn send_targets(&self) -> Vec<&'static str> {
+        self.platforms
+            .filters()
+            .into_iter()
+            .filter(|p| {
+                *p != "all"
+                    && (self.filter == *p
+                        || (self.filter == "all"
+                            && self.status[*p]
+                                .as_str()
+                                .is_some_and(|s| s.to_ascii_lowercase().starts_with("terhubung"))))
+            })
+            .collect()
+    }
+
     pub fn next_filter(&mut self) {
         let options = self.platforms.filters();
         let index = options.iter().position(|p| *p == self.filter).unwrap_or(0);
@@ -208,6 +234,7 @@ impl Dock {
                 self.settings = defaults::cur_dock(&self.saved["dock"]);
                 self.platforms.update(&d["cfg"]["enabled"]);
                 self.filter = self.platforms.filter(&previous_filter).into();
+                self.status = d["status"].clone();
                 self.viewers = d["viewers"].clone();
                 self.likes = d["likes"].clone();
                 self.since = d["since"].as_i64();
@@ -260,6 +287,7 @@ impl Dock {
             }
             "sampleclear" => self.rows.retain(|r| !r.sample),
             "cmd" if d["name"] == "clear" => self.rows.clear(),
+            "status" => self.status = d.clone(),
             "viewers" => self.viewers = d.clone(),
             "likes" => {
                 self.animate(now);
@@ -404,6 +432,35 @@ impl Dock {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(windows)]
+    #[test]
+    fn sending_follows_settings_connection_and_selected_platform() {
+        use serde_json::json;
+        let mut d = super::Dock::default();
+        assert!(!d.can_send());
+        d.apply(
+            &json!({"type":"init","data":{"settings":{"global":{"sendOn":true}},
+            "cfg":{"enabled":{"youtube":true,"tiktok":true,"kick":false}},
+            "status":{"youtube":"Terhubung - OK","tiktok":"Menunggu","kick":"Terhubung"}}}),
+            0,
+        );
+        assert!(d.can_send());
+        assert_eq!(d.send_targets(), ["youtube"]);
+        d.apply(&json!({"type":"status","data":{}}), 1);
+        assert!(d.send_targets().is_empty());
+        d.next_filter();
+        assert_eq!(d.send_targets(), ["youtube"]);
+        d.apply(
+            &json!({"type":"cfg","data":{"enabled":{"youtube":false}}}),
+            2,
+        );
+        assert_eq!(d.send_filter(), "all");
+        d.apply(
+            &json!({"type":"settings","data":{"global":{"sendOn":false}}}),
+            3,
+        );
+        assert!(!d.can_send());
+    }
     use super::*;
     use serde_json::json;
 

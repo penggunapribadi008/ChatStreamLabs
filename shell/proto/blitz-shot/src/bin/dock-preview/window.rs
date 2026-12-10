@@ -23,6 +23,8 @@ struct State {
     passthrough: bool,
     opacity: usize,
     hotkey: bool,
+    submit: bool,
+    composer_visible: bool,
 }
 const OPACITY: [u8; 4] = [255, 217, 166, 115];
 fn wide(s: &str) -> Vec<u16> {
@@ -71,7 +73,7 @@ unsafe fn paint(hwnd: HWND, dc: HDC, s: &State) {
             0,
             0,
             r.right,
-            r.bottom,
+            (r.bottom - if s.composer_visible { 52 } else { 0 }).max(1),
             0,
             0,
             s.width as i32,
@@ -94,6 +96,10 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: UINT, wp: WPARAM, lp: LPARA
         return DefWindowProcW(hwnd, msg, wp, lp);
     }
     match msg {
+        WM_COMMAND if wp & 0xffff == 102 && wp >> 16 == BN_CLICKED as usize => {
+            (*data).submit = true;
+            return 0;
+        }
         WM_CLOSE => {
             (*data).open = false;
             return 0;
@@ -166,10 +172,80 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: UINT, wp: WPARAM, lp: LPARA
     DefWindowProcW(hwnd, msg, wp, lp)
 }
 
+struct Composer {
+    edit: HWND,
+    button: HWND,
+    status: HWND,
+    last: Option<(i32, i32, bool, bool, String)>,
+}
+impl Composer {
+    unsafe fn new(parent: HWND) -> io::Result<Self> {
+        let child = |class: &str, text: &str, id: usize, style: u32| {
+            let hwnd = CreateWindowExW(
+                0,
+                wide(class).as_ptr(),
+                wide(text).as_ptr(),
+                WS_CHILD | style,
+                0,
+                0,
+                1,
+                1,
+                parent,
+                id as HMENU,
+                GetModuleHandleW(ptr::null()),
+                ptr::null_mut(),
+            );
+            if hwnd.is_null() {
+                Err(io::Error::last_os_error())
+            } else {
+                Ok(hwnd)
+            }
+        };
+        let edit = child("EDIT", "", 101, WS_BORDER | ES_AUTOHSCROLL as u32)?;
+        SendMessageW(edit, EM_SETLIMITTEXT.into(), 380, 0);
+        Ok(Self {
+            edit,
+            button: child("BUTTON", "Kirim", 102, 0)?,
+            status: child("STATIC", "", 103, SS_NOPREFIX as u32)?,
+            last: None,
+        })
+    }
+    fn layout(&mut self, parent: HWND, visible: bool, busy: bool, label: &str) {
+        unsafe {
+            let mut r = mem::zeroed();
+            GetClientRect(parent, &mut r);
+            let layout = (r.right, r.bottom, visible, busy, label.to_owned());
+            if self.last.as_ref() == Some(&layout) {
+                return;
+            }
+            self.last = Some(layout);
+            let w = r.right.max(1);
+            MoveWindow(self.edit, 0, (r.bottom - 52).max(0), (w - 76).max(1), 28, 1);
+            MoveWindow(
+                self.button,
+                (w - 76).max(0),
+                (r.bottom - 52).max(0),
+                76,
+                28,
+                1,
+            );
+            MoveWindow(self.status, 0, (r.bottom - 24).max(0), w, 24, 1);
+            SetWindowTextW(self.status, wide(label).as_ptr());
+            SendMessageW(self.edit, EM_SETREADONLY.into(), busy as usize, 0);
+            EnableWindow(self.button, (!busy) as i32);
+            for h in [self.edit, self.button, self.status] {
+                ShowWindow(h, if visible { SW_SHOWNA } else { SW_HIDE });
+            }
+            InvalidateRect(parent, ptr::null(), 0);
+        }
+    }
+}
+
 pub struct Display {
     hwnd: HWND,
     state: Box<State>,
     shown: bool,
+    composer: Composer,
 }
 impl Display {
     pub fn new(title: &str, w: usize, h: usize) -> io::Result<Self> {
@@ -200,7 +276,7 @@ impl Display {
                 WS_EX_LAYERED,
                 class.as_ptr(),
                 wide(title).as_ptr(),
-                WS_OVERLAPPEDWINDOW,
+                WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                 CW_USEDEFAULT,
                 CW_USEDEFAULT,
                 r.right - r.left,
@@ -227,7 +303,15 @@ impl Display {
             if !s.hotkey {
                 eprintln!("Ctrl+Alt+F10 sedang digunakan. Klik-tembus tidak diaktifkan.");
             }
+            let composer = match Composer::new(hwnd) {
+                Ok(c) => c,
+                Err(e) => {
+                    DestroyWindow(hwnd);
+                    return Err(e);
+                }
+            };
             Ok(Self {
+                composer,
                 hwnd,
                 state: s,
                 shown: false,
@@ -247,6 +331,25 @@ impl Display {
         unsafe {
             let mut msg = mem::zeroed();
             while PeekMessageW(&mut msg, ptr::null_mut(), 0, 0, PM_REMOVE) != 0 {
+                if msg.message == WM_KEYDOWN && IsChild(self.hwnd, msg.hwnd) != 0 {
+                    match msg.wParam as i32 {
+                        VK_RETURN => {
+                            if msg.lParam & (1 << 30) == 0 {
+                                self.state.submit = true;
+                            }
+                            continue;
+                        }
+                        VK_ESCAPE => {
+                            SetFocus(self.hwnd);
+                            continue;
+                        }
+                        VK_F6 | VK_F7 | VK_F8 | VK_F9 => {
+                            SendMessageW(self.hwnd, msg.message, msg.wParam, msg.lParam);
+                            continue;
+                        }
+                        _ => {}
+                    }
+                }
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
@@ -256,7 +359,28 @@ impl Display {
         unsafe {
             let mut r = mem::zeroed();
             GetClientRect(self.hwnd, &mut r);
-            (r.right.max(1) as usize, r.bottom.max(1) as usize)
+            (
+                r.right.max(1) as usize,
+                (r.bottom - if self.state.composer_visible { 52 } else { 0 }).max(1) as usize,
+            )
+        }
+    }
+    pub fn composer(&mut self, enabled: bool, busy: bool, label: &str) {
+        let visible = enabled && !self.state.passthrough;
+        self.state.composer_visible = visible;
+        self.composer.layout(self.hwnd, visible, busy, label);
+    }
+    pub fn submission(&mut self) -> Option<String> {
+        if !mem::take(&mut self.state.submit) || !self.state.composer_visible {
+            return None;
+        }
+        let mut buf = [0u16; 512];
+        let n = unsafe { GetWindowTextW(self.composer.edit, buf.as_mut_ptr(), buf.len() as i32) };
+        Some(String::from_utf16_lossy(&buf[..n as usize]).trim().into())
+    }
+    pub fn clear_sent(&self) {
+        unsafe {
+            SetWindowTextW(self.composer.edit, wide("").as_ptr());
         }
     }
     pub fn clear(&self) -> bool {
