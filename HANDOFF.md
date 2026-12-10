@@ -1,3 +1,16 @@
+# Pembaruan terbaru — notifikasi live TikTok, Tahap 3a langkah 2
+
+dock-core kini menyimpan kartu join dan like secara terpisah dari riwayat. Notifications::receive menerima pesan dan snapshot pengaturan dock, sedangkan advance memajukan waktu untuk antrean dan animasi keluar. Jendela produksi masih memakai WebView2.
+
+Pengujian Windows: 6 tes unit lulus, 31 keadaan notifikasi cocok dengan app.js, dan 121 baris pada tes riwayat tetap cocok. Untuk mengulang tes notifikasi, bangun UI dengan node scripts/build.js dari akar repo, kemudian jalankan dari shell/dock-core dengan jsdom tersedia:
+
+    cargo build --example notification-replay
+    node tests/notification-parity.js ../../build/index.html ./target/debug/examples/notification-replay.exe
+
+Berikutnya: efek hati dan penghitung like, alert gift, fade kartu chat, dan fallback gambar gift. Belum dilakukan uji pada live TikTok atau jendela Blitz. Paket lengkap dapat ditimpa ke repo. Tidak ada file yang perlu dihapus.
+
+---
+
 # Pembaruan Tahap 3a langkah 2 — kartu aktivitas di riwayat Dock
 
 Salin isi folder ini ke akar repo. Tidak ada file yang perlu dihapus.

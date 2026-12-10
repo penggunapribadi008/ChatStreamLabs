@@ -5,7 +5,7 @@ fn field(m: &Value, key: &str, fallback: &str) -> String {
     if truthy(m.get(key)) { s_of(m.get(key)) } else { fallback.into() }
 }
 
-fn number(v: &Value) -> f64 {
+pub(crate) fn number(v: &Value) -> f64 {
     v.as_f64().or_else(|| v.as_str()?.trim().parse().ok()).unwrap_or(0.0)
 }
 
@@ -53,6 +53,8 @@ fn description(m: &Value, platform: &str, kind: &str) -> String {
             if truthy(m.get("coins")) { line.push_str(&format!(" ({} koin)", count(m, "coins", "0"))); }
             line
         }
+        (_, "join") => " bergabung".into(),
+        (_, "like") => format!(" menyukai live ×{}", count(m, "n", "1")),
         (_, "follow") => " mulai mengikuti".into(),
         (_, "share") => " membagikan live".into(),
         (_, "repost") => " memposting ulang live".into(),
@@ -68,7 +70,7 @@ fn icon(m: &Value, kind: &str) -> String {
         return format!(r#"<img alt="" referrerpolicy="no-referrer" src="{}">"#, esc(img));
     }
     match kind {
-        "gift" => "🎁", "follow" => "➕", "repost" => "🔁", "sub" => "⭐", "raid" => "🚀",
+        "join" => "👋", "like" => "❤️", "gift" => "🎁", "follow" => "➕", "repost" => "🔁", "sub" => "⭐", "raid" => "🚀",
         "announce" => "📢", "first" => "👋", "reward" => "🏆",
         "share" => r#"<svg class="pln" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>"#,
         _ => "•",
@@ -94,6 +96,14 @@ pub fn history_card(m: &Value, settings: &Map<String, Value>) -> Option<String> 
             if settings.get(&format!("{pre}GiftMin")).is_some_and(|min| value < number(min)) { return None; }
         }
     }
+    Some(render(m, settings, p, kind, pre, &key))
+}
+
+pub(crate) fn notification_card(m: &Value, settings: &Map<String, Value>, kind: &str, key: &str) -> String {
+    render(m, settings, "tiktok", kind, "tt", key)
+}
+
+fn render(m: &Value, settings: &Map<String, Value>, p: &str, kind: &str, pre: &str, key: &str) -> String {
     let get = |suffix: &str| settings.get(&format!("{key}{suffix}"));
     let color = s_of(get("Fc"));
     let mut style = format!("color:{};", esc(&color));
@@ -105,6 +115,6 @@ pub fn history_card(m: &Value, settings: &Map<String, Value>) -> Option<String> 
     }
     let sample = if truthy(m.get("sample")) { " sample" } else { "" };
     let class = if p == "youtube" { "yt" } else { pre };
-    Some(format!(r#"<div class="cs-act cs-{class} cs-{}{sample}" data-platform="{p}" style="{style}"><img class="lg" src="{}" alt=""><span class="ai">{}</span><span class="at"><b>{}</b><span>{}</span></span></div>"#,
-        esc(kind), logo_of(p), icon(m, kind), esc(&field(m, "name", "?")), esc(&description(m, p, kind))))
+    format!(r#"<div class="cs-act cs-{class} cs-{}{sample}" data-platform="{p}" style="{style}"><img class="lg" src="{}" alt=""><span class="ai">{}</span><span class="at"><b>{}</b><span>{}</span></span></div>"#,
+        esc(kind), logo_of(p), icon(m, kind), esc(&field(m, "name", "?")), esc(&description(m, p, kind)))
 }

@@ -3,3 +3,4 @@
 pub mod defaults;
 pub mod chat;
 pub mod activity;
+pub mod notifications;
