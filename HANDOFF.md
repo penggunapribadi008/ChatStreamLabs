@@ -1,3 +1,17 @@
+## Pembaruan efek hati dan penghitung like TikTok
+
+Pengguna mengonfirmasi sambung otomatis berhasil pada build v1.2.4.
+
+Tahap 3a langkah 2 kini mencakup LikeEffect di shell/dock-core/src/hearts.rs. State ini menerima selisih total like, membatasi antrean dan jumlah hati, menghasilkan gaya animasi, serta memperbarui penghitung dan timer. Dock produksi masih menggunakan WebView2. Integrasi renderer dan pengujian visual Blitz menyusul.
+
+Uji Windows lokal: 8 tes unit lulus. Pembanding app.js cocok pada 55 keadaan Dock dan 3 keadaan preview, termasuk batas antrean, penghitung, tampilan SVG dan gaya tiap hati. Regresi: 31 keadaan notifikasi dan 121 baris chat/aktivitas cocok.
+
+Untuk mengulang tes efek hati, jalankan node scripts/build.js dari akar repo. Dari shell/dock-core, bangun contoh dengan cargo build --example heart-replay lalu jalankan node tests/heart-parity.js ../../build/index.html ./target/debug/examples/heart-replay.exe (jsdom tersedia).
+
+Berikutnya: alert gift, fade kartu, fallback gambar gift. Tidak ada file yang perlu dihapus untuk pembaruan ini.
+
+---
+
 ## Perbaikan CI Windows untuk tes e2e
 
 Skenario golden sekarang menjalankan server dengan --manual-ready untuk mengendalikan koneksi tanpa timer Dashboard 12 detik. Startup aplikasi biasa tetap memakai timer. Pembanding menampilkan <absent> untuk data yang hilang atau berlebih. Fixture e2e-golden.json tetap menjadi acuan asli.
