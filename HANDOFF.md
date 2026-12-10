@@ -1,3 +1,15 @@
+## Tahap 3a — tampilan, header dan antrean Chat Dock
+
+Paket gabungan ini diterapkan sesudah patch alert gift. dock_style menghitung kelas dan variabel CSS Dock serta tombol Chat terbaru. Warna Spatial UI mengikuti kondisi terkunci, preview, pengaturan font, latar dan kontras. Dock selalu memakai preset polos seperti app.js. CSS templat khusus overlay tetap menjadi pekerjaan tahap overlay.
+
+header memproses platform aktif, pilihan filter, status koneksi, penonton, total like dan waktu live. message_list menyediakan urutan atas/bawah, trim, antrean per frame, pause ketika dipindahkan, resume setelah 30 detik, dan jendela penekanan animasi. Pemanggil renderer menjadwalkan frame, timer, dan perubahan DOM. Penyimpanan filter dan interaksi OS terpasang pada saat integrasi jendela.
+
+Uji Windows lokal: 13 tes unit lulus termasuk 3 untuk antrean/urutan. Perbandingan terhadap app.js melalui jsdom lulus untuk 32 keadaan tampilan di jendela biasa, terkunci, dan preview. Regresi lulus untuk 121 baris chat/aktivitas, 31 keadaan notifikasi, 58 efek like, dan 57 skenario gift. Ulangi dengan node scripts/build.js dari akar repo, lalu cargo test dan cargo build --example dock-view-replay dari shell/dock-core, disusul node tests/dock-view-parity.js ../../build/index.html ./target/debug/examples/dock-view-replay.exe dengan jsdom tersedia.
+
+Aplikasi produksi tetap memakai WebView2. Berikutnya: hubungkan model dengan event server dan renderer Blitz di jendela percobaan Windows, kemudian uji interaksi, transparansi, gambar dan scroll pada jendela nyata. Tidak ada file yang perlu dihapus.
+
+---
+
 ## Tahap 3a langkah 2 — alert gift dan siklus kartu aktivitas
 
 dock_activity di shell/dock-core/src/activity.rs menghasilkan keputusan POST /galert atau /log, kartu opsional, daftar sumber gambar untuk dicoba, serta waktu mulai fade dan penghapusan. Renderer nantinya menerapkan keluaran tersebut. Waktu now_ms adalah waktu Unix agar usia hadiah bisa dibandingkan dengan timestamp server. Urutan retry dan payload mengikuti app.js termasuk perbedaan replay TikTok dan YouTube. Pada percobaan gambar terakhir yang gagal, renderer perlu mengganti gambar dengan ikon hadiah.
