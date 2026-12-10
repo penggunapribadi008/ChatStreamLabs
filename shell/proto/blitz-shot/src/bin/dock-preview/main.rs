@@ -1,8 +1,13 @@
 mod dock;
+#[cfg(windows)]
+mod window;
+#[cfg(not(windows))]
+#[path = "portable.rs"]
+mod window;
 
+use blitz_shot::remote_images::RemoteImages;
 use chrono::Utc;
 use dock::Dock;
-use minifb::{Key, Window, WindowOptions};
 use serde_json::Value;
 use std::error::Error;
 use std::io::{BufRead, BufReader};
@@ -75,23 +80,23 @@ fn main() -> Result<(), Box<dyn Error>> {
         std::thread::sleep(Duration::from_secs(2));
     });
     let (mut width, mut height) = (460, 720);
-    let mut window = Window::new(
+    let mut window = window::Display::new(
         &format!("{TITLE} — Menunggu server di port {port}"),
         width,
         height,
-        WindowOptions {
-            resize: true,
-            ..WindowOptions::default()
-        },
     )?;
-    window.set_target_fps(30);
+    let remote = RemoteImages::new();
+    let mut revision = 0;
     let mut dock = Dock::default();
-    let mut pixels = vec![0x14151a; width * height];
     let mut last_html = String::new();
     let mut next = Instant::now();
     let mut offset = 0usize;
     let mut connected = false;
-    while window.is_open() && !window.is_key_down(Key::Escape) {
+    while window.open() {
+        window.pump();
+        if !window.open() {
+            break;
+        }
         let now = Utc::now().timestamp_millis();
         for update in rx.try_iter().take(256) {
             match update {
@@ -111,31 +116,45 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
             }
         }
-        if let Some((_, dy)) = window.get_scroll_wheel() {
-            let d = (dy.abs().ceil() as usize).saturating_mul(3);
-            offset = if dy > 0.0 {
-                offset.saturating_add(d)
-            } else {
-                offset.saturating_sub(d)
-            };
-            offset = offset.min(dock.max_offset());
+        if window.filter_key() {
+            dock.next_filter();
+            offset = 0;
         }
-        let (w, h) = window.get_size();
+        offset = window.offset(offset, dock.max_offset(), dock.top());
+        let (w, h) = window.size();
         let size = (w.clamp(1, 2560), h.clamp(1, 2160));
         if size != (width, height) || Instant::now() >= next {
-            let html = dock.html(now, offset);
-            if html != last_html || size != (width, height) {
+            let html = dock.view(
+                now,
+                offset,
+                if window.clear() {
+                    window::CLEAR_CSS
+                } else {
+                    ""
+                },
+                |u| remote.failed(u),
+            );
+            let version = remote.revision();
+            if html != last_html || size != (width, height) || version != revision {
+                revision = version;
                 (width, height) = size;
-                let buf = blitz_shot::raster(&html, width as u32, height as u32, 1.0);
-                pixels = buf
+                let buf = blitz_shot::raster_with_images(
+                    &html,
+                    width as u32,
+                    height as u32,
+                    1.0,
+                    Some(&remote),
+                );
+                let pixels = buf
                     .chunks_exact(4)
                     .map(|p| u32::from_be_bytes([0, p[0], p[1], p[2]]))
                     .collect();
+                window.present(pixels, width, height);
                 last_html = html;
             }
             next = Instant::now() + Duration::from_millis(125);
         }
-        window.update_with_buffer(&pixels, width, height)?;
+        std::thread::sleep(Duration::from_millis(12));
     }
     Ok(())
 }

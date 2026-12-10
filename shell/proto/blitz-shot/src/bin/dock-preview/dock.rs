@@ -3,6 +3,7 @@ use dock_core::{
     activity, chat, defaults,
     dock_style::{DockStyle, Properties, WindowState},
     header::{elapsed, Platforms},
+    hearts::{LikeEffect, HEART_SVG},
     notifications::Notifications,
 };
 use serde_json::{Map, Value};
@@ -16,6 +17,49 @@ struct Row {
     html: String,
     sample: bool,
     expires: Option<i64>,
+    images: Vec<String>,
+}
+
+impl Row {
+    fn write(&self, out: &mut String, failed: &impl Fn(&str) -> bool) {
+        let Some(first) = self.images.first() else {
+            out.push_str(&self.html);
+            return;
+        };
+        if !failed(first) {
+            out.push_str(&self.html);
+            return;
+        }
+        let tag = |url: &str| {
+            format!(
+                r#"<img alt="" referrerpolicy="no-referrer" src="{}">"#,
+                attr(url)
+            )
+        };
+        let replacement = self
+            .images
+            .iter()
+            .skip(1)
+            .find(|u| !failed(u))
+            .map(|u| tag(u))
+            .unwrap_or_else(|| "🎁".into());
+        out.push_str(&self.html.replacen(&tag(first), &replacement, 1));
+    }
+}
+
+// CSS ease-out = cubic-bezier(0,0,.58,1).
+fn ease_out(x: f64) -> f64 {
+    let (mut lo, mut hi) = (0., 1.);
+    for _ in 0..12 {
+        let t = (lo + hi) * 0.5;
+        if 3. * (1. - t) * t * t * 0.58 + t * t * t < x {
+            lo = t;
+        } else {
+            hi = t;
+        }
+    }
+    let t = (lo + hi) * 0.5;
+    t * t * (3. - 2. * t)
 }
 
 pub struct Dock {
@@ -27,6 +71,9 @@ pub struct Dock {
     since: Option<i64>,
     rows: VecDeque<Row>,
     notifications: Notifications,
+    hearts: LikeEffect,
+    seed: u32,
+    filter: String,
 }
 
 impl Default for Dock {
@@ -40,6 +87,9 @@ impl Default for Dock {
             since: None,
             rows: VecDeque::new(),
             notifications: Notifications::default(),
+            hearts: LikeEffect::default(),
+            seed: 7,
+            filter: "all".into(),
         }
     }
 }
@@ -61,7 +111,25 @@ fn style(vars: &Properties) -> String {
 
 impl Dock {
     pub fn max_offset(&self) -> usize {
-        self.rows.len().saturating_sub(1)
+        self.rows
+            .iter()
+            .filter(|r| self.filter == "all" || r.platform == self.filter)
+            .count()
+            .saturating_sub(1)
+    }
+    pub fn top(&self) -> bool {
+        self.settings["order"] == "top"
+    }
+    pub fn next_filter(&mut self) {
+        let options = self.platforms.filters();
+        let index = options.iter().position(|p| *p == self.filter).unwrap_or(0);
+        self.filter = options[(index + 1) % options.len()].into();
+    }
+    fn animate(&mut self, now: i64) {
+        self.hearts.advance(now.max(0) as u64, || {
+            self.seed = self.seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            f64::from(self.seed) / 4294967296.0
+        });
     }
     fn limit(&self) -> usize {
         self.settings["max"].as_u64().unwrap_or(300) as usize
@@ -78,14 +146,14 @@ impl Dock {
             return;
         }
         let sample = msg["sample"] == true;
-        let (html, expires) = if msg["kind"].as_str().is_some_and(|v| !v.is_empty()) {
+        let (html, expires, images) = if msg["kind"].as_str().is_some_and(|v| !v.is_empty()) {
             self.notifications.receive(now, msg, &self.settings, false);
             let Some(card) = activity::dock_activity(msg, &self.settings, now, false, false).card
             else {
                 return;
             };
             let expires = card.remove_at_ms();
-            (card.html, expires)
+            (card.html, expires, card.image_sources)
         } else {
             if !chat::visible(msg, &self.settings) {
                 return;
@@ -114,13 +182,18 @@ impl Dock {
                 now.saturating_add((fade * hold * 1000.0) as i64)
                     .saturating_add(450)
             });
-            (chat::build_chat(msg, &self.settings, offset), end)
+            (
+                chat::build_chat(msg, &self.settings, offset),
+                end,
+                Vec::new(),
+            )
         };
         self.rows.push_back(Row {
             platform: p.into(),
             html,
             sample,
             expires,
+            images,
         });
         self.trim();
     }
@@ -129,10 +202,12 @@ impl Dock {
         let d = &event["data"];
         match event["type"].as_str().unwrap_or("") {
             "init" => {
+                let previous_filter = std::mem::take(&mut self.filter);
                 *self = Self::default();
                 self.saved = d["settings"].clone();
                 self.settings = defaults::cur_dock(&self.saved["dock"]);
                 self.platforms.update(&d["cfg"]["enabled"]);
+                self.filter = self.platforms.filter(&previous_filter).into();
                 self.viewers = d["viewers"].clone();
                 self.likes = d["likes"].clone();
                 self.since = d["since"].as_i64();
@@ -164,6 +239,7 @@ impl Dock {
             }
             "cfg" => {
                 self.platforms.update(&d["enabled"]);
+                self.filter = self.platforms.filter(&self.filter).into();
                 let enabled = self.platforms.filters();
                 self.rows
                     .retain(|row| enabled.contains(&row.platform.as_str()));
@@ -185,13 +261,34 @@ impl Dock {
             "sampleclear" => self.rows.retain(|r| !r.sample),
             "cmd" if d["name"] == "clear" => self.rows.clear(),
             "viewers" => self.viewers = d.clone(),
-            "likes" => self.likes = d.clone(),
+            "likes" => {
+                self.animate(now);
+                self.hearts.receive(
+                    now.max(0) as u64,
+                    self.likes["tiktok"].as_u64(),
+                    d["tiktok"].as_u64(),
+                    false,
+                    self.settings["ttLikeHeart"] != false,
+                );
+                self.likes = d.clone();
+            }
             "since" => self.since = d["since"].as_i64(),
             _ => {}
         }
     }
 
     pub fn html(&mut self, now: i64, offset: usize) -> String {
+        self.view(now, offset, "", |_| false)
+    }
+
+    pub fn view(
+        &mut self,
+        now: i64,
+        offset: usize,
+        extra_css: &str,
+        failed: impl Fn(&str) -> bool,
+    ) -> String {
+        self.animate(now);
         self.notifications.advance(now);
         self.rows
             .retain(|r| r.expires.map_or(true, |end| end > now));
@@ -204,7 +301,7 @@ impl Dock {
                 pinned: false,
                 preview: false,
                 booting: false,
-                filter: "all",
+                filter: &self.filter,
             },
         );
         let header = self
@@ -215,7 +312,7 @@ impl Dock {
         let mut html = format!(
             r#"<!doctype html><html style="{}"><head><meta charset="utf-8"><style>{CSS}
 #msgs{{position:absolute;{anchor}:0;width:100%}} body.dock #list{{position:absolute;inset:0 0 40px;overflow:hidden}} #cbl{{display:flex}} body.dock #app{{top:0;height:100vh}} body.dock #msgs{{margin:0;left:12px;right:12px;width:auto}} body{{background:#14151a}} .vchip{{display:flex;gap:5px}} .vchip.off{{display:none}}
-</style></head><body class="{} noanim" style="{}"><div id="app"><div id="top">"#,
+{extra_css}</style></head><body class="{} noanim" style="{}"><div id="app"><div id="top">"#,
             style(&s.root),
             attr(&s.classes.join(" ")),
             style(&s.body)
@@ -247,15 +344,20 @@ impl Dock {
             html.push_str(&c.html);
         }
         html.push_str(r#"</div></div><div id="list"><div id="msgs">"#);
-        let end = self.rows.len() - offset.min(self.rows.len().saturating_sub(1));
-        let visible = self.rows.iter().take(end);
+        let rows: Vec<_> = self
+            .rows
+            .iter()
+            .filter(|r| self.filter == "all" || r.platform == self.filter)
+            .collect();
+        let end = rows.len() - offset.min(rows.len().saturating_sub(1));
+        let visible = rows[..end].iter();
         if top {
             for r in visible.rev() {
-                html.push_str(&r.html);
+                r.write(&mut html, &failed);
             }
         } else {
             for r in visible {
-                html.push_str(&r.html);
+                r.write(&mut html, &failed);
             }
         }
         html.push_str(r#"</div></div></div><div id="cbl">"#);
@@ -264,6 +366,36 @@ impl Dock {
         }
         if let Some(t) = elapsed(now, self.since) {
             let _ = write!(html, r#"<div id="cts">{t}</div>"#);
+        }
+        if self.filter != "all" {
+            let _ = write!(html, r#"<div class="vchip">Filter: {}</div>"#, self.filter);
+        }
+        html.push_str(r#"</div><div id="hrt">"#);
+        if self.hearts.counter_visible() {
+            let _ = write!(
+                html,
+                r#"<b id="hrx" class="on">{}</b>"#,
+                self.hearts.counter_text()
+            );
+        }
+        for h in self.hearts.hearts() {
+            let t = (now.max(0) as u64).saturating_sub(h.born_ms) as f64
+                / (h.expires_ms - h.born_ms - 150) as f64;
+            if t >= 1.0 {
+                continue;
+            }
+            let (opacity, y, scale, dx) = if t < 0.12 {
+                let k = ease_out(t / 0.12);
+                (k, 14.0 * k, 0.4 + 0.6 * k, 0.)
+            } else {
+                let k = ease_out((t - 0.12) / 0.88);
+                (1. - k, 14. + 166. * k, 1. - 0.1 * k, h.drift_px as f64 * k)
+            };
+            let _ = write!(
+                html,
+                r#"<i style="{};animation:none;opacity:{opacity:.3};transform:translate({dx:.1}px,-{y:.1}px) scale({scale:.3})">{HEART_SVG}</i>"#,
+                h.style
+            );
         }
         html.push_str("</div></div></body></html>");
         html
@@ -328,5 +460,26 @@ mod tests {
         assert!(html.contains("Lina") && html.contains("pesan singkat"));
         assert!(!dock.html(101450, 0).contains("pesan singkat"));
         assert!(!dock.html(106450, 0).contains("Lina"));
+    }
+    #[test]
+    fn filter_gift_fallback_and_hearts_share_the_live_view() {
+        let mut dock = Dock::default();
+        dock.apply(&json!({"type":"init","data":{"likes":{"tiktok":50},"settings":{"dock":{"ttGift":true},"global":{}}}}),50000);
+        let img = "https://p16.tiktokcdn.com/rose.image";
+        dock.apply(&json!({"type":"msg","data":{"p":"tiktok","kind":"gift","name":"Lina","gift":"Rose","img":img,"t":50000}}),50000);
+        let retry = dock.view(50000, 0, "", |u| u == img);
+        assert!(retry.contains("https://p16.tiktokcdn.com/rose.webp"));
+        let fallback = dock.view(50000, 0, "", |_| true);
+        assert!(fallback.contains("🎁") && !fallback.contains("rose.image"));
+        dock.next_filter();
+        assert!(!dock.html(50000, 0).contains("Lina"));
+        dock.next_filter();
+        assert!(dock.html(50000, 0).contains("Lina"));
+        dock.apply(&json!({"type":"likes","data":{"tiktok":54}}), 50001);
+        let visible = dock.html(50141, 0);
+        assert!(visible.contains("x4") && visible.contains("animation:none;opacity:"));
+        assert_ne!(visible, dock.html(50500, 0));
+        let expired = dock.html(55000, 0);
+        assert!(!expired.contains("animation:none;opacity:") && !expired.contains(">x4<"));
     }
 }

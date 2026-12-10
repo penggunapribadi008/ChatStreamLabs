@@ -11,9 +11,14 @@ blitz-paint = "=0.3.0-beta.6"
 blitz-traits = "=0.3.0-beta.6"
 anyrender = "0.15"
 anyrender_vello_cpu = "0.19"
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 dock-core = { path = "../../dock-core" }
 serde_json = "1"
-minifb = { version = "=0.28.0", default-features = false, features = ["x11"] }
-ureq = { version = "2.12", default-features = false }
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[target.'cfg(windows)'.dependencies]
+winapi = { version = "0.3.9", features = ["winuser", "wingdi", "libloaderapi", "errhandlingapi"] }
+
+[target.'cfg(not(windows))'.dependencies]
+minifb = { version = "=0.28.0", default-features = false, features = ["x11"] }

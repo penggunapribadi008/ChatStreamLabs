@@ -4,6 +4,7 @@ pub const HEART_SVG: &str = r#"<svg viewBox="0 0 24 24" fill="currentColor"><pat
 
 pub struct Heart {
     pub born_ms: u64,
+    pub drift_px: i32,
     pub expires_ms: u64,
     pub style: String,
 }
@@ -59,6 +60,7 @@ impl LikeEffect {
                 let color = COLORS[(random() * 5.0) as usize];
                 self.active.push(Heart {
                     born_ms: at,
+                    drift_px: offset,
                     expires_ms: at + (duration * 1000.0 + 150.0) as u64,
                     style: format!("--hs:{size:.1}px;--hd:{duration:.2}s;--hx:{offset}px;--hc:{color}"),
                 });

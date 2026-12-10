@@ -1,3 +1,13 @@
+## Pembaruan pratinjau Dock Blitz di Windows
+
+Terapkan setelah patch pratinjau Blitz pertama. Ekstrak ke akar repositori dan timpa file yang cocok. Tidak ada file yang perlu dihapus.
+
+- Pratinjau memuat gambar chat dari CDN platform di latar belakang dan memakai cache selama jendela terbuka. Kartu gift mencoba sumber gambar alternatif, lalu menampilkan 🎁 jika semua gagal.
+- Like yang masuk saat terhubung dapat menampilkan hati mengambang sesuai pengaturan. Sinkronisasi awal atau koneksi ulang tidak memutar ulang efek dari jumlah like lama.
+- Tekan F6 agar jendela selalu di atas, F7 untuk mengganti opasitas, F8 untuk memilih platform, dan F9 untuk mengaktifkan atau menonaktifkan latar transparan. Ctrl+Alt+F10 mengaktifkan dan mematikan klik-tembus dari aplikasi mana pun. Jika pintasan global sedang dipakai aplikasi lain, klik-tembus dinonaktifkan. Roda mouse menggulir riwayat, Home menuju pesan terlama yang tersimpan, End kembali ke pesan terbaru.
+- Verifikasi Windows lokal mencakup 13 tes dock-core dan 7 tes pratinjau, perubahan piksel setelah server mengirim pesan contoh, sambung ulang sesudah server dimulai ulang, dan status jendela untuk pin, opasitas, transparansi serta klik-tembus. Tes gambar memakai data uji. Pemuatan dari CDN pada siaran langsung dan build release GitHub Actions masih perlu diuji.
+- Sesudah push, jalankan workflow “Uji Chat Dock Blitz” di GitHub Actions dan unduh artefak dock-preview-windows-x64. Jalankan dock-preview.exe saat ChatStream Labs terbuka. Perubahan ini berlaku pada pratinjau terpisah.
+
 ## Tahap 3a langkah 5 — jendela Blitz percobaan, pembaca SSE
 
 Pasang sesudah patch tampilan dan antrean Dock. Binary dock-preview adalah program pendamping Windows dengan Blitz, renderer CPU dan jendela minifb. Program menggunakan GET /events dari 127.0.0.1, mengambil init/history dan menerima pesan, konfigurasi, pengaturan, draft, viewers, likes, since dan perintah clear. Saat stream terputus, jendela mencoba lagi setelah dua detik. Init berikutnya mengganti riwayat. Pratinjau tidak meneruskan alert gift untuk kedua kali ke server ketika Dock utama juga terbuka.

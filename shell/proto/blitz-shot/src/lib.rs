@@ -8,7 +8,9 @@ use blitz_traits::shell::{ColorScheme, Viewport};
 use blitz_traits::net::{Bytes, NetHandler, NetProvider, Request};
 use std::sync::Arc;
 
-struct DockAssets;
+pub mod remote_images;
+use remote_images::RemoteImages;
+struct DockAssets(Option<RemoteImages>);
 
 impl NetProvider for DockAssets {
     fn fetch(&self, _: usize, request: Request, handler: Box<dyn NetHandler>) {
@@ -24,6 +26,8 @@ impl NetProvider for DockAssets {
         };
         if let Some(bytes) = data {
             handler.bytes(url.into(), Bytes::from_static(bytes));
+        } else if let Some(bytes) = self.0.as_ref().and_then(|remote| remote.get(&url)) {
+            handler.bytes(url.into(), bytes);
         } else {
             handler.error(url.into(), "Aset tidak tersedia di pratinjau lokal".into());
         }
@@ -31,11 +35,21 @@ impl NetProvider for DockAssets {
 }
 
 pub fn raster(html: &str, width: u32, height: u32, scale: f32) -> Vec<u8> {
+    raster_with_images(html, width, height, scale, None)
+}
+
+pub fn raster_with_images(
+    html: &str,
+    width: u32,
+    height: u32,
+    scale: f32,
+    remote: Option<&RemoteImages>,
+) -> Vec<u8> {
     let mut doc = HtmlDocument::from_html(
         html,
         DocumentConfig {
             base_url: Some("https://dock.invalid/".into()),
-            net_provider: Some(Arc::new(DockAssets)),
+            net_provider: Some(Arc::new(DockAssets(remote.cloned()))),
             ..DocumentConfig::default()
         },
     );

@@ -23,7 +23,7 @@ jobs:
       - name: Uji model dan build pratinjau
         shell: pwsh
         run: |
-          cargo +stable test --release --locked --bin dock-preview --test snapshot
+          cargo +stable test --release --locked --lib --bin dock-preview --test snapshot
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cargo +stable build --release --locked --bin dock-preview
       - uses: actions/upload-artifact@v4
