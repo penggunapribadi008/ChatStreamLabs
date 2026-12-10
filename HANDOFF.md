@@ -1,122 +1,117 @@
+# Pembaruan Tahap 3a langkah 2 — kartu aktivitas di riwayat Dock
+
+Salin isi folder ini ke akar repo. Tidak ada file yang perlu dihapus.
+
+dock-render sekarang merender chat dan kartu aktivitas dalam urutan masukan. Kartu mengikuti aturan per platform, ambang gift, teks lokal, ikon dan warna Dock. Join dan like TikTok dikecualikan dari daftar chat. Ini bagian dari persiapan renderer Rust. Aplikasi terpasang masih memakai app.js di WebView2.
+
+Verifikasi lokal di Windows: cargo build, 4 tes unit dock-core, lalu pembandingan DOM terhadap app.js lewat jsdom. Tiga variasi pengaturan menghasilkan 45, 37, dan 39 baris yang cocok (121 total, termasuk chat biasa). Uji mencakup gambar gift sebagai elemen DOM, bukan keberhasilan pemuatan gambar atau tampilan piksel.
+
+Untuk mengulang dari akar repo (PowerShell, dengan Rust, Node dan jsdom terpasang):
+~~~powershell
+cargo test --manifest-path shell/dock-core/Cargo.toml
+cargo build --manifest-path shell/dock-core/Cargo.toml
+node scripts/build.js
+$env:TZ='Asia/Jakarta'
+node shell/dock-core/tests/dock-parity.js build/index.html shell/dock-core/target/debug/dock-render.exe
+~~~
+
+Sisa langkah 2: notifikasi join/like live beserta antrean dan timer, efek hati dan penghitung like, pengiriman alert gift, fade dan percobaan format gambar saat gagal dimuat. Integrasi jendela Blitz tetap di langkah berikutnya.
+
+---
+
 # HANDOFF — Migrasi ChatStream Labs ke Rust
 
-Dokumen ini untuk melanjutkan proyek di chat baru tanpa menjelaskan ulang. Terakhir diperbarui: **Tahap 2 selesai** (kode v1.2.0 sebagai dasar; Tahap 1 dan 2 dikirim sebagai dua folder terpisah).
+> Dokumen tunggal untuk melanjutkan di chat baru tanpa menjelaskan ulang. Keadaan: **Tahap 1, Tahap 2, pembersihan JS lama, dan 3a langkah 1 SELESAI** (dasar kode v1.2.0; workflow menaikkan versi sendiri saat rilis, mis. 1.2.1).
+> Riwayat fitur sebelum migrasi (v1.1.x) ada di `KONTEKS-PROYEK.md` milik Rama di repo GitHub (TIDAK ikut zip ini): minta Rama mengunggahnya juga kalau perlu.
 
-## Tujuan dari Rama
-Memindahkan SELURUH aplikasi ke Rust, **tanpa mengurangi atau merusak fitur apa pun** (hanya ganti bahasa pemrograman). Bagian yang tidak mungkin Rust murni (seperti webview) boleh memakai Servo atau Blitz.
-Cara kirim update: hanya file yang berubah/ditambah, dalam 1 folder (Rama menimpa sendiri), sebutkan file yang harus dihapus + lokasinya, HANDOFF di dalam folder itu.
+## 0. Memulai chat baru
+Unggah: `ChatStreamLabs-lengkap.zip` (seluruh proyek keadaan terakhir) + `HANDOFF.md` ini (+ `KONTEKS-PROYEK.md` dari repo kalau mau riwayat fitur lama). Pesan pembuka yang disarankan: lihat `PROMPT-CHAT-BARU.txt`.
 
-## Rencana bertahap (disetujui)
+## 1. Tujuan dan aturan kerja (dari Rama)
+- Pindahkan SELURUH aplikasi ke Rust, **tanpa mengurangi atau merusak fitur apa pun** (hanya ganti bahasa). Bagian yang tidak bisa Rust murni (webview) boleh Servo/Blitz. Perilaku lama dipertahankan walau tampak bug (lihat bagian 6); perbaikan hanya setelah Rama setuju.
+- Bahasa: Indonesia, santai. Jujur soal apa yang belum terbukti (sandbox tanpa internet dan tanpa Windows).
+- Cara kirim update: **hanya file yang berubah/ditambah, dalam 1 folder** (Rama menimpa ke repo), **sebutkan file yang harus dihapus + lokasinya**, **HANDOFF di dalam folder itu**. Zip, lalu `present_files`.
+- Rama push per tahap (jangan dikumpulkan); tiap push ke `main` = pra-rilis (diabaikan updater aplikasi).
+- Versi harus sama di: `package.json`, `package-lock.json`, `extension/manifest.json`, `shell/src-tauri/tauri.conf.json`, `shell/src-tauri/Cargo.toml`, `shell/server/Cargo.toml` (`node scripts/version.js check|set <v>`).
+
+## 2. Rencana dan status
 | Tahap | Isi | Status |
 |---|---|---|
-| 1 | Server HTTP/SSE/WS, stats, platforms, updater, extsync, konektor YouTube/Twitch/Kick, OBS-websocket → Rust (`shell/server`, program `csl-server`) | **SELESAI** |
-| 2 | Konektor TikTok → Rust (`shell/server/src/tiktok.rs`, `pb.rs`), `node.exe` dan `tt-worker.js` dibuang | **SELESAI (folder ini)** |
-| 3 | UI Dashboard + Chat Dock → Rust (Blitz). Prototipe render selesai; kedipan Chat Dock diperbaiki; 3a langkah 1 (pesan chat) selesai; menunggu keputusan arsitektur (ganti cangkang Tauri) | **sedang: 3a** |
-| 4 | Halaman overlay OBS dan ekstensi Chrome → Rust dikompilasi ke WASM (sisa glue JS kecil dibuat otomatis `wasm-bindgen`; tidak bisa dihindari karena OBS/Chrome hanya menjalankan web) | belum |
-Browser Dock (memuat situs orang lain) tetap WebView2, dikendalikan Rust.
+| 1 | Server HTTP/SSE/WS, stats, platforms, updater, extsync, konektor YouTube/Twitch/Kick, OBS-websocket → Rust (`shell/server`, program `csl-server`) | SELESAI, terpasang dan chat live berfungsi |
+| 2 | Konektor TikTok → Rust (`tiktok.rs`, `pb.rs`); `node.exe` dibuang | SELESAI, terpasang; tidak ada `node.exe` di Task Manager |
+| — | Pembersihan JS/Electron lama (18 file dihapus), jaring pengaman golden | SELESAI (paket `CSL-Rust-Pembersihan`; Rama diminta menimpa + menghapus) |
+| 3a | Chat Dock di Blitz (langkah 1 dari 5 selesai: pesan chat, `shell/dock-core`) | SEDANG |
+| 3b | Dashboard + jendela kecil (ctl/galert/splash/Pengaturan/Laporan) | belum |
+| 3c | Cangkang penuh: ganti Tauri (`tao`) dengan `winit` + `tray-icon` + `global-hotkey`; Browser Dock tetap WebView2 via `wry`; Tauri dibuang | belum (perlu persetujuan Rama) |
+| 4 | Overlay OBS (`?view=overlay`) + ekstensi Chrome → Rust/WASM (sisa glue JS kecil otomatis `wasm-bindgen`) | belum; kemungkinan dipecah lagi |
+Browser Dock (situs orang lain, mis. alert Saweria) tetap WebView2, dikendalikan Rust.
 
-## Yang berubah di Tahap 1
-- **Baru `shell/server/`** (crate Rust `csl-server`): pengganti `node + sidecar.js + server.js + stats.js + platforms.js + updater.js + extsync.js + sidecar.js` yang jalan di Tauri.
-  - `main.rs` (mulai, port, stdin), `bridge.rs` (protokol cangkang), `server.rs` (keadaan, SSE, pengaturan), `http.rs` (semua rute), `conn.rs` (YouTube/Twitch/Kick/TikTok-worker), `yt.rs`, `ext.rs` (ekstensi Chrome + OBS), `stats.rs`, `platforms.rs`, `targets.rs`, `updater.rs`, `extsync.rs`, `util.rs`, `tests.rs`.
-  - **Protokol dengan cangkang Tauri TIDAK berubah** (JSON per baris stdin/stdout, sama dengan `sidecar.js`), jadi `main.rs` Tauri hanya diubah di 3 tempat (lihat bawah).
-  - Updater dipanggil `csl-server updater check|download ...` (keluaran JSON sama).
-- (Tahap 1 sementara memakai `src/tt-worker.js` + `node.exe` untuk TikTok; DIBUANG di Tahap 2.)
-- `shell/src-tauri/src/main.rs`: `spawn_sidecar` memakai `csl-server` (env `CG_DATA`, `CSL_APP_DIR`, `CSL_EXT_SRC`), `node_run` memanggil `csl-server updater ...`, dua pemanggil updater tidak lagi memakai `updater.js`.
-- `shell/src-tauri/tauri.conf.json`: `externalBin` + `binaries/csl-server`.
-- `scripts/build-tauri.js`: membundel `tt-worker.js` (bukan `sidecar.js`), `updater.js` tidak lagi disalin, `youtube-chat`/`axios` tidak ikut bundel.
-- `scripts/version.js`: ikut menyamakan versi `shell/server/Cargo.toml`.
-- `.github/workflows/build-tauri.yml`: tes Node lama (`sidecar-test`, `updater-test`) diganti `tt-worker-test`; ditambah langkah `cargo test` + build `csl-server` + tes konektor/updater palsu; `csl-server.exe` disalin ke `shell/src-tauri/binaries/csl-server-x86_64-pc-windows-msvc.exe`.
-- `shell/.gitignore`: `server/target/`.
-- Versi tetap **1.2.0** (workflow menaikkan sendiri ke v1.2.1 saat rilis). Mau 1.3.0: `node scripts/version.js set 1.3.0`.
+**Sisa 3a (tiap langkah diuji terhadap `app.js` ASLI lewat jsdom seperti `dock-parity.js`):**
+2. Kartu aktivitas: `actText`, `actEl`, `addAct` (join/gift/follow/raid/dst.), `ntNotify`/`ntJoin`, `likeFx`, `heartBurst`. (rekomendasi: kerjakan berikutnya)
+3. `applyStyle` + `applyUi` + `chatColors` (pengaturan → kelas body/variabel CSS), templat gaya, CSS buatan pengguna.
+4. Bilah penonton/status/waktu (`showViewers`, `showSt`, `showSince`), filter platform, "Chat terbaru", scroll, `trim`, `order`, batch per frame.
+5. Jendela Blitz sungguhan di Windows: muat gambar (ikon platform, emote, avatar), SVG bergaris, transparansi, klik-tembus, selalu-di-atas, mulai tanpa kedipan. Hanya bisa diuji bersama Rama di Windows.
+Catatan: di Dock semua pesan memakai satu struktur (`buildStd`); struktur `p5/rv/cozy` hanya untuk overlay OBS (tahap 4).
 
-## Tahap 2 — yang berubah
-- **Baru**: `tiktok.rs` (konektor TikTok), `pb.rs` (pembaca/penulis protobuf), `tt_schema.rs` (DIBUAT OTOMATIS, jangan diedit tangan), `tools/` (generator skema + pembuat data uji), `tests/mock-tiktok.js`, `tests/fixtures/tt.json`.
-- **Diubah**: `conn.rs` (`start_tt` memakai `tiktok::spawn`, kode pekerja Node dibuang), `server.rs` (field pekerja dibuang), `main.rs` (daftar modul), `tests.rs`, `Cargo.toml` (+`flate2`), `Cargo.lock`, `scripts/build-tauri.js` (tidak lagi membundel `tt-worker.js`), `shell/src-tauri/tauri.conf.json` (`externalBin` hanya `csl-server`), workflow (langkah unduh `node.exe` dibuang; tes TikTok ditambah), komentar `shell/src-tauri/src/main.rs`.
-- **Hasil**: tidak ada lagi `node.exe` di installer dan di Task Manager.
-- Alur TikTok = alur pustaka `tiktok-live-connector` 2.5.0 yang dibaca langsung dari kodenya: room ID (HTML `SIGI_STATE` → `api-live` → Euler Stream) → info room (offline = status 4) → URL WebSocket yang DITANDATANGANI server Euler Stream (`/webcast/rooms/{id}/connect`, balasan protobuf) → WebSocket (`im_enter_room`, heartbeat 10 dtk, ack, gzip). Env `SIGN_API_KEY` / `SIGN_API_URL` dihormati seperti pustakanya.
-- Skema protobuf diambil otomatis dari `tiktok-live-proto` v3 (`node shell/server/tools/gen-tt-schema.js`); hanya field yang dipakai. Lisensi `tiktok-live-proto` AGPL-3.0: hanya nomor+nama field yang dipakai, bukan kodenya.
-- Dekode protobuf dan bingkai keluar (heartbeat/enter/ack) dibandingkan dengan pustaka JS asli: identik (`cargo test`, 18 kasus dekode + 5 kasus enkode). `tests/mock-tiktok.js` menjalankan seluruh alur terhadap server TikTok/Euler palsu (pesan dienkode pustaka asli).
+## 3. Arsitektur sekarang
+```
+Tauri cangkang (shell/src-tauri/src/main.rs ±2.570 baris, jendela/tray/hotkey/updater/pin/klik-tembus)
+   │  JSON per baris lewat stdin/stdout (protokol: shell/server/src/bridge.rs; hook fire/ask; sama dgn sidecar.js lama)
+   ▼
+csl-server (Rust, shell/server)  ── HTTP/SSE/WS di http://localhost:PORT (bawaan 3000+)  ──►  UI di WebView2 (src/ui: app.js+style.css+body.html → shell/app/index.html)
+   ├─ konektor: YouTube (yt.rs), Twitch/Kick (conn.rs), TikTok (tiktok.rs+pb.rs+tt_schema.rs), ekstensi Chrome + OBS (ext.rs)
+   ├─ stats.rs (analytics.json), platforms.rs (parser Twitch/Kick), updater.rs (`csl-server updater check|download`), extsync.rs
+   └─ data pengguna: %APPDATA%\ChatStream Labs\ (config.json, settings.json, analytics.json, shell-log.txt, log.txt, kick-cache.json)
+```
+- Folder `shell/app` (hasil `node scripts/build-tauri.js`) = resource yang dilayani server (env `CSL_APP_DIR`); `CSL_EXT_SRC` = folder `extension/`; `CG_DATA` = folder data.
+- Server mendengarkan semua antarmuka (IPv4+IPv6) seperti Node dulu, bukan hanya localhost.
+- `src/seeds.json` ditanam ke server lewat `include_str!`.
 
-## TEMUAN: nama field di connectors.js vs pustaka 2.5.0 (dipertahankan apa adanya, belum diubah)
-Kode lama `connectors.js` mencari nama field gaya pustaka lama; pustaka 2.5.0 (skema v3) memakai nama lain, jadi beberapa fitur kemungkinan tidak bekerja seperti niatnya. Port Rust **sengaja mempertahankan perilaku yang sama** (aturan "tanpa mengubah"). Ini dari membaca kode, BELUM dibuktikan dengan live sungguhan:
-1. **Jumlah like per event** dibaca dari `likeCount`, padahal v3 memakai `count` → tiap event dihitung 1 (statistik like dan "total like per orang" bisa kurang hitung kalau satu event membawa count > 1). Total like seluruh live tetap benar (dari `total`).
-2. **Hadiah beruntun (streak)** dicek lewat `giftType`, padahal v3 memakai `type` → pengecualian "tunggu event akhir" tidak pernah aktif, hadiah combo bisa terhitung berkali-kali.
-3. **Langganan TikTok (`sub`)**: pustaka 2.5.0 memancarkan `subNotify`, aplikasi mendengarkan `subscribe` → event sub TikTok tidak pernah muncul.
-4. **Moderator**: `isModerator`/`isModeratorOfAnchor` tidak ada di skema v3; badge mod hanya muncul untuk `userAttr.isAdmin`.
-Perbaikannya kecil (ganti nama field di `tiktok.rs`, fungsi `handle`). Lakukan hanya kalau Rama setuju dan setelah dibandingkan dengan live sungguhan.
+## 4. Peta repo
+- `shell/server/` — `csl-server`. Kode: `main.rs` `bridge.rs` `server.rs` (keadaan, SSE, pengaturan) `http.rs` (semua rute) `conn.rs` `yt.rs` `ext.rs` `stats.rs` `platforms.rs` `targets.rs` `updater.rs` `extsync.rs` `util.rs` `tiktok.rs` `pb.rs` `tt_schema.rs` (OTOMATIS, jangan edit) `tests.rs`. Tes/alat: `tests/` (`e2e.js`+`e2e-golden.json`, `mock-connectors.js`, `mock-tiktok.js`, `mock-updater.js`, `check-locked.js`, `gen-fixtures.js`, `fixtures/`), `tools/` (generator skema TikTok + data uji).
+- `shell/dock-core/` — fondasi Chat Dock Rust (3a): `defaults.rs`, `chat.rs`, `main.rs` (`dock-render`), `tests/dock-parity.js`.
+- `shell/proto/` — prototipe Blitz (tidak ikut build): `snapshot.js` (jsdom → DOM statis), `blitz-shot/` (Rust, render PNG tanpa GPU), 2 contoh PNG.
+- `shell/src-tauri/` — cangkang Tauri. `src/ui/` — UI (`app.js` 1.294 baris, `style.css`, `body.html`, `ctl.html`, `galert.html`). `extension/` — ekstensi Chrome. `scripts/` — `build.js`, `build-tauri.js`, `version.js`. `test/dock-measure-test.js`. `.github/workflows/build-tauri.yml`.
 
-## Risiko tambahan Tahap 2
-- Belum diuji ke TikTok/Euler sungguhan (sandbox tanpa internet). Kalau gagal tersambung, kirim `shell-log.txt` dan `log.txt` (baris `[tiktok]`).
-- Server tanda tangan Euler Stream (pihak ketiga) memberi batas tanpa API key (balasan 429 → status "Too many connections started..."). Sama seperti sebelumnya.
-- Pesan galat jaringan TikTok kata-katanya bisa beda dari pustaka JS (logika coba-lagi sama: 15 → 30 → 60 dtk).
+## 5. Tes dan CI
+- Lokal (perlu Rust ≥ 1.91; Blitz ≥ 1.96; Node; `npm ci`): `cargo test --manifest-path shell/server/Cargo.toml`, `…/shell/dock-core/Cargo.toml`; lalu dengan biner `csl-server`: `node shell/server/tests/e2e.js check <bin>` (HARUS "identik dengan golden"; rekam ulang golden hanya setelah perubahan perilaku disengaja), `check-locked.js <bin> shell/app`, `mock-connectors.js <bin>`, `mock-tiktok.js <bin>`, `mock-updater.js <bin>`, `TZ=Asia/Jakarta node shell/dock-core/tests/dock-parity.js shell/app/index.html <dock-render>` (butuh jsdom; `JSDOM_PATH`, `WS_PATH` untuk lokasi modul).
+- CI (GitHub Actions, Windows, `.github/workflows/build-tauri.yml`): versi disamakan → `node test/dock-measure-test.js` → `cargo test` dock-core + server → build `csl-server` → tes e2e/check-locked/konektor/TikTok/updater → salin ke `shell/src-tauri/binaries/csl-server-x86_64-pc-windows-msvc.exe` → build installer NSIS → pra-rilis. **Jangan pakai `cargo --locked`**: workflow menaikkan versi di `shell/server/Cargo.toml` sehingga `Cargo.lock` dianggap kedaluwarsa (sudah pernah menggagalkan build).
+- Bukti kesamaan yang ada: platforms/stats vs JS lama (`tests/fixtures`), HTTP/SSE/hook (golden), protobuf TikTok vs pustaka JS asli (`fixtures/tt.json`, 18 dekode + 5 enkode), pesan chat Dock vs `app.js` (71 pesan, 3 variasi).
+- Terbukti di Windows (log build + pemakaian Rama): ter-compile, `cargo test` lulus, tes konektor lulus, aplikasi terpasang, server jalan (4,3 MB RSS), tanpa `node.exe`, chat live YouTube dan TikTok berfungsi.
 
-## Catatan CI (perbaikan setelah build Tahap 2 pertama)
-- Build pertama gagal di langkah "Tes dan build server Rust": `cargo ... --locked` menolak karena workflow menaikkan versi di `shell/server/Cargo.toml` sedangkan entri `csl-server` di `Cargo.lock` masih versi lama. Perbaikan: `--locked` dibuang dari workflow (versi pustaka lain tetap dikunci `Cargo.lock`), dan kegagalan `cargo` sekarang menghentikan langkah dengan pesan jelas. JANGAN tambahkan `--locked` lagi kecuali `scripts/version.js` ikut menulis `Cargo.lock`.
-- Build kedua: kode Rust ter-compile di Windows dan `cargo test` lulus; yang gagal skrip tes tiruan karena koneksi SSE putus (`ECONNRESET`) saat server dimatikan di akhir tes. Perbaikan: `tests/mock-connectors.js` dan `tests/mock-tiktok.js` menangani error itu.
+## 6. Temuan TikTok (perilaku lama DIPERTAHANKAN, belum diubah)
+`connectors.js` lama mencari nama field gaya pustaka lama; pustaka 2.5.0 (skema v3) memakai nama lain. Port Rust meniru perilaku yang sama (`tiktok.rs` fungsi `handle`):
+1. Like per event dibaca dari `likeCount` (v3: `count`) → tiap event dihitung 1; total like seluruh live tetap benar (`total`).
+2. Streak hadiah dicek lewat `giftType` (v3: `type`) → pengecualian "tunggu event akhir" tidak aktif; hadiah combo bisa terhitung berkali-kali.
+3. Event langganan: pustaka memancarkan `subNotify`, aplikasi mendengarkan `subscribe` → sub TikTok tidak pernah muncul.
+4. `isModerator`/`isModeratorOfAnchor` tidak ada di v3 → badge mod hanya untuk `userAttr.isAdmin`.
+Ini dugaan dari membaca kode, belum dibuktikan di live. Perbaikan kecil; lakukan hanya kalau Rama setuju.
 
-## Tahap 3 — prototipe awal (BELUM tahap 3 penuh)
-**Sudah dikerjakan**
-1. **Perbaikan kedipan Chat Dock** (berlaku untuk WebView2 sekarang DAN pola yang dibawa ke tahap 3). Penyebab: `#boot` ("Memuat…") berlatar BURAM penuh (`--winbg`) dan menutupi jendela transparan sampai pengaturan dari server tiba; baru setelah itu kelas `locked` memasang latar transparan + opacity pilihan pengguna, sehingga terlihat "kedipan opacity". Perbaikan di `shell/server/src/http.rs`: untuk `/?view=dock&locked=1` (bukan preview) server menyuntik kelas `boot0` di `<body>` dan gaya `body.boot0 #boot{display:none}` + latar transparan; `app.js` mengganti seluruh `className` saat pengaturan tiba sehingga `boot0` hilang sendiri; `bootFail()` tetap bisa menampilkan galat (style inline menang). Tes: `shell/server/tests/check-locked.js` (masuk CI).
-2. **Prototipe render Blitz** (`shell/proto/`, tidak ikut build aplikasi): `snapshot.js` menjalankan `app.js` ASLI di jsdom dengan chat contoh dan menyimpan DOM statis; `blitz-shot` (Rust, Blitz 0.3.0-beta.6 + anyrender_vello_cpu, butuh Rust >= 1.96) merendernya ke PNG tanpa GPU.
-**Temuan**
-- Chat Dock dan Dashboard ASLI tampil benar di Blitz (tata letak, warna, lencana, Super Chat/Kicks, kartu hadiah/raid, transparansi). Render pertama (parse+layout+paint) ±40-60 ms; RSS puncak proses uji ±29-31 MB (HANYA jalur dokumen, TANPA jendela/GPU; bukan angka akhir aplikasi).
-- Selisih yang terlihat: ikon SVG bergaris tampil sebagai bentuk padat (stroke dari CSS belum diterapkan), gambar PNG (ikon platform) belum dimuat di prototipe, ikon "+" tidak tampil. Belum dibandingkan piksel-ke-piksel dengan Chromium (tidak ada di sandbox).
-- Blitz TIDAK punya JavaScript: 1.294 baris `app.js` harus dipindah ke Rust.
-**Keputusan arsitektur yang menunggu persetujuan Rama (kesimpulan dari prototipe)**
-- Tauri memakai event loop `tao`; Blitz memakai `winit`. Dua event loop dalam satu proses tidak praktis, jadi jendela Blitz kemungkinan berarti **mengganti seluruh cangkang Tauri** (`shell/src-tauri/src/main.rs`, ±2.570 baris: jendela, tray, hotkey, updater, pin/klik-tembus, grip resize) dengan cangkang berbasis `winit` + `tray-icon` + `global-hotkey`; Browser Dock tetap WebView2 lewat `wry` (bisa dipakai di jendela winit). Ini pekerjaan besar, dibagi bertahap: (3a) Chat Dock saja, (3b) Dashboard + jendela kecil, (3c) cangkang penuh, Tauri dibuang.
-- Pemakaian memori nyata hanya bisa diukur dengan jendela sungguhan di Windows (prototipe jendela belum ada).
-- Opsi UI: (a) pindahkan `app.js` ke Rust yang memanipulasi DOM Blitz memakai `body.html`/`style.css` apa adanya (kemiripan tertinggi), atau (b) tulis ulang tampilan dengan Dioxus (lebih bersih, tapi markup/CSS harus disesuaikan).
+## 7. Hasil prototipe Blitz (keputusan arsitektur menunggu Rama)
+- Chat Dock dan Dashboard ASLI tampil benar di Blitz 0.3.0-beta.6 (+`anyrender_vello_cpu`, perlu Rust ≥ 1.96): tata letak, warna, lencana, Super Chat/Kicks, kartu hadiah/raid, transparansi. Render pertama ±40–60 ms; RSS puncak ±29–31 MB (HANYA jalur dokumen, tanpa jendela/GPU, bukan angka akhir).
+- Selisih: ikon SVG bergaris tampil padat (stroke dari CSS belum diterapkan), gambar PNG belum dimuat, ikon "+" tidak tampil; belum dibandingkan piksel-ke-piksel dengan Chromium.
+- Blitz TIDAK punya JavaScript → `app.js` harus dipindah ke Rust. Opsi: (a) Rust memanipulasi DOM Blitz memakai `body.html`/`style.css` apa adanya (kemiripan tertinggi), atau (b) tulis ulang dengan Dioxus.
+- Tauri memakai `tao`, Blitz memakai `winit` → jendela Blitz praktisnya berarti mengganti seluruh cangkang Tauri (3c). Browser Dock lewat `wry` di jendela winit.
+- Memori sekarang (Task Manager, Dashboard terbuka, dock tertutup): ±146 MB total, ±135 MB di antaranya WebView2. Perkiraan setelah Blitz 40–100 MB (BELUM terukur; tanpa Browser Dock). Ukur ulang dengan dock terbuka.
 
-## Tahap 3a — langkah 1 (SELESAI): pesan chat Dock di Rust (`shell/dock-core`)
-- Crate baru `shell/dock-core` (belum dipakai aplikasi; fondasi Chat Dock Blitz). `defaults.rs` = `DEF.dock`/`cur('dock')` app.js (termasuk migrasi lama). `chat.rs` = `FLAGS`, `badgesOf`, `fillText` (emote + Super Sticker), `buildStd`, `styleMsg`, `mbdPut`, `scColor`, `hhmm` dan penyaring `add()`. Struktur p5/rv/cozy hanya untuk OVERLAY OBS (tahap 4), bukan dock.
-- Bukti kesamaan: `TZ=Asia/Jakarta node shell/dock-core/tests/dock-parity.js <index.html> <dock-render>` menjalankan `app.js` ASLI di jsdom (npm i jsdom) dan membandingkan DOM pesan dengan keluaran Rust (dikanonkan) untuk 3 variasi pengaturan: 71 pesan IDENTIK (emoji, stiker, SC/Bits/Kicks, member, mod, VIP, sorot, avatar, karakter khusus). Atribut `referrerpolicy` diabaikan karena jsdom tidak memantulkannya. `cargo test` dock-core masuk CI.
-- Selisih yang diketahui: huruf avatar memakai karakter pertama (JS memakai unit UTF-16 pertama; berbeda hanya untuk huruf di luar BMP).
-**Sisa 3a (berurutan, tiap langkah diuji terhadap app.js):**
- 2. Kartu aktivitas: `actText`, `actEl`, `addAct` (join/gift/follow/raid/dst.), `ntNotify`/`ntJoin`, `likeFx`, `heartBurst`.
- 3. `applyStyle` + `applyUi` + `chatColors` (pengaturan -> kelas body/variabel CSS), templat gaya dan CSS buatan pengguna.
- 4. Bilah penonton/status/waktu (`showViewers`, `showSt`, `showSince`), filter platform, tombol "Chat terbaru", scroll, `trim`, `order`, batch per frame.
- 5. Jendela: pengikatan ke Blitz (`blitz-dom` mutasi DOM atau `set_inner_html`), muat gambar (ikon platform, emote, avatar), SVG bergaris, transparansi, klik-tembus, selalu-di-atas, mulai tanpa kedipan. Hanya bisa diuji di Windows sungguhan.
+## 8. Perbaikan kedipan Chat Dock (sudah ada di kode; Rama belum mengonfirmasi hasilnya)
+Penyebab: `#boot` ("Memuat…") berlatar buram penuh menutupi jendela transparan sampai pengaturan tiba. Perbaikan di `http.rs`: untuk `/?view=dock&locked=1` (bukan preview) server menyuntik kelas `boot0` + gaya yang menyembunyikan `#boot` dan membuat latar transparan; `app.js` mengganti seluruh `className` saat pengaturan tiba sehingga `boot0` hilang sendiri; `bootFail()` tetap tampil (style inline menang). Tes: `check-locked.js`. **Tanyakan ke Rama apakah kedipan sudah hilang.** Pola ini harus dibawa ke jendela Blitz (mulai transparan/tersembunyi sampai siap).
 
-## Pembersihan jalur Electron/JS lama (SELESAI)
-- **Dihapus** (tidak dipakai lagi oleh build Tauri sejak Tahap 2): `src/server.js`, `connectors.js`, `platforms.js`, `stats.js`, `updater.js`, `sidecar.js`, `conn-worker.js`, `extsync.js`, `main.js` (Electron); tes lama yang menguji file-file itu: `test/hotkey-test.js`, `net-test.js`, `protect-test.js`, `sidecar-test.js`, `smoke.js`, `updater-test.js`, `yt-test.js`; skrip Electron: `scripts/patch-exe.js`, `scripts/rename.js`.
-- **Konsekuensi**: `npm start` / `npm run dist` (Electron) tidak ada lagi. Build resmi = GitHub Actions (Tauri). `scripts/build.js` kini hanya menyiapkan bahan UI (index/ctl/galert/splash + gambar); tidak ada bundel `server.js`/`conn-worker.js`/`main.js` lagi. `package.json`: dependensi Electron/konektor JS dibuang; tinggal devDependencies untuk tes: `jsdom`, `ws`, `tiktok-live-proto` (data uji protobuf). `package-lock.json` dibuat ulang.
-- **Jaring pengaman**: server JS lama sudah hilang, jadi perilakunya diawetkan sebagai `shell/server/tests/e2e-golden.json` (transkrip 73 langkah HTTP + 46 event SSE + 33 hook, direkam dari server JS lama). `node shell/server/tests/e2e.js check <csl-server>` harus selalu "identik dengan golden" (masuk CI). Rekam ulang golden (`e2e.js rust <bin> > e2e-golden.json`) HANYA setelah perubahan perilaku yang disengaja.
-- Yang hilang: `smoke.js` (tes besar server+UI di jsdom) tidak digantikan 1:1; cakupannya dibagi ke `cargo test`, `e2e check`, tes konektor/TikTok/updater, dan `dock-parity`.
-- Sisa JS (±240 KB): UI `src/ui/app.js` (tahap 3), ekstensi Chrome (tahap 4), serta tes/alat bantu/skrip build.
-- `AGENTS.md` dan `README.md` masih menjelaskan arsitektur lama (Electron); perbarui setelah Tahap 3.
+## 9. Risiko dan hal yang belum terbukti
+- Tahap 2 (TikTok) belum diuji ke TikTok/Euler sungguhan selain chat live yang Rama lihat berfungsi; Euler Stream (pihak ketiga) membatasi tanpa API key (429).
+- Konektor YouTube ditulis sendiri berdasarkan format InnerTube; jika YouTube berubah, perbaiki `yt.rs` (`fetch_live_page`, `parse_action`).
+- Belum diuji Rama: overlay OBS, tombol "Tambahkan overlay ke OBS", kirim chat via ekstensi, Laporan penonton, Cek pembaruan.
+- Pesan galat jaringan berbeda kata-katanya dari pustaka JS lama (logika coba-lagi sama).
+- `README.md` dan `AGENTS.md` masih menjelaskan arsitektur lama (AGENTS punya catatan di atas); perbarui setelah Tahap 3.
+- `smoke.js` (tes besar server+UI) dihapus tanpa pengganti 1:1; cakupannya dibagi ke tes di atas.
+- Lisensi: `tiktok-live-proto` AGPL-3.0; hanya nomor+nama field yang diambil (tabel otomatis `tt_schema.rs`), bukan kodenya.
 
-## Yang SENGAJA tidak berubah
-(riwayat: pada Tahap 1-2 file JS lama masih ada; sudah dihapus pada tahap pembersihan di bawah) Hapus setelah Rama yakin Tahap 1 berjalan baik (lihat daftar di bawah). UI (`src/ui/*`), overlay, ekstensi Chrome tidak disentuh.
+## 10. Catatan lingkungan sandbox (untuk Claude di chat baru)
+- Tidak ada internet kecuali registry (npm, crates.io, apt, GitHub raw); tidak ada target Windows, GPU, atau Chromium. Satu perintah maksimal 300 dtk dan proses latar DIBUNUH saat perintah selesai → bangun dalam potongan `timeout 285 cargo build` berulang (cache kompilasi tetap).
+- Rust: `apt-get install rustc-1.91 cargo-1.91` (jalur `/usr/lib/rust-1.91/bin`); Blitz butuh `rustc-1.97 cargo-1.97`. `CARGO_TARGET_DIR` terpisah per crate agar cepat.
+- Node modul tes: `npm i jsdom ws` di `/tmp/nm` (env `JSDOM_PATH`, `WS_PATH`); `npm ci --ignore-scripts` di repo.
+- Cara membuat paket: bandingkan dengan salinan dasar (`diff -rq`), salin yang berubah ke folder `CSL-Rust-<nama>/` + HANDOFF + daftar hapus, zip ke `/mnt/user-data/outputs/`, `present_files`.
 
-## Cara memeriksa setelah build
-1. Build di GitHub Actions harus hijau (termasuk `cargo test` dan tes konektor/updater).
-2. Buka aplikasi: Dashboard muncul, status Koneksi bekerja, chat contoh (`Test`) tampil di dock dan overlay OBS, Laporan penonton terbuka.
-3. Cek **Task Manager**: `csl-server.exe` ada; `node.exe` hanya ada kalau TikTok diisi.
-4. Cek installer: ukuran lebih kecil karena tanpa `node.exe` (±80 MB lebih ringan); `node.exe` tidak ada di Task Manager.
-5. Uji live sungguhan per platform (belum bisa diuji di lingkungan pengembangan karena tanpa internet): YouTube (teks, emoji, Super Chat, member, jumlah penonton), Twitch (chat, sub, raid, bits), Kick (chat, kicks, follow), TikTok (chat, hadiah, like), kirim chat lewat ekstensi, tombol "Tambahkan overlay ke OBS", Cek pembaruan.
-6. Kalau ada yang gagal: kirim `shell-log.txt` dan `log.txt` (folder data) di chat baru.
+## 11. Riwayat paket yang sudah dikirim ke Rama
+`CSL-Rust-Tahap1`, `CSL-Rust-Tahap2`, `…Tahap2-perbaikan-CI`, `…Tahap2-perbaikan-tes`, `CSL-Rust-Tahap3-awal` (kedipan + prototipe Blitz), `CSL-Rust-Tahap3a-langkah1`, `CSL-Rust-Pembersihan` (hapus 18 file). Rama sudah mengonfirmasi Tahap 1–2 terpasang dan jalan.
 
-## Pengujian yang sudah dilakukan (di Linux, bukan di Windows)
-- `cargo test`: `platforms` dan `stats` dibandingkan dengan keluaran kode JS lama pada skenario yang sama (`tests/fixtures`, dibuat ulang dengan `node shell/server/tests/gen-fixtures.js`). Identik, termasuk isi `analytics.json`.
-- `tests/e2e.js`: 73 langkah HTTP + 46 event SSE + 33 hook ke cangkang dijalankan di server JS lama dan server Rust, hasilnya identik (kecuali ID dock berbasis waktu).
-- `tests/mock-connectors.js`: konektor YouTube/Twitch/Kick terhadap server palsu lokal (bentuk data meniru layanan asli).
-- `tests/mock-updater.js`: cek/unduh/verifikasi SHA-256/penolakan checksum salah.
-- - Server Rust diuji bersama bundel `shell/app` asli.
-
-## Risiko yang belum terbukti
-- **Belum dikompilasi untuk Windows** (sandbox tanpa target Windows). Kode memakai API lintas platform; satu-satunya kode khusus Windows adalah `creation_flags(0x08000000)` untuk menyembunyikan konsol `node.exe`. Kalau build Actions merah, kirim lognya.
-- Konektor YouTube sekarang ditulis sendiri (pengganti pustaka `youtube-chat` 2.2.0) berdasarkan format InnerTube. Kalau YouTube mengubah format, perbaiki `shell/server/src/yt.rs` (`fetch_live_page`, `parse_action`).
-- Server tetap mendengarkan semua antarmuka (IPv4 + IPv6) seperti Node sebelumnya, bukan hanya localhost.
-- Pesan galat jaringan YouTube berbeda kata-katanya dari pustaka JS (logikanya sama).
-
-## File yang boleh dihapus (nanti, BUKAN wajib sekarang)
-Tidak ada yang wajib dihapus di Tahap 1. Setelah Tahap 1 terbukti jalan dan Rama tidak lagi memakai jalur Electron/tes lama:
-- `src/sidecar.js`, `src/conn-worker.js`, `src/extsync.js`, `src/updater.js`, `src/stats.js`, `src/platforms.js`, `src/server.js`, `src/main.js`, `test/sidecar-test.js`, `test/updater-test.js` (dan tes lain yang hanya menguji berkas-berkas itu, mis. bagian dari `test/smoke.js`).
-- `src/connectors.js` sudah tidak dipakai build Tauri sejak Tahap 2 (hanya jalur Electron lama).
-
-## Peta cepat kode Rust
-- Rute HTTP = `http.rs` (urutan sama dengan `server.js`). Pesan masuk → `Srv::push` (server.rs) → riwayat + SSE (digabung per 25 ms) + `stats.add`.
-- Satu tugas tokio per platform (`conn.rs`), dihentikan dengan `abort()` + penghitung generasi `gen[i]`.
-- Hook ke cangkang: `bridge.fire(nama,args)` (tanpa jawaban) / `bridge.ask(...)` (tunggu 20 dtk, nilai bawaan).
-- Titik uji (env, hanya tes): `CSL_TEST_YT`, `CSL_TEST_KICK_API`, `CSL_TEST_KICK_WS`, `CSL_TEST_TW_WS`, `CSL_GH_API`, `CSL_TEST_TT_WEB`, `CSL_TEST_TT_WEBCAST`, `CSL_TEST_TT_WS`, `CSL_TEST_EULER`.
-- TikTok: `tiktok.rs` (`attempt` = satu sambungan, `handle` = port handler `c.on(...)` connectors.js, `take_likes`/`find_likes` = port logika total like), `pb.rs` (protobuf), `tt_schema.rs` (otomatis).

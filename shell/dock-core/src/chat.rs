@@ -3,7 +3,7 @@
 use regex::Regex;
 use serde_json::{Map, Value};
 
-fn truthy(v: Option<&Value>) -> bool {
+pub(crate) fn truthy(v: Option<&Value>) -> bool {
     match v {
         None | Some(Value::Null) => false,
         Some(Value::Bool(b)) => *b,
@@ -12,7 +12,7 @@ fn truthy(v: Option<&Value>) -> bool {
         _ => true,
     }
 }
-fn s_of(v: Option<&Value>) -> String {
+pub(crate) fn s_of(v: Option<&Value>) -> String {
     match v {
         Some(Value::String(s)) => s.clone(),
         Some(Value::Number(n)) => n.to_string(),
@@ -20,7 +20,7 @@ fn s_of(v: Option<&Value>) -> String {
         _ => String::new(),
     }
 }
-fn esc(s: &str) -> String {
+pub(crate) fn esc(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
     for c in s.chars() {
         match c {

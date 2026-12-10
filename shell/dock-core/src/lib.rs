@@ -2,3 +2,4 @@
 //! Tahap 3a-1: pesan chat biasa (`add` -> `buildStd` + `styleMsg` + `mbdPut`). Berikutnya: kartu aktivitas (`addAct`), `applyStyle`, bilah penonton/status.
 pub mod defaults;
 pub mod chat;
+pub mod activity;

@@ -1,0 +1,5 @@
+Lanjutkan migrasi ChatStream Labs ke Rust. Baca HANDOFF.md dulu (aturan kerja, status, rencana, arsitektur, tes, temuan).
+Proyek lengkap ada di ChatStreamLabs-lengkap.zip. Keadaan: Tahap 1 dan 2 selesai dan terpasang (server + semua konektor Rust, tanpa node.exe), JS lama sudah dibersihkan, 3a langkah 1 (pesan chat Dock, shell/dock-core) selesai.
+Berikutnya: 3a langkah 2 (kartu aktivitas hadiah/raid/follow/join di Chat Dock, diuji terhadap app.js asli seperti dock-parity.js).
+Aturanku: bahasa Indonesia; kirim hanya file yang berubah dalam 1 folder + daftar file yang harus dihapus + HANDOFF di dalam folder; jangan ubah perilaku (hanya ganti bahasa); jujur soal yang belum terbukti.
+Info terbaru dariku: [tulis di sini: apakah kedipan Chat Dock sudah hilang, hasil uji live/overlay, atau masalah build].
