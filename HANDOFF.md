@@ -1,3 +1,15 @@
+## Tahap 3a langkah 2 — alert gift dan siklus kartu aktivitas
+
+dock_activity di shell/dock-core/src/activity.rs menghasilkan keputusan POST /galert atau /log, kartu opsional, daftar sumber gambar untuk dicoba, serta waktu mulai fade dan penghapusan. Renderer nantinya menerapkan keluaran tersebut. Waktu now_ms adalah waktu Unix agar usia hadiah bisa dibandingkan dengan timestamp server. Urutan retry dan payload mengikuti app.js termasuk perbedaan replay TikTok dan YouTube. Pada percobaan gambar terakhir yang gagal, renderer perlu mengganti gambar dengan ikon hadiah.
+
+Verifikasi Windows lokal: 57 skenario aktivitas dibandingkan dengan app.js lewat jsdom, 10 tes unit lulus. Tes regresi mencakup 121 baris chat/aktivitas, 31 keadaan notifikasi, dan 58 keadaan efek hati. Belum diuji melalui renderer Blitz atau POST nyata dari renderer ini. WebView2 masih digunakan di aplikasi terpasang.
+
+Dari akar repo jalankan node scripts/build.js. Dari shell/dock-core jalankan cargo build --example gift-replay dan node tests/gift-parity.js ../../build/index.html ./target/debug/examples/gift-replay.exe dengan jsdom tersedia.
+
+Tahap berikutnya: 3a langkah 3, penerapan pengaturan tampilan Dock (applyStyle, applyUi, warna dan CSS). Salin patch setelah patch efek like. Tidak ada file yang perlu dihapus.
+
+---
+
 ## Pembaruan efek hati dan penghitung like TikTok
 
 Pengguna mengonfirmasi sambung otomatis berhasil pada build v1.2.4.
