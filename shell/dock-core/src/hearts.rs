@@ -7,6 +7,8 @@ pub struct Heart {
     pub drift_px: i32,
     pub expires_ms: u64,
     pub style: String,
+    pub size: f64,
+    pub rgb: u32,
 }
 
 #[derive(Default)]
@@ -60,6 +62,8 @@ impl LikeEffect {
                 let color = COLORS[(random() * 5.0) as usize];
                 self.active.push(Heart {
                     born_ms: at,
+                    size,
+                    rgb: u32::from_str_radix(&color[1..], 16).expect("warna palet"),
                     drift_px: offset,
                     expires_ms: at + (duration * 1000.0 + 150.0) as u64,
                     style: format!("--hs:{size:.1}px;--hd:{duration:.2}s;--hx:{offset}px;--hc:{color}"),

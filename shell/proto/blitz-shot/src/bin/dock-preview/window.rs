@@ -25,6 +25,8 @@ struct State {
     hotkey: bool,
     submit: bool,
     composer_visible: bool,
+    toolbar: HWND,
+    protected: bool,
 }
 const OPACITY: [u8; 4] = [255, 217, 166, 115];
 fn wide(s: &str) -> Vec<u16> {
@@ -36,7 +38,7 @@ unsafe fn label(hwnd: HWND, s: &State) {
         title.push_str(" • di atas");
     }
     if s.passthrough {
-        title.push_str(" • klik-tembus (Ctrl+Alt+F10 untuk kembali)");
+        title.push_str(" • klik-tembus (klik Lepas pin untuk kembali)");
     }
     SetWindowTextW(hwnd, wide(&title).as_ptr());
 }
@@ -86,6 +88,107 @@ unsafe fn paint(hwnd: HWND, dc: HDC, s: &State) {
     }
 }
 
+unsafe extern "system" fn toolbar_proc(hwnd: HWND, msg: UINT, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if msg == WM_COMMAND || msg == WM_CLOSE {
+        return SendMessageW(GetWindow(hwnd, GW_OWNER), msg, wp, lp);
+    }
+    DefWindowProcW(hwnd, msg, wp, lp)
+}
+
+unsafe fn make_toolbar(owner: HWND) -> io::Result<HWND> {
+    let instance = GetModuleHandleW(ptr::null());
+    let class = wide("CSLBlitzControls");
+    let mut wc: WNDCLASSW = mem::zeroed();
+    wc.lpfnWndProc = Some(toolbar_proc);
+    wc.hInstance = instance;
+    wc.lpszClassName = class.as_ptr();
+    if RegisterClassW(&wc) == 0 && io::Error::last_os_error().raw_os_error() != Some(1410) {
+        return Err(io::Error::last_os_error());
+    }
+    let bar = CreateWindowExW(
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+        class.as_ptr(),
+        wide("Kontrol Chat Dock").as_ptr(),
+        WS_POPUP,
+        0,
+        0,
+        330,
+        28,
+        owner,
+        ptr::null_mut(),
+        instance,
+        ptr::null_mut(),
+    );
+    if bar.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    for (i, name) in ["👁 OBS", "📌 Pin", "↔ Resize", "Filter", "×"]
+        .iter()
+        .enumerate()
+    {
+        let b = CreateWindowExW(
+            0,
+            wide("BUTTON").as_ptr(),
+            wide(name).as_ptr(),
+            WS_CHILD | WS_VISIBLE,
+            i as i32 * 66,
+            0,
+            66,
+            28,
+            bar,
+            (201 + i) as HMENU,
+            instance,
+            ptr::null_mut(),
+        );
+        if b.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok(bar)
+}
+unsafe fn protect(hwnd: HWND, bar: HWND, active: &mut bool, on: bool) {
+    let affinity = if on { 0x11 } else { 0 };
+    let success = SetWindowDisplayAffinity(hwnd, affinity) != 0
+        && SetWindowDisplayAffinity(bar, affinity) != 0;
+    let text = if success {
+        *active = on;
+        if on {
+            "👁 Privat"
+        } else {
+            "👁 OBS"
+        }
+    } else {
+        "OBS ?"
+    };
+    SetWindowTextW(GetDlgItem(bar, 201), wide(text).as_ptr());
+}
+
+unsafe fn place_toolbar(hwnd: HWND, bar: HWND) {
+    if bar.is_null() {
+        return;
+    }
+    let mut r = mem::zeroed();
+    GetWindowRect(hwnd, &mut r);
+    let mut info: MONITORINFO = mem::zeroed();
+    info.cbSize = mem::size_of::<MONITORINFO>() as u32;
+    GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut info);
+    let a = info.rcWork;
+    let x = r.left.clamp(a.left, (a.right - 330).max(a.left));
+    let y = if r.bottom + 28 <= a.bottom {
+        r.bottom
+    } else {
+        (r.top - 28).max(a.top)
+    };
+    SetWindowPos(
+        bar,
+        ptr::null_mut(),
+        x,
+        y,
+        0,
+        0,
+        SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE,
+    );
+}
 unsafe extern "system" fn procedure(hwnd: HWND, msg: UINT, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if msg == WM_NCCREATE {
         let create = &*(lp as *const CREATESTRUCTW);
@@ -98,6 +201,37 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: UINT, wp: WPARAM, lp: LPARA
     match msg {
         WM_COMMAND if wp & 0xffff == 102 && wp >> 16 == BN_CLICKED as usize => {
             (*data).submit = true;
+            return 0;
+        }
+        WM_WINDOWPOSCHANGED => place_toolbar(hwnd, (*data).toolbar),
+        WM_SYSCOMMAND
+            if (*data).passthrough && matches!((wp & 0xfff0) as usize, 0xf000 | 0xf010) =>
+        {
+            return 0
+        }
+        WM_COMMAND if (201..=205).contains(&(wp & 0xffff)) => {
+            let bar = (*data).toolbar;
+            match wp & 0xffff {
+                201 => {
+                    let on = !(*data).protected;
+
+                    protect(hwnd, bar, &mut (*data).protected, on);
+                }
+                202 => {
+                    SendMessageW(hwnd, WM_APP, 0, 0);
+                }
+                203 if !(*data).passthrough => {
+                    PostMessageW(
+                        hwnd,
+                        WM_SYSCOMMAND,
+                        SC_SIZE as usize + WMSZ_BOTTOMRIGHT as usize,
+                        0,
+                    );
+                }
+                204 => (*data).filter = true,
+                205 => (*data).open = false,
+                _ => {}
+            }
             return 0;
         }
         WM_CLOSE => {
@@ -116,16 +250,32 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: UINT, wp: WPARAM, lp: LPARA
             EndPaint(hwnd, &ps);
             return 0;
         }
+        WM_HOTKEY if (*data).hotkey && wp == HOTKEY as usize => {
+            return SendMessageW(hwnd, WM_APP, 0, 0)
+        }
         WM_MOUSEWHEEL => {
             (*data).scroll += ((wp >> 16) as i16) as i32;
             return 0;
         }
-        WM_HOTKEY if (*data).hotkey && wp == HOTKEY as usize => {
+        WM_APP => {
             (*data).passthrough = !(*data).passthrough;
             if !appearance(hwnd, &*data) {
                 (*data).passthrough = false;
                 appearance(hwnd, &*data);
             }
+            SetWindowTextW(
+                GetDlgItem((*data).toolbar, 202),
+                wide(if (*data).passthrough {
+                    "Lepas pin"
+                } else {
+                    "📌 Pin"
+                })
+                .as_ptr(),
+            );
+            EnableWindow(
+                GetDlgItem((*data).toolbar, 203),
+                (!(*data).passthrough) as i32,
+            );
             label(hwnd, &*data);
             return 0;
         }
@@ -246,6 +396,7 @@ pub struct Display {
     state: Box<State>,
     shown: bool,
     composer: Composer,
+    filter_label: String,
 }
 impl Display {
     pub fn new(title: &str, w: usize, h: usize) -> io::Result<Self> {
@@ -301,7 +452,7 @@ impl Display {
                 VK_F10 as u32,
             ) != 0;
             if !s.hotkey {
-                eprintln!("Ctrl+Alt+F10 sedang digunakan. Klik-tembus tidak diaktifkan.");
+                eprintln!("Ctrl+Alt+F10 sedang digunakan. Gunakan tombol Pin pada bilah kontrol.");
             }
             let composer = match Composer::new(hwnd) {
                 Ok(c) => c,
@@ -310,7 +461,18 @@ impl Display {
                     return Err(e);
                 }
             };
+            s.toolbar = match make_toolbar(hwnd) {
+                Ok(bar) => bar,
+                Err(e) => {
+                    DestroyWindow(hwnd);
+                    return Err(e);
+                }
+            };
+
+            protect(hwnd, s.toolbar, &mut s.protected, true);
+            place_toolbar(hwnd, s.toolbar);
             Ok(Self {
+                filter_label: String::new(),
                 composer,
                 hwnd,
                 state: s,
@@ -365,7 +527,23 @@ impl Display {
             )
         }
     }
-    pub fn composer(&mut self, enabled: bool, busy: bool, label: &str) {
+    pub fn composer(&mut self, enabled: bool, busy: bool, label: &str, filter: &str) {
+        if self.filter_label != filter {
+            self.filter_label = filter.to_owned();
+            let name = match filter {
+                "all" => "Semua",
+                "youtube" => "YouTube",
+                "tiktok" => "TikTok",
+                "twitch" => "Twitch",
+                _ => "Kick",
+            };
+            unsafe {
+                SetWindowTextW(
+                    GetDlgItem(self.state.toolbar, 204),
+                    wide(&format!("▦ {name}")).as_ptr(),
+                );
+            }
+        }
         let visible = enabled && !self.state.passthrough;
         self.state.composer_visible = visible;
         self.composer.layout(self.hwnd, visible, busy, label);
@@ -410,6 +588,7 @@ impl Display {
             if !self.shown {
                 self.shown = true;
                 ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
+                ShowWindow(self.state.toolbar, SW_SHOWNOACTIVATE);
             }
             InvalidateRect(self.hwnd, ptr::null(), 0);
             UpdateWindow(self.hwnd);
@@ -423,6 +602,34 @@ impl Drop for Display {
                 UnregisterHotKey(self.hwnd, HOTKEY);
             }
             DestroyWindow(self.hwnd);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn toolbar_controls_the_preview_window() {
+        let mut window = Display::new("Uji kontrol Blitz", 480, 640).unwrap();
+        unsafe {
+            let bar = window.state.toolbar;
+            assert_eq!(GetWindow(bar, GW_OWNER), window.hwnd);
+            for id in 201..=205 {
+                assert!(!GetDlgItem(bar, id).is_null());
+            }
+            SendMessageW(GetDlgItem(bar, 204), BM_CLICK, 0, 0);
+            assert!(window.filter_key());
+            {
+                SendMessageW(GetDlgItem(bar, 202), BM_CLICK, 0, 0);
+                assert!(window.state.passthrough);
+                assert_eq!(IsWindowEnabled(GetDlgItem(bar, 203)), 0);
+                SendMessageW(GetDlgItem(bar, 202), BM_CLICK, 0, 0);
+                assert!(!window.state.passthrough);
+            }
+            SendMessageW(GetDlgItem(bar, 205), BM_CLICK, 0, 0);
+            assert!(!window.open());
         }
     }
 }

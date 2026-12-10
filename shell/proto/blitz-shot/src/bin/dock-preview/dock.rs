@@ -16,12 +16,13 @@ struct Row {
     platform: String,
     html: String,
     sample: bool,
+    entered: Option<i64>,
     expires: Option<i64>,
     images: Vec<String>,
 }
 
 impl Row {
-    fn write(&self, out: &mut String, failed: &impl Fn(&str) -> bool) {
+    fn write_content(&self, out: &mut String, failed: &impl Fn(&str) -> bool) {
         let Some(first) = self.images.first() else {
             out.push_str(&self.html);
             return;
@@ -44,6 +45,55 @@ impl Row {
             .map(|u| tag(u))
             .unwrap_or_else(|| "🎁".into());
         out.push_str(&self.html.replacen(&tag(first), &replacement, 1));
+    }
+    fn write(&self, out: &mut String, failed: &impl Fn(&str) -> bool, now: i64, animation: &str) {
+        let elapsed = self
+            .entered
+            .map_or(i64::MAX, |entered| now.saturating_sub(entered));
+        let duration = match animation {
+            "auto" | "slide" | "zoom" => 350,
+            "fade" => 800,
+            "bounce" => 600,
+            "flip" => 500,
+            "glitch" => 450,
+            "type" => 900,
+            _ => 0,
+        };
+        if elapsed >= duration {
+            self.write_content(out, failed);
+            return;
+        }
+
+        let t = elapsed.max(0) as f64 / duration as f64;
+        let k = ease_out(t);
+        let transform = match animation {
+            "auto" | "slide" => format!("translateX({:.1}px)", -40. * (1. - k)),
+            "zoom" => format!("scale({:.3})", 0.5 + 0.5 * k),
+            "flip" => format!("scaleY({:.3})", k),
+            "bounce" => {
+                let y = if t < 0.6 {
+                    40. - 48. * t / 0.6
+                } else if t < 0.8 {
+                    -8. + 11. * (t - 0.6) / 0.2
+                } else {
+                    3. * (1. - (t - 0.8) / 0.2)
+                };
+                format!("translateY({y:.1}px)")
+            }
+            "glitch" => format!("translateX({}px)", [-8, 6, -4, 0][(t * 4.) as usize]),
+            _ => "none".into(),
+        };
+        let opacity = if animation == "type" {
+            ease_out((t * 4.5).min(1.))
+        } else {
+            k
+        };
+        let _ = write!(
+            out,
+            r#"<div style="opacity:{opacity:.3};transform:{transform}">"#
+        );
+        self.write_content(out, failed);
+        out.push_str("</div>");
     }
 }
 
@@ -166,7 +216,7 @@ impl Dock {
         self.rows.drain(..extra);
     }
 
-    fn add(&mut self, msg: &Value, now: i64) {
+    fn add(&mut self, msg: &Value, now: i64, live: bool) {
         let p = msg["p"].as_str().unwrap_or("");
         if !self.platforms.filters().contains(&p) {
             return;
@@ -218,6 +268,7 @@ impl Dock {
             platform: p.into(),
             html,
             sample,
+            entered: live.then_some(now),
             expires,
             images,
         });
@@ -253,7 +304,7 @@ impl Dock {
                         .take(if limit == 0 { 300 } else { limit.min(300) })
                         .collect();
                     for msg in recent.into_iter().rev() {
-                        self.add(msg, now);
+                        self.add(msg, now, false);
                     }
                 }
             }
@@ -262,7 +313,7 @@ impl Dock {
                     .as_str()
                     .map_or(true, |s| s.is_empty() || s == "dock") =>
             {
-                self.add(d, now)
+                self.add(d, now, true)
             }
             "cfg" => {
                 self.platforms.update(&d["enabled"]);
@@ -306,13 +357,14 @@ impl Dock {
     }
 
     pub fn html(&mut self, now: i64, offset: usize) -> String {
-        self.view(now, offset, "", |_| false)
+        self.view(now, offset, usize::MAX, "", |_| false)
     }
 
     pub fn view(
         &mut self,
         now: i64,
         offset: usize,
+        max_rows: usize,
         extra_css: &str,
         failed: impl Fn(&str) -> bool,
     ) -> String {
@@ -378,22 +430,30 @@ impl Dock {
             .filter(|r| self.filter == "all" || r.platform == self.filter)
             .collect();
         let end = rows.len() - offset.min(rows.len().saturating_sub(1));
-        let visible = rows[..end].iter();
+        let visible = rows[end.saturating_sub(max_rows)..end].iter();
+        let animation = if offset == 0 {
+            self.settings["anim"].as_str().unwrap_or("slide")
+        } else {
+            "none"
+        };
         if top {
             for r in visible.rev() {
-                r.write(&mut html, &failed);
+                r.write(&mut html, &failed, now, animation);
             }
         } else {
             for r in visible {
-                r.write(&mut html, &failed);
+                r.write(&mut html, &failed, now, animation);
             }
         }
         html.push_str(r#"</div></div></div><div id="cbl">"#);
         if self.platforms.filters().contains(&"tiktok") {
-            let _ = write!(html, r#"<div id="chl">♥ {}</div>"#, header.likes);
+            let _ = write!(html, r#"<div id="chl">{HEART_SVG}{}</div>"#, header.likes);
         }
         if let Some(t) = elapsed(now, self.since) {
-            let _ = write!(html, r#"<div id="cts">{t}</div>"#);
+            let _ = write!(
+                html,
+                r#"<div id="cts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{t}</div>"#
+            );
         }
         if self.filter != "all" {
             let _ = write!(html, r#"<div class="vchip">Filter: {}</div>"#, self.filter);
@@ -406,6 +466,28 @@ impl Dock {
                 self.hearts.counter_text()
             );
         }
+        html.push_str("</div></div></body></html>");
+        html
+    }
+
+    pub fn settle_entries(&mut self) {
+        for row in &mut self.rows {
+            row.entered = None;
+        }
+    }
+
+    pub fn has_recent_entry(&self, now: i64) -> bool {
+        self.rows
+            .back()
+            .and_then(|r| r.entered)
+            .is_some_and(|t| now.saturating_sub(t) < 900)
+    }
+
+    pub fn has_hearts(&self) -> bool {
+        !self.hearts.hearts().is_empty()
+    }
+
+    pub fn paint_hearts(&self, now: i64, pixels: &mut [u32], width: usize, height: usize) {
         for h in self.hearts.hearts() {
             let t = (now.max(0) as u64).saturating_sub(h.born_ms) as f64
                 / (h.expires_ms - h.born_ms - 150) as f64;
@@ -419,14 +501,27 @@ impl Dock {
                 let k = ease_out((t - 0.12) / 0.88);
                 (1. - k, 14. + 166. * k, 1. - 0.1 * k, h.drift_px as f64 * k)
             };
-            let _ = write!(
-                html,
-                r#"<i style="{};animation:none;opacity:{opacity:.3};transform:translate({dx:.1}px,-{y:.1}px) scale({scale:.3})">{HEART_SVG}</i>"#,
-                h.style
-            );
+            let size = (h.size * scale).max(1.);
+            let left = width as f64 - 27. + dx - size / 2.;
+            let bottom = height as f64 - 78. - y;
+            let top = bottom - size;
+            for py in (top.max(0.) as usize)..(bottom.ceil() as usize).min(height) {
+                for px in (left.max(0.) as usize)..((left + size).ceil() as usize).min(width) {
+                    let x = ((px as f64 + 0.5 - left) / size - 0.5) * 2.4;
+                    let y = (0.55 - (py as f64 + 0.5 - top) / size) * 2.4;
+                    if (x * x + y * y - 1.).powi(3) > x * x * y.powi(3) {
+                        continue;
+                    }
+                    let dst = &mut pixels[py * width + px];
+                    let alpha = (opacity * 255.) as u32;
+                    let mix = |shift: u32| {
+                        (((*dst >> shift) & 255) * (255 - alpha) + ((h.rgb >> shift) & 255) * alpha)
+                            / 255
+                    };
+                    *dst = mix(16) << 16 | mix(8) << 8 | mix(0);
+                }
+            }
         }
-        html.push_str("</div></div></body></html>");
-        html
     }
 }
 
@@ -501,6 +596,46 @@ mod tests {
     }
 
     #[test]
+    fn live_rows_animate_once_and_history_is_immediate() {
+        let mut dock = Dock::default();
+        let row = json!({"p":"youtube","name":"Rani","text":"halo","t":100000});
+        dock.apply(
+            &json!({"type":"init","data":{"history":[row.clone()]}}),
+            100000,
+        );
+        assert!(!dock
+            .html(100000, 0)
+            .contains("transform:translateX(-40.0px)"));
+        dock.apply(&json!({"type":"msg","data":row}), 100001);
+        assert!(dock
+            .html(100001, 0)
+            .contains("transform:translateX(-40.0px)"));
+        assert!(!dock
+            .html(100401, 0)
+            .contains("transform:translateX(-40.0px)"));
+    }
+
+    #[test]
+    fn arrival_changes_visible_chat_pixels() {
+        let mut dock = Dock::default();
+        dock.apply(
+            &json!({"type":"msg","data":{"p":"youtube","name":"Rani","text":"Chat baru"}}),
+            100000,
+        );
+        let frames =
+            [100000, 100175, 100400].map(|t| blitz_shot::raster(&dock.html(t, 0), 320, 480, 1.0));
+        for pair in frames.windows(2) {
+            let changes = pair[0]
+                .chunks_exact(4)
+                .zip(pair[1].chunks_exact(4))
+                .skip(320 * 200)
+                .filter(|(a, b)| a != b)
+                .count();
+            assert!(changes > 30, "animasi terlihat hanya pada {changes} piksel");
+        }
+    }
+
+    #[test]
     fn expiry_and_notifications_are_advanced_without_new_messages() {
         let mut dock = Dock::default();
         dock.apply(
@@ -524,9 +659,9 @@ mod tests {
         dock.apply(&json!({"type":"init","data":{"likes":{"tiktok":50},"settings":{"dock":{"ttGift":true},"global":{}}}}),50000);
         let img = "https://p16.tiktokcdn.com/rose.image";
         dock.apply(&json!({"type":"msg","data":{"p":"tiktok","kind":"gift","name":"Lina","gift":"Rose","img":img,"t":50000}}),50000);
-        let retry = dock.view(50000, 0, "", |u| u == img);
+        let retry = dock.view(50000, 0, usize::MAX, "", |u| u == img);
         assert!(retry.contains("https://p16.tiktokcdn.com/rose.webp"));
-        let fallback = dock.view(50000, 0, "", |_| true);
+        let fallback = dock.view(50000, 0, usize::MAX, "", |_| true);
         assert!(fallback.contains("🎁") && !fallback.contains("rose.image"));
         dock.next_filter();
         assert!(!dock.html(50000, 0).contains("Lina"));
@@ -534,9 +669,15 @@ mod tests {
         assert!(dock.html(50000, 0).contains("Lina"));
         dock.apply(&json!({"type":"likes","data":{"tiktok":54}}), 50001);
         let visible = dock.html(50141, 0);
-        assert!(visible.contains("x4") && visible.contains("animation:none;opacity:"));
-        assert_ne!(visible, dock.html(50500, 0));
+        assert!(visible.contains("x4"));
+        let mut first = vec![0; 300 * 400];
+        dock.paint_hearts(50141, &mut first, 300, 400);
+        assert!(first.iter().any(|&p| p != 0));
+        dock.html(50500, 0);
+        let mut later = vec![0; 300 * 400];
+        dock.paint_hearts(50500, &mut later, 300, 400);
+        assert_ne!(first, later);
         let expired = dock.html(55000, 0);
-        assert!(!expired.contains("animation:none;opacity:") && !expired.contains(">x4<"));
+        assert!(!dock.has_hearts() && !expired.contains(">x4<"));
     }
 }

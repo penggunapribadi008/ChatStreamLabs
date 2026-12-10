@@ -95,6 +95,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         for event in events {
             dock.apply(&event, now);
         }
+        dock.settle_entries();
         let buf = blitz_shot::raster(&dock.html(now, 0), 460, 720, 1.0);
         image::save_buffer(&args[2], &buf, 460, 720, image::ColorType::Rgba8)?;
         return Ok(());
@@ -126,6 +127,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let remote = RemoteImages::new();
     let mut revision = 0;
     let mut dock = Dock::default();
+    let mut background = Vec::<u32>::new();
+    let mut had_hearts = false;
     let mut last_html = String::new();
     let mut next = Instant::now();
     let mut offset = 0usize;
@@ -186,7 +189,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             } else {
                 notice.clone()
             };
-            window.composer(enabled, sending, &label);
+            window.composer(enabled, sending, &label, dock.send_filter());
             if let Some(text) = window
                 .submission()
                 .filter(|text| enabled && !sending && !text.is_empty())
@@ -199,7 +202,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 } else {
                     sending = true;
                     notice = format!("Mengirim ke {}…", targets.join(", "));
-                    window.composer(enabled, true, &notice);
+                    window.composer(enabled, true, &notice, dock.send_filter());
                     let sent = sent.clone();
                     std::thread::spawn(move || {
                         let _ = sent.send(send_message(port, &targets, &text));
@@ -211,9 +214,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         let (w, h) = window.size();
         let size = (w.clamp(1, 2560), h.clamp(1, 2160));
         if size != (width, height) || Instant::now() >= next {
+            let frame_started = Instant::now();
             let html = dock.view(
                 now,
                 offset,
+                size.1 / 12 + 8,
                 if window.clear() {
                     window::CLEAR_CSS
                 } else {
@@ -222,7 +227,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                 |u| remote.failed(u),
             );
             let version = remote.revision();
-            if html != last_html || size != (width, height) || version != revision {
+            let changed = html != last_html || size != (width, height) || version != revision;
+            if changed {
                 revision = version;
                 (width, height) = size;
                 let buf = blitz_shot::raster_with_images(
@@ -232,16 +238,27 @@ fn main() -> Result<(), Box<dyn Error>> {
                     1.0,
                     Some(&remote),
                 );
-                let pixels = buf
+                background = buf
                     .chunks_exact(4)
                     .map(|p| u32::from_be_bytes([0, p[0], p[1], p[2]]))
                     .collect();
-                window.present(pixels, width, height);
                 last_html = html;
             }
-            next = Instant::now() + Duration::from_millis(125);
+            let active = dock.has_hearts();
+            if changed || active || had_hearts {
+                let mut frame = background.clone();
+                dock.paint_hearts(now, &mut frame, width, height);
+                window.present(frame, width, height);
+            }
+            had_hearts = active;
+            let frame_ms = if active || dock.has_recent_entry(now) {
+                33
+            } else {
+                125
+            };
+            next = frame_started + Duration::from_millis(frame_ms);
         }
-        std::thread::sleep(Duration::from_millis(12));
+        std::thread::sleep(Duration::from_millis(8));
     }
     Ok(())
 }

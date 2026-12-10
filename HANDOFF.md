@@ -220,3 +220,9 @@ Penyebab: `#boot` ("Memuat…") berlatar buram penuh menutupi jendela transparan
 ## Audit konektor untuk rilis publik — 10 Desember 2026
 
 Lihat [audit baca dan kirim chat](docs/AUDIT-KONEKTOR-CHAT.md) untuk keputusan per platform, bukti kode, sumber resmi dan tiga paket implementasi. Dock Blitz masih pratinjau. Polling tetap ditunda. Patch audit hanya dokumentasi. Tidak ada file yang perlu dihapus.
+
+## 11 Desember 2026 — Kontrol dan animasi pratinjau Blitz
+
+Untuk live, Chat Dock biasa tetap menjadi pilihan utama. Pratinjau Windows kini memiliki bilah terpisah untuk perlindungan tangkapan layar, pin klik-tembus, ubah ukuran, filter platform dan tutup. Klik nama platform untuk beralih atau gunakan F8. Bilah dapat digunakan saat dipin. Perlindungan tangkapan Windows dicoba saat pratinjau dibuka dan dapat diubah lewat tombol mata untuk sesi itu. OBS ? berarti status perlindungan belum terkonfirmasi.
+
+Pesan live memiliki animasi masuk. Riwayat saat sambung ulang langsung tampil. Hati digambar di atas buffer chat yang digunakan kembali. Target interval animasi 33 ms. Jumlah like dan durasi sesi memakai ikon hati dan jam. Uji Windows lokal lulus untuk 13 tes dock-core, 8 tes pratinjau dan 1 tes snapshot. Kelancaran pada live ramai, hasil tangkapan OBS serta installer release belum diverifikasi. Patch berisi lima berkas sumber/dokumentasi yang berubah. Ekstrak ke akar repo. Tidak ada berkas yang perlu dihapus.
