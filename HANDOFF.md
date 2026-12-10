@@ -201,3 +201,22 @@ Penyebab: `#boot` ("Memuat…") berlatar buram penuh menutupi jendela transparan
 ## 11. Riwayat paket yang sudah dikirim ke Rama
 `CSL-Rust-Tahap1`, `CSL-Rust-Tahap2`, `…Tahap2-perbaikan-CI`, `…Tahap2-perbaikan-tes`, `CSL-Rust-Tahap3-awal` (kedipan + prototipe Blitz), `CSL-Rust-Tahap3a-langkah1`, `CSL-Rust-Pembersihan` (hapus 18 file). Rama sudah mengonfirmasi Tahap 1–2 terpasang dan jalan.
 
+
+## Ide ditunda — Aktivitas Live
+
+- Polling bawaan YouTube serta polling dan prediksi Twitch lewat API resmi dengan izin akun yang sesuai.
+- Polling lintas platform lewat pesan seperti !vote 1. Hitung suara di ChatStream Labs dan tampilkan hasil di overlay OBS. Dapat dijalankan tanpa pengumuman otomatis jika streamer menyampaikan pilihan saat live.
+- Tinjau jalur penerimaan chat per platform sebelum rilis. Jalur kirim TikTok lewat ekstensi perlu ditinjau terpisah. Membuka tab di latar belakang tidak mengubah izin platform.
+- Status: konsep disimpan untuk dibahas setelah migrasi. Belum diimplementasikan.
+
+## Prioritas rilis publik — keamanan akun pengguna
+
+- Audit jalur baca, kirim, dan aktivitas live untuk YouTube, Twitch, Kick, serta TikTok sebelum Dock Blitz dijadikan default. Verifikasi dokumentasi platform, izin yang diminta, dan perilaku konektor pada build yang akan dibagikan.
+- Migrasikan pembacaan YouTube dari endpoint web internal ke API publik resmi. Untuk kirim, gunakan API resmi dengan persetujuan akun dan izin minimum yang sesuai. Simpan token dengan penyimpanan kredensial OS dan sediakan Putuskan akun.
+- Siapkan versi publik dengan jalur otomatis yang belum terverifikasi dinonaktifkan, termasuk kirim TikTok lewat ekstensi. Tinjau penerimaan chat TikTok melalui Euler Stream secara terpisah. Saat izin belum tersedia, sediakan akses ke halaman resmi untuk interaksi manual.
+- Kirim hanya atas tindakan pengguna. Hormati batas platform, tampilkan hasil per tujuan, dan cegah percobaan otomatis setelah hasil kirim yang belum diketahui.
+- Polling tetap ditunda. Perubahan ini merupakan catatan prioritas, belum mengubah fitur atau installer.
+
+## Audit konektor untuk rilis publik — 10 Desember 2026
+
+Lihat [audit baca dan kirim chat](docs/AUDIT-KONEKTOR-CHAT.md) untuk keputusan per platform, bukti kode, sumber resmi dan tiga paket implementasi. Dock Blitz masih pratinjau. Polling tetap ditunda. Patch audit hanya dokumentasi. Tidak ada file yang perlu dihapus.
