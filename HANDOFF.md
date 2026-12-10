@@ -1,3 +1,7 @@
+## Perbaikan CI Windows untuk tes e2e
+
+Skenario golden sekarang menjalankan server dengan --manual-ready untuk mengendalikan koneksi tanpa timer Dashboard 12 detik. Startup aplikasi biasa tetap memakai timer. Pembanding menampilkan <absent> untuk data yang hilang atau berlebih. Fixture e2e-golden.json tetap menjadi acuan asli.
+
 # Pembaruan terbaru — notifikasi live TikTok, Tahap 3a langkah 2
 
 dock-core kini menyimpan kartu join dan like secara terpisah dari riwayat. Notifications::receive menerima pesan dan snapshot pengaturan dock, sedangkan advance memajukan waktu untuk antrean dan animasi keluar. Jendela produksi masih memakai WebView2.

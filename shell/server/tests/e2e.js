@@ -15,7 +15,8 @@ fs.writeFileSync(path.join(app,'ctl.html'),'<html>CTL</html>');fs.writeFileSync(
 const extsrc=path.join(dir,'ext');fs.mkdirSync(extsrc);fs.writeFileSync(path.join(extsrc,'manifest.json'),'{"v":1}');fs.writeFileSync(path.join(extsrc,'bg.js'),'//bg');
 let p;
 const env={...process.env,CG_DATA:data,CSL_EXT_SRC:extsrc,NODE_PATH:[process.env.NODE_PATH,process.env.WS_PATH||'/tmp/nm/node_modules'].filter(Boolean).join(path.delimiter)};
-if(mode==='rust'){env.CSL_APP_DIR=app;p=spawn(bin,[],{stdio:['pipe','pipe','pipe'],env});}
+// Skenario ini mengendalikan koneksi sendiri. Timer Dashboard 12 dtk bisa menyela transkrip pada runner lambat.
+if(mode==='rust'){env.CSL_APP_DIR=app;p=spawn(bin,['--manual-ready'],{stdio:['pipe','pipe','pipe'],env});}
 
 else{console.error('mode js sudah tidak ada (server JS lama dihapus)');process.exit(2);}
 const hooks=[],send=o=>p.stdin.write(JSON.stringify(o)+'\n');
@@ -79,8 +80,9 @@ const strip=o=>JSON.parse(JSON.stringify(o,(k,v)=>(k==='t'||k==='id'||k==='since
   const T=strip({out,hooks,files,events:ev,msgs});
   if(!check){console.log(JSON.stringify(T,null,1));process.exit(0);}
   const G=strip(JSON.parse(fs.readFileSync(path.join(__dirname,'e2e-golden.json'),'utf8')));let diffs=[];
-  const df=(a,b,p)=>{if(diffs.length>12)return;if(typeof a!==typeof b||Array.isArray(a)!==Array.isArray(b)||(a===null)!==(b===null)){diffs.push(p+': '+JSON.stringify(a).slice(0,120)+' <> '+JSON.stringify(b).slice(0,120));return;}
-    if(a&&typeof a==='object'){const ks=new Set([...Object.keys(a),...Object.keys(b)]);for(const k of ks)df(a[k],b[k],p+'/'+k);}else if(a!==b)diffs.push(p+': '+JSON.stringify(a).slice(0,120)+' <> '+JSON.stringify(b).slice(0,120));};
+  const preview=value=>value===undefined?'<absent>':JSON.stringify(value).slice(0,120);
+  const df=(a,b,p)=>{if(diffs.length>12)return;if(typeof a!==typeof b||Array.isArray(a)!==Array.isArray(b)||(a===null)!==(b===null)){diffs.push(p+': '+preview(a)+' <> '+preview(b));return;}
+    if(a&&typeof a==='object'){const ks=new Set([...Object.keys(a),...Object.keys(b)]);for(const k of ks)df(a[k],b[k],p+'/'+k);}else if(a!==b)diffs.push(p+': '+preview(a)+' <> '+preview(b));};
   df(G,JSON.parse(JSON.stringify(T)),'');
   console.log(diffs.length?'GAGAL: transkrip e2e berbeda dari golden:\n  '+diffs.join('\n  '):'ok: transkrip e2e identik dengan golden ('+T.out.length+' langkah, '+T.hooks.length+' hook, '+T.events.length+' event)');
   process.exit(diffs.length?1:0);

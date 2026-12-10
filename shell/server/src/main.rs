@@ -51,10 +51,11 @@ fn main() {
         rt.block_on(updater::run(&args[1..]));
         return;
     }
-    rt.block_on(run());
+    let ready_fallback = !args.iter().any(|arg| arg == "--manual-ready");
+    rt.block_on(run(ready_fallback));
 }
 
-async fn run() {
+async fn run(ready_fallback: bool) {
     let base: PathBuf = std::env::var("CG_DATA").ok().filter(|s| !s.is_empty()).map(PathBuf::from).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
     let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())).unwrap_or_default();
     let appdir: PathBuf = std::env::var("CSL_APP_DIR").ok().filter(|s| !s.is_empty()).map(PathBuf::from).unwrap_or_else(|| if exe_dir.join("app").is_dir() { exe_dir.join("app") } else { exe_dir.clone() });
@@ -115,7 +116,7 @@ async fn run() {
     bridge.out(serde_json::json!({"t": "ready", "port": port}));
 
     // sambung otomatis (kalau diaktifkan) 12 dtk setelah siap, kecuali Dashboard sudah memanggil /ready
-    {
+    if ready_fallback {
         let s = srv.clone();
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_secs(12)).await;
