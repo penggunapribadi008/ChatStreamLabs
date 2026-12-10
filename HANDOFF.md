@@ -1,3 +1,17 @@
+## Tahap 3a langkah 5 — jendela Blitz percobaan, pembaca SSE
+
+Pasang sesudah patch tampilan dan antrean Dock. Binary dock-preview adalah program pendamping Windows dengan Blitz, renderer CPU dan jendela minifb. Program menggunakan GET /events dari 127.0.0.1, mengambil init/history dan menerima pesan, konfigurasi, pengaturan, draft, viewers, likes, since dan perintah clear. Saat stream terputus, jendela mencoba lagi setelah dua detik. Init berikutnya mengganti riwayat. Pratinjau tidak meneruskan alert gift untuk kedua kali ke server ketika Dock utama juga terbuka.
+
+Untuk GitHub Desktop: ekstrak patch di akar repo, commit dan push. Buka Actions > Uji Chat Dock Blitz > Run workflow. Unduh dan ekstrak artifact dock-preview-windows-x64, buka ChatStream Labs kemudian jalankan dock-preview.exe. Port bawaan 3000. Jika aplikasi memakai port lain, jalankan dari PowerShell dalam folder artifact, misalnya .\dock-preview.exe 3001. Roda mouse menelusuri riwayat; Esc atau tombol tutup mengakhiri program.
+
+Untuk membangun lokal dengan Rust stabil, Python 3 dan toolchain Windows: dari shell/proto/blitz-shot jalankan cargo test --locked --bin dock-preview --test snapshot lalu cargo run --release --locked --bin dock-preview -- 3000. Target yang diuji lokal adalah x86_64-pc-windows-gnullvm. Percobaan toolchain GNU standar di mesin ini mengalami crash saat startup. Workflow manual menggunakan runner Windows/MSVC; build GitHub perlu diperiksa setelah push.
+
+Ini tampilan baca-saja. Ikon platform dibundel. Belum mencakup gambar jarak jauh (avatar/emote/gift), efek hati bergerak, kontrol kirim, klik-tembus atau transparansi jendela. Dokumen dihitung ulang ketika tampilan berubah. Belum diukur pada beban live. Dock bawaan aplikasi masih memakai WebView2.
+
+Verifikasi lokal: empat tes pratinjau lulus (stream HTTP chunked, riwayat/konfigurasi, timer, dan perbedaan piksel teks chat pada PNG), gambar render dengan chat, gift dan ikon diperiksa. Jendela uji berinstrumentasi menerima pesan contoh dari csl-server lokal dan tersambung kembali setelah server dimulai ulang. Tes pembanding dock-core yang sudah ada lulus (121 baris, 31 keadaan notifikasi, 58 efek like, 57 skenario gift dan 32 keadaan tampilan). Uji tayangan dengan akun platform sungguhan masih perlu dilakukan. Tidak ada file yang perlu dihapus.
+ 
+---
+
 ## Tahap 3a — tampilan, header dan antrean Chat Dock
 
 Paket gabungan ini diterapkan sesudah patch alert gift. dock_style menghitung kelas dan variabel CSS Dock serta tombol Chat terbaru. Warna Spatial UI mengikuti kondisi terkunci, preview, pengaturan font, latar dan kontras. Dock selalu memakai preset polos seperti app.js. CSS templat khusus overlay tetap menjadi pekerjaan tahap overlay.

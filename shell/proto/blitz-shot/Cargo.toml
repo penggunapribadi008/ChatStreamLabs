@@ -1,5 +1,6 @@
 [package]
 name = "blitz-shot"
+default-run = "blitz-shot"
 version = "0.1.0"
 edition = "2021"
 description = "Prototipe tahap 3: merender HTML statis (hasil snapshot.js) dengan Blitz tanpa GPU, untuk menilai kecocokan CSS Chat Dock"
@@ -11,3 +12,8 @@ blitz-traits = "=0.3.0-beta.6"
 anyrender = "0.15"
 anyrender_vello_cpu = "0.19"
 image = { version = "0.25", default-features = false, features = ["png"] }
+dock-core = { path = "../../dock-core" }
+serde_json = "1"
+minifb = { version = "=0.28.0", default-features = false, features = ["x11"] }
+ureq = { version = "2.12", default-features = false }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }

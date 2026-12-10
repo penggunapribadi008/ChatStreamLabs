@@ -1,0 +1,34 @@
+name: Uji Chat Dock Blitz
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: shell/proto/blitz-shot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Siapkan Rust dan Python untuk Stylo
+        shell: pwsh
+        run: |
+          rustup update stable --no-self-update
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "PYTHON3=$((Get-Command python).Source)" >> $env:GITHUB_ENV
+      - name: Uji model dan build pratinjau
+        shell: pwsh
+        run: |
+          cargo +stable test --release --locked --bin dock-preview --test snapshot
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo +stable build --release --locked --bin dock-preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dock-preview-windows-x64
+          path: shell/proto/blitz-shot/target/release/dock-preview.exe
+          if-no-files-found: error
+          retention-days: 3
