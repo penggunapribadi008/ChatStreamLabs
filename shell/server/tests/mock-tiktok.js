@@ -2,6 +2,7 @@
 //   WS_PATH=<node_modules> node shell/server/tests/mock-tiktok.js <path csl-server>        (jalankan dari akar repo setelah npm ci)
 const {spawn}=require('child_process'),fs=require('fs'),os=require('os'),path=require('path'),http=require('http'),zlib=require('zlib');
 const WS=require(path.join(process.env.WS_PATH||path.join(__dirname,'../../../node_modules'),'ws'));
+let sessionHeaders={};
 const bin=process.argv[2];process.on('uncaughtException',e=>{if(!/ECONNRESET|socket hang up/.test(String(e&&e.code||e)))throw e;});
 let fails=0;const ck=(c,m)=>{if(!c){console.log('GAGAL:',m);fails++;}else console.log('ok:',m);};
 const {fieldsOf}=require('../tools/pb-fields.js');
@@ -48,16 +49,19 @@ const euler=http.createServer((q,r)=>{seen.euler.push(q.url+' | '+q.headers['use
     r.setHeader('x-set-tt-cookie','ttwid=abc123; Path=/; Domain=.tiktok.com');r.setHeader('x-room-id','7777');return r.end(body);}
   r.statusCode=404;r.end('{}');}).listen(0);
 // ---- aplikasi
-const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mt-')),data=path.join(dir,'data'),app=path.join(dir,'app');fs.mkdirSync(data);fs.mkdirSync(app);fs.writeFileSync(path.join(app,'index.html'),'x');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mt-')),data=path.join(dir,'data'),app=path.join(dir,'app');fs.mkdirSync(data);fs.mkdirSync(app);fs.writeFileSync(path.join(app,'index.html'),'<head></head>');
 const PORT=4340;fs.writeFileSync(path.join(data,'config.json'),JSON.stringify({port:PORT,youtube:'',tiktok:'@someuser',twitch:'',kick:'',kickRoom:''}));
 const env={...process.env,CG_DATA:data,CSL_APP_DIR:app,CSL_TEST_TT_WEB:'http://127.0.0.1:'+web.address().port,CSL_TEST_TT_WEBCAST:'http://127.0.0.1:'+web.address().port,CSL_TEST_EULER:'http://127.0.0.1:'+euler.address().port};
 const p=spawn(bin,[],{stdio:['pipe','pipe','pipe'],env});let err='';p.stderr.on('data',d=>err+=d);let rr;const ready=new Promise(r=>rr=r);let buf='';
 p.stdout.on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i);buf=buf.slice(i+1);try{if(JSON.parse(l).t==='ready')rr();}catch{}}});
 await ready;
+const dashboard=await (await fetch('http://127.0.0.1:'+PORT+'/?view=dashboard')).text();
+const session=dashboard.match(/name="csl-session" content="([0-9a-f]+)"/);
+if(session) sessionHeaders={'X-CSL-Session':session[1]};
 const events=[];const sseReq=http.get({host:'127.0.0.1',port:PORT,path:'/events'},rs=>{let b='';rs.on('data',d=>{b+=d;let i;while((i=b.indexOf('\n\n'))>=0){const f=b.slice(0,i);b=b.slice(i+2);if(f.startsWith('data: '))events.push(JSON.parse(f.slice(6)));}});});
 sseReq.on('error',()=>{}); // server dimatikan di akhir tes: putus koneksi (ECONNRESET di Windows) bukan kegagalan
 await new Promise(r=>setTimeout(r,300));
-const post=(pth,b)=>new Promise(res=>{const s=JSON.stringify(b),r=http.request({host:'127.0.0.1',port:PORT,path:pth,method:'POST',headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(s)}},x=>{x.resume();x.on('end',res);});r.on('error',()=>res());r.write(s);r.end();});
+const post=(pth,b)=>new Promise(res=>{const s=JSON.stringify(b),r=http.request({host:'127.0.0.1',port:PORT,path:pth,method:'POST',headers:{...sessionHeaders,'Content-Type':'application/json','Content-Length':Buffer.byteLength(s)}},x=>{x.resume();x.on('end',res);});r.on('error',()=>res());r.write(s);r.end();});
 await post('/ready',{});await post('/connect',{youtube:'',tiktok:'@someuser',twitch:'',kick:'',kickRoom:''});
 await new Promise(r=>setTimeout(r,6500));
 const msgs=()=>events.filter(e=>e.type==='msg').map(e=>e.data).filter(m=>m.p==='tiktok');

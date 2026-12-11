@@ -242,3 +242,7 @@ Chat Dock tetap default. Paket kumulatif memuat audit, pembaruan pratinjau Blitz
 Enam tes server lulus di Windows, termasuk pertukaran kode OAuth tiruan, penolakan state salah atau terpakai ulang, token sesi DPAPI, chat masuk, konfirmasi sebelum kirim, hasil per platform, dan putus akun. Dashboard dengan server publik lulus uji instalasi data baru serta migrasi data lama. Uji otomatis installer ditambahkan ke workflow Windows untuk memeriksa resource dan menjalankan server terpasang sebelum publikasi.
 
 Validasi eksternal masih diperlukan untuk pendaftaran OAuth dan baca/kirim dengan kanal uji sungguhan, installer NSIS dan upgrade aplikasi lama melalui installer, serta kelancaran Blitz dan hasil tangkapan dengan OBS saat live ramai. Sampai tersedia jalur berizin untuk TikTok dan infrastruktur webhook serta OAuth Kick, kedua platform tetap manual. Tidak ada file repositori yang perlu dihapus.
+
+## Pemulihan koneksi username
+
+Koneksi dan Dashboard kembali memakai Sambungkan untuk menjalankan pembaca kanal YouTube, TikTok, Twitch dan Kick. Putuskan menghentikan pembaca. Chat Dock dan Blitz menerima aliran pesan yang sama. Pengiriman memakai halaman platform. Pemeriksaan sesi kontrol lokal dan penyaringan sandi OBS tetap aktif.

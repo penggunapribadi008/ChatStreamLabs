@@ -280,7 +280,7 @@ impl Srv {
         let mut status = Map::new();
         let mut viewers = Map::new();
         for p in PF4 {
-            status.insert(p.into(), json!(if crate::PUBLIC_BUILD { "Mode manual" } else { "" }));
+            status.insert(p.into(), json!(if crate::PUBLIC_BUILD { "terputus" } else { "" }));
             viewers.insert(p.into(), Value::Null);
         }
         let http = reqwest::Client::builder().redirect(reqwest::redirect::Policy::limited(10)).build().unwrap();

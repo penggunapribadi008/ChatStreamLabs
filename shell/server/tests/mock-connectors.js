@@ -3,9 +3,10 @@
 // Bentuk data meniru balasan asli masing-masing layanan.
 const {spawn}=require('child_process'),fs=require('fs'),os=require('os'),path=require('path'),http=require('http');
 const WS=require(path.join(process.env.WS_PATH||'/tmp/nm/node_modules','ws'));
+let sessionHeaders={};
 const bin=process.argv[2];
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mc-')),data=path.join(dir,'data'),app=path.join(dir,'app');fs.mkdirSync(data);fs.mkdirSync(app);
-fs.writeFileSync(path.join(app,'index.html'),'x');
+fs.writeFileSync(path.join(app,'index.html'),'<head></head>');
 const PORT=4320;
 fs.writeFileSync(path.join(data,'config.json'),JSON.stringify({port:PORT,youtube:'@tester',tiktok:'',twitch:'Gamer_X',kick:'kick_fan',kickRoom:''}));
 process.on('uncaughtException',e=>{if(!/ECONNRESET|socket hang up/.test(String(e&&e.code||e)))throw e;});
@@ -45,9 +46,12 @@ const env={...process.env,CG_DATA:data,CSL_APP_DIR:app,CSL_TEST_YT:'http://127.0
 const p=spawn(bin,[],{stdio:['pipe','pipe','pipe'],env});let err='';p.stderr.on('data',d=>err+=d);
 const hooks=[];let buf='',rr;const ready=new Promise(r=>rr=r);
 p.stdout.on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i);buf=buf.slice(i+1);try{const m=JSON.parse(l);if(m.t==='ready')rr();else hooks.push(m);}catch{}}});
-const post=(pth,b)=>new Promise(res=>{const s=JSON.stringify(b),r=http.request({host:'127.0.0.1',port:PORT,path:pth,method:'POST',headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(s)}},x=>{x.resume();x.on('end',res);});r.on('error',()=>res());r.write(s);r.end();});
+const post=(pth,b)=>new Promise(res=>{const s=JSON.stringify(b),r=http.request({host:'127.0.0.1',port:PORT,path:pth,method:'POST',headers:{...sessionHeaders,'Content-Type':'application/json','Content-Length':Buffer.byteLength(s)}},x=>{x.resume();x.on('end',res);});r.on('error',()=>res());r.write(s);r.end();});
 const events=[];
 (async()=>{await ready;
+const dashboard=await (await fetch('http://127.0.0.1:'+PORT+'/?view=dashboard')).text();
+const session=dashboard.match(/name="csl-session" content="([0-9a-f]+)"/);
+if(session) sessionHeaders={'X-CSL-Session':session[1]};
   const sseReq=http.get({host:'127.0.0.1',port:PORT,path:'/events'},rs=>{let b='';rs.on('data',d=>{b+=d;let i;while((i=b.indexOf('\n\n'))>=0){const f=b.slice(0,i);b=b.slice(i+2);if(f.startsWith('data: '))events.push(JSON.parse(f.slice(6)));}});});
 sseReq.on('error',()=>{}); // server dimatikan di akhir tes: putus koneksi (ECONNRESET di Windows) bukan kegagalan
   await new Promise(r=>setTimeout(r,300));

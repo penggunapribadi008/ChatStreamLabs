@@ -409,9 +409,6 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
             });
         }),
         // Kirim PARALEL: platform yang lambat (mis. membuka tab, timeout 9 dtk) tidak menahan platform lain.
-        "/official/start" if crate::PUBLIC_BUILD => json_h!(b,{
-            match crate::official::begin(s,b["platform"].as_str().unwrap_or(""),b["write"]==true) { Ok(())=>json!({"ok":true}), Err(e)=>json!({"error":e}) }
-        }),
         "/official/disconnect" if crate::PUBLIC_BUILD => json_h!(b,{
             match crate::official::disconnect(s,b["platform"].as_str().unwrap_or("")).await { Ok(())=>json!({"ok":true}), Err(e)=>json!({"error":e}) }
         }),

@@ -45,7 +45,7 @@ async function verify(upgrade) {
     assert.equal((await post('/settings',{view:'global',values:legacy})).status,200);
     assert.equal((await post('/ready',{})).status,200);
     const cfg = {youtube:'@contoh',tiktok:'contoh',twitch:'contoh',kick:'contoh'};
-    for (const platform of Object.keys(cfg)) assert.equal((await post('/platform',{platform,on:true})).status,200);
+    for (const platform of Object.keys(cfg)) assert.equal((await post('/platform',{platform,on:false})).status,200);
     assert.equal((await post('/connect',cfg)).status,200);
     const urls = await (await fetch(base+'/urls')).json();
     for (const [platform,domain] of Object.entries({youtube:'www.youtube.com',tiktok:'www.tiktok.com',twitch:'www.twitch.tv',kick:'kick.com'})) {
@@ -61,7 +61,7 @@ async function verify(upgrade) {
     const data = JSON.parse(initial.split('\n')[0].slice(6)).data;
     assert.ok(!Object.hasOwn(data.settings.global,'obsPass'));
     for(const key of ['autoConn','sendOn','autoOpen']) assert.equal(data.settings.global[key],false);
-    for(const platform of Object.keys(cfg)) assert.equal(data.status[platform],'Mode manual');
+    for(const platform of Object.keys(cfg)) assert.equal(data.status[platform],'nonaktif');
     // Interaksi Dashboard diuji dengan DOM dan server asli. Hook open ditangkap cangkang uji.
     const {JSDOM, VirtualConsole} = require('jsdom');
     const errors = [];
@@ -82,17 +82,9 @@ async function verify(upgrade) {
       const page=dom.window.document;
       events.onmessage({data:JSON.stringify({type:'init',data})});
       assert.equal(dom.window.__ready,true);
-      assert.equal(page.getElementById('conn').textContent,'Simpan kanal');
+      assert.equal(page.getElementById('conn').textContent,'Sambungkan');
       assert.ok(page.getElementById('sendOn').disabled);
-      for (const platform of ['youtube','twitch']) {
-        const panel=page.getElementById('cn_'+platform);
-        const buttons=Array.from(panel.querySelectorAll('button'));
-        const read=buttons.find(button=>button.textContent==='Baca chat akun saya');
-        assert.ok(buttons.some(button=>button.textContent==='Baca dan kirim'));
-        assert.ok(buttons.some(button=>button.textContent==='Putuskan akun'));
-        await read.onclick();
-        assert.match(panel.querySelector('[role=status]').textContent,/belum dikonfigurasi/);
-      }
+      assert.equal(page.getElementById('disc').hidden,false);
       page.getElementById('yt').value='@kanaluji';
       await page.getElementById('conn').onclick();
       await page.getElementById('op_youtube').onclick();
@@ -108,7 +100,7 @@ async function verify(upgrade) {
     if(!upgrade) assert.ok(!fs.existsSync(extension));
     assert.ok(!manifest.permissions && !manifest.content_scripts && !manifest.background);
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'settings.json'))).global.obsPass,'sandi-uji');
-    console.log('Mode publik lulus: migrasi, kontrol sesi, empat kanal manual, ekstensi dan data OBS.');
+    console.log('Mode publik lulus: migrasi, kontrol sesi, empat kanal tersimpan, ekstensi dan data OBS.');
   } finally {
     clearTimeout(stop);
     if(child.exitCode===null && !child.killed) child.stdin.end('{"t":"quit"}\n');

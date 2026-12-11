@@ -776,25 +776,6 @@ if(isSet){
 $('hkdef').onclick=()=>{hk={...HK_DEF};hkErr={};hkRender();};
 $('hkapply').onclick=applyHk;
 if(publicChat){
-  for(const platform of ['youtube','twitch']){
-    const panel=$('cn_'+platform);
-    const actions=document.createElement('div');
-    actions.className='btns';actions.style.flexWrap='wrap';
-    const note=document.createElement('div');note.className='hint';note.setAttribute('role','status');
-    for(const [label,route,write] of [['Baca chat akun saya','start',false],['Baca dan kirim','start',true],['Putuskan akun','disconnect',false]]){
-      const button=document.createElement('button');button.className='btn b3 sm';button.textContent=label;
-      button.onclick=async()=>{
-        button.disabled=true;
-        try{
-          const result=await(await post('/official/'+route,{platform,write})).json();
-          note.textContent=result.error||(route==='start'?'Lanjutkan di browser untuk kanal milik akun yang dipilih.':'Akun diputuskan.');
-        }catch{note.textContent='Server tidak merespons. Periksa status koneksi.';}
-        finally{button.disabled=false;}
-      };
-      actions.appendChild(button);
-    }
-    panel.append(actions,note);
-  }
   const card=$('sendOn').closest('.card');
   for(const item of card.children) item.hidden=true;
   const heading=card.querySelector('h3');
@@ -810,11 +791,8 @@ if(publicChat){
   card.insertBefore(hint,manual);
   for(const id of ['autoConn','autoOpen','sendOn']) $(id).disabled=true;
   $('autoConn').closest('.row').hidden=true;
-  $('kkroom').closest('details').hidden=true;
-  $('disc').hidden=true;
-  $('conn').textContent='Simpan kanal';
   const title=$('conn').closest('.card').querySelector('h3');
-  title.textContent='Kanal dan akun live';
+  title.textContent='Sambungkan live';
   $('obsPass').placeholder='Kosongkan setelah mengedit untuk menghapus sandi tersimpan';
   $('obsPass').addEventListener('input',()=>{$('obsPass').dataset.edited='1';});
 }
@@ -938,7 +916,7 @@ function dashRender(){const b=$('dst');if(!b)return;const on=PF4.filter(k=>EN[k]
     v.className='dsv'+(c?' '+c:'');v.textContent=t+(viewers[k]!=null?' \u00b7 '+fmt(viewers[k])+' penonton':'');
     const un=String(($(UI[k])||{}).value||'').trim();u.className='dsu';u.textContent=un?un:'Username belum diisi (isi di tab Koneksi)';
     r.append(l,v);g.append(r,u);b.appendChild(g);});
-  const bar=document.createElement('div'),bt=document.createElement('button');bar.className='dsb';bt.className='btn b1 sm';bt.textContent=publicChat?'Simpan kanal':'Sambungkan';
+  const bar=document.createElement('div'),bt=document.createElement('button');bar.className='dsb';bt.className='btn b1 sm';bt.textContent='Sambungkan';
   bt.onclick=()=>post('/connect',{youtube:$('yt').value,tiktok:$('tk').value,twitch:$('twu').value,kick:$('kku').value,kickRoom:$('kkroom').value}).catch(()=>{});bar.appendChild(bt);b.appendChild(bar);}
 let dashSt={chat:{},docks:{}};
 const SV_GEAR='<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>';
