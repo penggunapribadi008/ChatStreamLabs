@@ -253,3 +253,6 @@ Dashboard dan installer hanya memakai Chat Dock biasa. Kode eksperimen Blitz ter
 
 ## Pengurangan RAM Chat Dock
 Server Rust mengirim HTML khusus tampilan live untuk Dock, overlay dan pratinjaunya. Bagian pengaturan tetap tersedia di Dashboard. Pada build ini DOM awal tampilan live berisi 81 elemen dan 0 iframe, sebelumnya 564 elemen dan 3 iframe. Pemantau dropdown administrasi hanya dipasang pada jendela administrasi. Galeri template memuat iframe pratinjau sesuai kebutuhan browser. Dashboard sudah memiliki penghancuran WebView tiga detik setelah disembunyikan ke tray. Selisih RAM build terpasang masih perlu diukur.
+
+## Pelepasan WebView alert saat Dock disembunyikan
+Menyembunyikan Chat Dock saat timer alert aktif sebelumnya membatalkan pelepasan jendela alert yang sudah diparkir di luar layar. Sekarang Dock langsung memarkir alert dan mempertahankan timer yang sudah ada. Alert baru tetap menggantikan timer lama. WebView dilepas setelah masa tampil, jeda animasi, dan 45 detik idle. Parser Rust dan tes ukuran Dock lulus. Pengujian siklus sembunyi/buka dengan gift sungguhan dan pengukuran RAM memerlukan build Windows terbaru.

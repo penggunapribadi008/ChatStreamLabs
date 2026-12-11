@@ -847,7 +847,8 @@ fn sync_ctl_vis(app: &AppHandle, t: &str) {
     } else {
         let _ = c.hide();
         if t == "chat" {
-            ga_hide(app);
+            // Parkir segera. Timer alert terakhir tetap bertugas melepas WebView saat idle.
+            ga_park(app);
         }
     }
 }
@@ -1614,11 +1615,6 @@ fn ga_loaded(app: &AppHandle) {
     for m in q {
         ga_show(app, &m);
     }
-}
-
-fn ga_hide(app: &AppHandle) {
-    sh(app).ga_gen.fetch_add(1, Ordering::SeqCst);
-    ga_park(app);
 }
 
 fn ga_show(app: &AppHandle, m: &Value) {
