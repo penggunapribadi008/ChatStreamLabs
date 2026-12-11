@@ -2,6 +2,7 @@
 //   csl-server                      -> mode server (dijalankan cangkang Tauri; protokol stdin/stdout lihat bridge.rs); semua konektor di dalamnya, tanpa Node
 //   csl-server updater check|download ... -> pemeriksa pembaruan (lihat updater.rs)
 // Lingkungan: CG_DATA = folder data pengguna, CSL_APP_DIR = folder app/ (index.html, ctl.html, galert.html, *.png), CSL_EXT_SRC = folder extension/ aplikasi.
+const PUBLIC_BUILD: bool = !cfg!(feature = "legacy-fixtures");
 mod bridge;
 mod conn;
 mod ext;
@@ -25,15 +26,15 @@ use std::path::PathBuf;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
-fn bind_all(p: u16) -> std::io::Result<(std::net::TcpListener, Option<std::net::TcpListener>)> {
+fn bind_local(p: u16) -> std::io::Result<(std::net::TcpListener, Option<std::net::TcpListener>)> {
     // Seperti Node: dengarkan IPv4 dan IPv6 (localhost bisa menunjuk ke keduanya)
-    let l4 = std::net::TcpListener::bind(("0.0.0.0", p))?;
+    let l4 = std::net::TcpListener::bind(("127.0.0.1", p))?;
     l4.set_nonblocking(true)?;
     let l6 = (|| -> std::io::Result<std::net::TcpListener> {
         use socket2::{Domain, Socket, Type};
         let sock = Socket::new(Domain::IPV6, Type::STREAM, None)?;
         sock.set_only_v6(true)?;
-        sock.bind(&std::net::SocketAddr::from((std::net::Ipv6Addr::UNSPECIFIED, p)).into())?;
+        sock.bind(&std::net::SocketAddr::from((std::net::Ipv6Addr::LOCALHOST, p)).into())?;
         sock.listen(1024)?;
         sock.set_nonblocking(true)?;
         Ok(std::net::TcpListener::from(sock))
@@ -64,7 +65,12 @@ async fn run(ready_fallback: bool) {
     let srv = server::Srv::new(base.clone(), appdir, bridge.clone());
 
     // Folder ekstensi Chrome tetap di data pengguna disamakan dengan extension/ milik aplikasi.
-    if let (Ok(src), true) = (std::env::var("CSL_EXT_SRC"), std::env::var("CG_DATA").is_ok()) {
+    if PUBLIC_BUILD && std::env::var_os("CG_DATA").is_some() {
+        if let Err(e) = extsync::retire(&base.join("extension")) {
+            eprintln!("Gagal menonaktifkan manifest ekstensi lama: {e}");
+        }
+    }
+    if let (false, Ok(src), true) = (PUBLIC_BUILD, std::env::var("CSL_EXT_SRC"), std::env::var("CG_DATA").is_ok()) {
         match extsync::sync_dir(std::path::Path::new(&src), &base.join("extension")) {
             Ok(ch) => {
                 srv.st.lock().unwrap().ext_src_ok = true;
@@ -80,7 +86,7 @@ async fn run(ready_fallback: bool) {
     let want = srv.st.lock().unwrap().port;
     let mut bound = None;
     for p in want..=want.saturating_add(10) {
-        match bind_all(p) {
+        match bind_local(p) {
             Ok(l) => {
                 bound = Some((p, l));
                 break;

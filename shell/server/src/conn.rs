@@ -43,6 +43,7 @@ async fn retry_wait(s: &S, k: &str, msg: &str, ms: u64) {
 
 // ---------------------------------------------------------------- YouTube
 pub fn start_yt(s: &S) {
+    if crate::PUBLIC_BUILD { s.set_status("youtube", "Mode manual"); return; }
     let my = bump(s, 0);
     s.set_viewers("youtube", None);
     if !s.is_en("youtube") {
@@ -155,6 +156,7 @@ pub fn poll_yt(s: &S, id: &str, my: u64) {
 
 // ---------------------------------------------------------------- TikTok (Rust sejak tahap 2: tiktok.rs)
 pub fn start_tt(s: &S) {
+    if crate::PUBLIC_BUILD { s.set_status("tiktok", "Mode manual"); return; }
     let my = bump(s, 1);
     s.set_viewers("tiktok", None);
     s.set_likes("tiktok", None);
@@ -172,6 +174,7 @@ pub fn start_tt(s: &S) {
 
 // ---------------------------------------------------------------- Twitch
 pub fn start_tw(s: &S) {
+    if crate::PUBLIC_BUILD { s.set_status("twitch", "Mode manual"); return; }
     let my = bump(s, 2);
     s.set_viewers("twitch", None);
     if !s.is_en("twitch") {
@@ -370,6 +373,7 @@ fn poll_kk(s: &S, slug: &str, my: u64) {
 }
 
 pub fn start_kk(s: &S) {
+    if crate::PUBLIC_BUILD { s.set_status("kick", "Mode manual"); return; }
     let my = bump(s, 3);
     s.set_viewers("kick", None);
     if !s.is_en("kick") {

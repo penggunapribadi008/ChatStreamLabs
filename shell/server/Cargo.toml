@@ -9,6 +9,9 @@ rust-version = "1.77"
 name = "csl-server"
 path = "src/main.rs"
 
+[features]
+legacy-fixtures = []
+
 [dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "io-util", "io-std", "process", "net", "fs"] }
 axum = { version = "0.7", default-features = false, features = ["http1", "tokio", "ws"] }

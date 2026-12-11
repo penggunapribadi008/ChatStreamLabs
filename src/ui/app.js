@@ -42,14 +42,17 @@ const fmt=n=>n==null?'-':n.toLocaleString('id-ID');
 const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const hexA=(h,p)=>{const n=parseInt((h||'#000000').slice(1),16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+p/100+')';};
 const copy=o=>JSON.parse(JSON.stringify(o));
-const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b||{})});
+const sessionMeta=document.querySelector('meta[name="csl-session"]');
+const publicChat=!!sessionMeta;
+const controlHeaders=publicChat?{'X-CSL-Session':sessionMeta.content}:{};
+const post=(u,b)=>fetch(u,{method:'POST',headers:controlHeaders,body:JSON.stringify(b||{})});
 document.addEventListener('dragstart',e=>e.preventDefault());
 const wrap=$('msgs');
 const BASECLS=isDash?'settings dashboard':isSet?'settings':isTpl?'tplwin':isAdd?'addwin':isCtl?'ctlwin':isRep?'reportwin':isDB?'donatewin':isGA?'galertwin':'';
 const BOOTTH=[...document.body.classList].find(c=>c.startsWith('th-'))||'';
 if(BASECLS)document.body.className=BASECLS+(BOOTTH?' '+BOOTTH:'');
 let booting=true;
-function bootDone(){window.__ready=true;const b=$('boot');if(b)b.style.display='none';setTimeout(()=>{booting=false;document.body.classList.remove('noanim');},900);if((!isAdmin&&!isPrev)||isSet)try{post('/ready');}catch{}}
+function bootDone(){window.__ready=true;const b=$('boot');if(b)b.style.display='none';setTimeout(()=>{booting=false;document.body.classList.remove('noanim');},900);if(!publicChat&&((!isAdmin&&!isPrev)||isSet))try{post('/ready');}catch{}}
 function bootFail(m){const b=$('boot');if(b){b.style.display='flex';b.textContent='Terjadi kesalahan saat memuat tampilan:\n'+m+'\n\nTutup lalu buka aplikasi lagi. Kalau berulang, kirim pesan ini ke pengembang.';}try{post('/log',{msg:String(m)});}catch{}}
 addEventListener('error',e=>bootFail((e&&e.message)||'error'));addEventListener('unhandledrejection',e=>bootFail(String(e&&e.reason&&e.reason.message||e.reason||'promise')));
 // ---- tema aplikasi (bukan overlay) ----
@@ -678,7 +681,8 @@ function pendingChanges(sec){
   return [];}
 // Terapkan (dipakai tombol Terapkan di tiap halaman DAN dialog konfirmasi)
 async function applyView(v){await post('/settings',{view:v,values:collect(v)});
-  if(v!=='dock')await post('/settings',{view:'global',values:{obsW:+$('obsW').value||500,obsH:+$('obsH').value||900,obsPass:$('obsPass').value}});
+  if(v!=='dock')await post('/settings',{view:'global',values:{obsW:+$('obsW').value||500,obsH:+$('obsH').value||900,...(!publicChat||$('obsPass').dataset.edited?{obsPass:$('obsPass').value}:{})}});
+  if(publicChat&&v!=='dock'){delete $('obsPass').dataset.edited;$('obsPass').value='';}
   snap(v);return true;}
 async function applyHk(){hkPrune();const dups=Object.keys(hk).filter(a=>hk[a]&&Object.keys(hk).some(x=>x!==a&&hk[x]===hk[a]));
   if(dups.length){dups.forEach(a=>hkErr[a]='Kombinasi ini dipakai lebih dari satu aksi');hkRender();return false;}
@@ -689,7 +693,7 @@ const applySec=sec=>sec==='p'?applyView('dock'):sec==='o'?applyView('overlay'):s
 // Buang: kotak dikembalikan ke patokan, draf di dock/overlay yang sedang tampil dibatalkan
 function discardSec(sec){
   if(sec==='p'||sec==='o'){const v=sec==='p'?'dock':'overlay';fill(v,BASE[v]);
-    GKEYS[sec].forEach(([k])=>{const e=$(k);if(!e)return;if(e.type==='checkbox')e.checked=!!BASE.g[k];else e.value=BASE.g[k];});
+    GKEYS[sec].forEach(([k])=>{const e=$(k);if(!e)return;if(k==='obsPass')delete e.dataset.edited;if(e.type==='checkbox')e.checked=!!BASE.g[k];else e.value=BASE.g[k];});
     if(v==='dock')applyUi(collect('dock'));
     clearTimeout(dt);post('/draft-clear').catch(()=>{});
     ['dock','overlay'].filter(w=>w!==v&&viewDiffs(w).length).forEach(w=>post('/draft',{view:w,values:collect(w)}).catch(()=>{}));
@@ -771,6 +775,30 @@ const openC=async(w,id)=>{const r=await(await post('/open',{what:w,id})).json();
 if(isSet){
 $('hkdef').onclick=()=>{hk={...HK_DEF};hkErr={};hkRender();};
 $('hkapply').onclick=applyHk;
+if(publicChat){
+  const card=$('sendOn').closest('.card');
+  for(const item of card.children) item.hidden=true;
+  const heading=card.querySelector('h3');
+  heading.hidden=false;
+  heading.firstElementChild.textContent='Buka chat di browser';
+  heading.querySelector('label').hidden=true;
+  const manual=card.querySelector('details');
+  manual.hidden=false;
+  manual.open=true;
+  manual.querySelector('summary').textContent='Halaman resmi platform';
+  const hint=document.createElement('p');
+  hint.textContent='Baca dan kirim langsung di halaman platform. Jika ekstensi pengirim lama masih terpasang, nonaktifkan di Chrome lalu muat ulang tab live.';
+  card.insertBefore(hint,manual);
+  for(const id of ['autoConn','autoOpen','sendOn']) $(id).disabled=true;
+  $('autoConn').closest('.row').hidden=true;
+  $('kkroom').closest('details').hidden=true;
+  $('disc').hidden=true;
+  $('conn').textContent='Simpan kanal';
+  const title=$('conn').closest('.card').querySelector('h3');
+  title.textContent='Kanal untuk chat manual';
+  $('obsPass').placeholder='Kosongkan setelah mengedit untuk menghapus sandi tersimpan';
+  $('obsPass').addEventListener('input',()=>{$('obsPass').dataset.edited='1';});
+}
 $('conn').onclick=()=>post('/connect',{youtube:$('yt').value,tiktok:$('tk').value,twitch:$('twu').value,kick:$('kku').value,kickRoom:$('kkroom').value});
 $('disc').onclick=()=>post('/disconnect');
 // tulisan Cek Update di sidebar (hanya Dashboard): cek update; kalau ada, main.js menampilkan pilihan Ignore / Remind Me Later / Update Now
@@ -810,12 +838,12 @@ $('autoOpen').onchange=()=>post('/autoopen-set',{on:$('autoOpen').checked}).catc
 $('autoConn').onchange=()=>post('/autoconn-set',{on:$('autoConn').checked}).catch(()=>{});
 $('u2').onclick=()=>{$('u2').select();try{document.execCommand('copy')}catch{}};
 $('obsadd').onclick=async()=>{const m=$('obsmsg');m.className='hint';m.textContent='Menghubungi OBS…';
-  const r=await(await post('/obs-add',{width:+$('obsW').value||500,height:+$('obsH').value||900,password:$('obsPass').value})).json();
+  const r=await(await post('/obs-add',{width:+$('obsW').value||500,height:+$('obsH').value||900,...(!publicChat||$('obsPass').value?{password:$('obsPass').value}:{})})).json();
   if(r.error){m.className='hint no';m.textContent='Gagal: '+r.error;}else{m.className='hint ok';m.textContent='Berhasil ditambahkan ke OBS.';}};
 }
 function initSettings(){fill('dock');fill('overlay');fillGlobal();applyUi(cur('dock'));$('yt').value=conf.youtube||'';$('tk').value=conf.tiktok||'';$('twu').value=conf.twitch||'';$('kku').value=conf.kick||'';$('kkroom').value=conf.kickRoom||'';$('u2').value=location.origin+'/?view=overlay';showPort();syncPlats();
   hk={...HK_DEF,...((S.global&&S.global.hotkeys)||{})};hkRender();snapAll();setTab(isDash?'d':'k');acct();setInterval(()=>{if(!document.hidden){acct();}},5000);if(isDash)initDash();
-  addEventListener('beforeunload',()=>{fetch('/draft-clear',{method:'POST',body:'{}',keepalive:true});});}
+  addEventListener('beforeunload',()=>{fetch('/draft-clear',{method:'POST',headers:controlHeaders,body:'{}',keepalive:true});});}
 // ---- Dashboard: sidebar, halaman beranda, pratinjau kanan (Pribadi / Overlay), laporan ----
 const PVSRC={pvD:'/?view=dock&preview=1&static=1',pvO:'/?view=overlay&preview=1&static=1'};
 const PVA_SRC='/?view=galert&preview=1'; // v15.4.0: pratinjau alert ada di dalam pengaturan alert (bukan panel chat kanan)
@@ -891,7 +919,7 @@ function dashRender(){const b=$('dst');if(!b)return;const on=PF4.filter(k=>EN[k]
     v.className='dsv'+(c?' '+c:'');v.textContent=t+(viewers[k]!=null?' \u00b7 '+fmt(viewers[k])+' penonton':'');
     const un=String(($(UI[k])||{}).value||'').trim();u.className='dsu';u.textContent=un?un:'Username belum diisi (isi di tab Koneksi)';
     r.append(l,v);g.append(r,u);b.appendChild(g);});
-  const bar=document.createElement('div'),bt=document.createElement('button');bar.className='dsb';bt.className='btn b1 sm';bt.textContent='Sambungkan';
+  const bar=document.createElement('div'),bt=document.createElement('button');bar.className='dsb';bt.className='btn b1 sm';bt.textContent=publicChat?'Simpan kanal':'Sambungkan';
   bt.onclick=()=>post('/connect',{youtube:$('yt').value,tiktok:$('tk').value,twitch:$('twu').value,kick:$('kku').value,kickRoom:$('kkroom').value}).catch(()=>{});bar.appendChild(bt);b.appendChild(bar);}
 let dashSt={chat:{},docks:{}};
 const SV_GEAR='<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>';
@@ -957,7 +985,7 @@ function initDnModal(){
     const button=$('dBlitzOpen'), status=$('dBlitzStatus');
     button.disabled=true;
     try {
-      const response=await fetch('/dock-preview/open',{method:'POST',headers:{'X-CSL-Dashboard':'1'}});
+      const response=await fetch('/dock-preview/open',{method:'POST',headers:{...controlHeaders,'X-CSL-Dashboard':'1'}});
       if(!response.ok)throw new Error('Buka pratinjau dari Dashboard pada komputer ini.');
       const result=await response.json();
       status.textContent=result.error||(result.state==='running'?'Pratinjau sudah terbuka.':'Pratinjau dibuka.');
@@ -976,7 +1004,7 @@ function initDash(){if(dashInit)return;dashInit=true;
   // Dashboard disembunyikan (tray): pratinjau dibongkar supaya tidak memakan RAM/CPU, dimuat lagi saat dibuka
   document.addEventListener('visibilitychange',()=>{pvLoadFrames(document.hidden?'':document.body.dataset.pv);pvAlert(0,true);});
   window.__goTab=t=>goTab(t);
-  addEventListener('beforeunload',()=>{if(pvTarget)fetch('/sample-clear',{method:'POST',body:'{}',keepalive:true});});
+  addEventListener('beforeunload',()=>{if(pvTarget)fetch('/sample-clear',{method:'POST',headers:controlHeaders,body:'{}',keepalive:true});});
   addEventListener('message',e=>{if(e.data&&e.data.type==='ready')pvSend();});repLoad=initReport(true);syncPlats();dashRender();}
 // ---- kelola gaya overlay (daftar kartu + pratinjau) ----
 let tplSig='';

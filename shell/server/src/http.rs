@@ -19,7 +19,9 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 pub fn router(s: S) -> Router {
-    Router::new().route("/ext", get(ext::ext_ws)).fallback(handler).with_state(s)
+    let router = Router::new();
+    let router = if crate::PUBLIC_BUILD { router } else { router.route("/ext", get(ext::ext_ws)) };
+    router.fallback(handler).with_state(s)
 }
 
 fn plain(code: StatusCode, t: &'static str) -> Response {
@@ -80,7 +82,7 @@ fn events(s: &S) -> Response {
             let history: Vec<Value> = st.history.iter().filter(|m| is_en_st(&st, &vstr(m.get("p")))).cloned().collect();
             let c = |k: &str| st.cfg.get(k).cloned().unwrap_or(json!(""));
             let avoid: Vec<Value> = AVOID.iter().map(|(p, n)| json!({"port": p, "name": n})).collect();
-            json!({"type": "init", "data": {"history": history, "settings": st.settings,
+            json!({"type": "init", "data": {"history": history, "settings": display_settings(&st.settings),
                 "cfg": {"enabled": st.cfg.get("enabled").cloned().unwrap_or(json!({})), "youtube": c("youtube"), "tiktok": c("tiktok"), "twitch": if truthy(st.cfg.get("twitch")) { c("twitch") } else { json!("") },
                     "kick": if truthy(st.cfg.get("kick")) { c("kick") } else { json!("") }, "kickRoom": if truthy(st.cfg.get("kickRoom")) { c("kickRoom") } else { json!("") }, "port": st.port,
                     "wanted": num_or(st.cfg.get("port"), 3000.0) as i64, "avoid": avoid},
@@ -100,13 +102,26 @@ async fn handler(State(s): State<S>, req: Request<Body>) -> Response {
     let (parts, body) = req.into_parts();
     let path = parts.uri.path().to_string();
     let q: HashMap<String, String> = url::form_urlencoded::parse(parts.uri.query().unwrap_or("").as_bytes()).map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    if crate::PUBLIC_BUILD {
+        let port = s.st.lock().unwrap().port;
+        let host = parts.headers.get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("");
+        if ![format!("localhost:{port}"), format!("127.0.0.1:{port}"), format!("[::1]:{port}")].iter().any(|h| h == host) {
+            return plain(StatusCode::FORBIDDEN, "Alamat lokal tidak sesuai");
+        }
+        if parts.method == Method::POST && parts.headers.get("x-csl-session").and_then(|v| v.to_str().ok()) != Some(s.control_token.as_str()) {
+            return plain(StatusCode::FORBIDDEN, "Muat ulang halaman aplikasi");
+        }
+        if matches!(path.as_str(), "/ext" | "/send" | "/send-set" | "/autoopen-set" | "/autoconn-set") {
+            return plain(StatusCode::FORBIDDEN, "Gunakan halaman resmi platform");
+        }
+    }
     if path == "/events" {
         return events(&s);
     }
     if parts.method == Method::POST {
         let port = s.st.lock().unwrap().port;
         if let Some(o) = parts.headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
-            if !o.is_empty() && o != format!("http://localhost:{}", port) && o != format!("http://127.0.0.1:{}", port) {
+            if !o.is_empty() && o != format!("http://localhost:{}", port) && o != format!("http://127.0.0.1:{}", port) && o != format!("http://[::1]:{}",port) {
                 return plain(StatusCode::FORBIDDEN, "forbidden");
             }
         }
@@ -175,6 +190,7 @@ async fn get_route(s: &S, path: &str, q: &HashMap<String, String>) -> Response {
         "/account" => jr(json!({"youtube": s.has_ext("youtube"), "tiktok": s.has_ext("tiktok"), "twitch": s.has_ext("twitch"), "kick": s.has_ext("kick")})),
         "/urls" => {
             let f = |p: &str| {
+                if crate::PUBLIC_BUILD { return s.chat_url(p); }
                 let e = s.ext_url(p);
                 if e.is_empty() { s.chat_url(p) } else { e }
             };
@@ -186,7 +202,12 @@ async fn get_route(s: &S, path: &str, q: &HashMap<String, String>) -> Response {
         },
         "/" => {
             let v = q.get("view").cloned().unwrap_or_default();
-            let html = |r: String| (StatusCode::OK, [(header::CONTENT_TYPE, "text/html; charset=utf-8")], r).into_response();
+            let html = |r: String| {
+                let r = if crate::PUBLIC_BUILD {
+                    r.replacen("<head>", &format!(r#"<head><meta name="csl-session" content="{}">"#, if v == "overlay" { "" } else { &s.control_token }), 1)
+                } else { r };
+                (StatusCode::OK, [(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL,"no-store"), (header::CONTENT_SECURITY_POLICY,"frame-ancestors 'self'")], r).into_response()
+            };
             if v == "ctl" || v == "galert" {
                 // v15.5.0: jendela tombol dan alert memakai halaman mungil sendiri (bukan index.html penuh) -> proses tampilannya jauh lebih ringan
                 let mut m = s.mini_html.lock().unwrap();
@@ -497,7 +518,7 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
                     s.bridge.fire("openChat", vec![]);
                     json!({"ok": true})
                 }
-                "ext" => {
+                "ext" if !crate::PUBLIC_BUILD => {
                     s.bridge.fire("open", vec![json!("ext")]);
                     json!({"ok": true})
                 }
@@ -519,7 +540,7 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
                     json!({"ok": true})
                 }
                 "youtube" | "tiktok" | "twitch" | "kick" => {
-                    let e = s.ext_url(&what);
+                    let e = if crate::PUBLIC_BUILD { String::new() } else { s.ext_url(&what) };
                     let u2 = if e.is_empty() { s.chat_url(&what) } else { e };
                     if u2.is_empty() {
                         let nm = match what.as_str() { "youtube" => "YouTube", "tiktok" => "TikTok", "twitch" => "Twitch", _ => "Kick" };
@@ -535,7 +556,8 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
         "/obs-add" => json_h!(b, {
             let port = s.st.lock().unwrap().port;
             let p = num_or(g(&b, "port"), 4455.0) as u16;
-            match ext::obs_add(&vstr(g(&b, "password")), p, num_or(g(&b, "width"), 0.0) as i64, num_or(g(&b, "height"), 0.0) as i64, &format!("http://localhost:{}/?view=overlay", port)).await {
+            let password = g(&b,"password").and_then(Value::as_str).map(str::to_owned).unwrap_or_else(|| vstr(s.global().get("obsPass")));
+            match ext::obs_add(&password, p, num_or(g(&b, "width"), 0.0) as i64, num_or(g(&b, "height"), 0.0) as i64, &format!("http://localhost:{}/?view=overlay", port)).await {
                 Ok(_) => json!({"ok": true}),
                 Err(e) => json!({"error": e}),
             }
@@ -553,6 +575,7 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
                         }
                     }
                     st.settings["global"] = Value::Object(m);
+                    public_settings(&mut st.settings["global"]);
                 } else {
                     st.settings[&view] = values;
                 }
@@ -588,6 +611,7 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
             conn::start_tt(s);
             conn::start_tw(s);
             conn::start_kk(s);
+            if !crate::PUBLIC_BUILD {
             // Hubungkan ditekan: kalau platform sudah "terhubung" sebelum status berubah lagi, tetap pastikan halaman chat-nya terbuka.
             let s2 = s.clone();
             tokio::spawn(async move {
@@ -599,6 +623,7 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
                     }
                 }
             });
+            }
         }),
         "/disconnect" => body_h!(_b, { conn::stop_all(s) }),
         "/test" => body_h!(_b, {
@@ -665,6 +690,7 @@ fn test_messages() -> Vec<Value> {
 impl Srv {
     /// Sambungkan otomatis hanya kalau pengaturan "Sambung otomatis saat aplikasi dibuka" nyala. Dipanggil 12 dtk setelah siap atau lewat /ready.
     pub fn auto_start(self: &S) {
+        if crate::PUBLIC_BUILD { return; }
         {
             let mut st = self.st.lock().unwrap();
             if st.auto_started {

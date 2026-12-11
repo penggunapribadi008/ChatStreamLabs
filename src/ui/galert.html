@@ -39,6 +39,6 @@ function giftAlert(m){
 window.__ga=giftAlert;
 window.__gaside=(s,off,h)=>{document.body.dataset.side=s;const b=$('galert');b.style.top=(off||0)+'px';b.style.bottom='auto';b.style.height=(h>0?h+'px':'auto');};
 window.__garects=()=>[...document.querySelectorAll('#galert .ga')].map(e=>{const r=e.getBoundingClientRect();return{x:Math.max(0,Math.floor(r.left)-1),y:Math.max(0,Math.floor(r.top)-1),width:Math.ceil(r.width)+2,height:Math.ceil(r.height)+2};}).filter(r=>r.width>2&&r.height>2);
-addEventListener('error',e=>{try{fetch('/log',{method:'POST',body:JSON.stringify({msg:String(e&&e.message||'error')})});}catch{}});
+addEventListener('error',e=>{try{fetch('/log',{method:'POST',headers:{'X-CSL-Session':document.querySelector('meta[name="csl-session"]')?.content||''},body:JSON.stringify({msg:String(e&&e.message||'error')})});}catch{}});
 window.__ready=true;
 </script></body></html>

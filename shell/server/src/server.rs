@@ -77,6 +77,7 @@ pub struct Srv {
     pub base: PathBuf,
     pub appdir: PathBuf,
     pub preview: Mutex<Option<std::process::Child>>,
+    pub control_token: String,
     pub index_html: Mutex<Option<String>>,
     pub mini_html: Mutex<HashMap<String, String>>,
     pub gate: Mutex<()>,
@@ -160,6 +161,21 @@ pub fn clean_docks(a: &Value) -> Result<Vec<Value>, String> {
     Ok(out)
 }
 
+pub fn public_settings(global: &mut Value) {
+    if crate::PUBLIC_BUILD {
+        if !global.is_object() { *global = json!({}); }
+        for key in ["autoConn", "sendOn", "autoOpen"] { global[key] = json!(false); }
+    }
+}
+
+pub fn display_settings(settings: &Value) -> Value {
+    let mut copy = settings.clone();
+    if crate::PUBLIC_BUILD {
+        if let Some(g) = copy["global"].as_object_mut() { g.remove("obsPass"); }
+    }
+    copy
+}
+
 impl Srv {
     pub fn new(base: PathBuf, appdir: PathBuf, bridge: Arc<Bridge>) -> S {
         let cf = base.join("config.json");
@@ -191,6 +207,7 @@ impl Srv {
                 settings[k] = json!({});
             }
         }
+        public_settings(&mut settings["global"]);
         let save = |s: &Value| {
             let _ = std::fs::write(&sf, s.to_string());
         };
@@ -262,7 +279,7 @@ impl Srv {
         let mut status = Map::new();
         let mut viewers = Map::new();
         for p in PF4 {
-            status.insert(p.into(), json!(""));
+            status.insert(p.into(), json!(if crate::PUBLIC_BUILD { "Mode manual" } else { "" }));
             viewers.insert(p.into(), Value::Null);
         }
         let http = reqwest::Client::builder().redirect(reqwest::redirect::Policy::limited(10)).build().unwrap();
@@ -280,6 +297,7 @@ impl Srv {
             base,
             appdir,
             preview: Mutex::new(None),
+            control_token: format!("{:032x}", rand::random::<u128>()),
             index_html: Mutex::new(None),
             mini_html: Mutex::new(HashMap::new()),
             gate: Mutex::new(()),
@@ -315,6 +333,7 @@ impl Srv {
         h.clients.retain(|(_, tx)| tx.send(s.clone()).is_ok());
     }
     pub fn emit(self: &Arc<Self>, ty: &str, data: Value) {
+        let data = if ty == "settings" { display_settings(&data) } else { data };
         let s = format!("data: {}\n\n", json!({"type": ty, "data": data}));
         if ty == "msg" {
             let mut h = self.hub.lock().unwrap();
@@ -365,6 +384,7 @@ impl Srv {
                     go.insert(k.clone(), x.clone());
                 }
             }
+            public_settings(&mut st.settings["global"]);
             self.save_settings(&st);
             let g = st.settings["global"].clone();
             (g, st.settings.clone(), v.get("protect").is_some() || v.get("dockProtect").is_some())

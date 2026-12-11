@@ -48,3 +48,18 @@ pub fn sync_dir(src: &Path, dst: &Path) -> Result<Vec<String>, String> {
     }
     Ok(changed)
 }
+
+/// Ganti hanya manifest milik pengirim lama. Chrome memakai manifest ini saat ekstensi dimuat ulang.
+pub fn retire(dir: &Path) -> std::io::Result<()> {
+    let path = dir.join("manifest.json");
+    if !path.is_file() { return Ok(()); }
+    let manifest: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
+    if manifest["name"] != "ChatStream Labs - Pengirim Chat" { return Ok(()); }
+    let inert = serde_json::json!({
+        "manifest_version": 3, "name": "ChatStream Labs - Nonaktif",
+        "version": "1.2.1", "description": "Gunakan halaman resmi platform untuk kirim chat."
+    });
+    let temp = dir.join("manifest.json.tmp");
+    fs::write(&temp, inert.to_string())?;
+    fs::rename(temp, path)
+}

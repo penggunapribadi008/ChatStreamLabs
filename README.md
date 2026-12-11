@@ -1,3 +1,9 @@
+## Mode chat pada build publik
+
+Di Dashboard → Koneksi, isi nama kanal, klik **Simpan kanal**, lalu buka halaman resmi YouTube, TikTok, Twitch, atau Kick. Baca dan kirim pesan langsung di halaman tersebut. Build publik ini menunda penggabungan chat live, statistik live dari konektor, dan pengiriman dari Dock sampai integrasi resmi tersedia. Chat Dock serta overlay OBS dapat dicoba dengan pesan contoh. OBS memakai alamat lokal pada komputer yang menjalankan ChatStream Labs.
+
+Jika sebelumnya memasang ekstensi pengirim, nonaktifkan di Chrome dan muat ulang tab live yang masih terbuka. Petunjuk konektor dan ekstensi di bawah menggambarkan versi sebelumnya.
+
 <div align="center">
 
 <img src="docs/banner.png" alt="ChatStream Labs: semua chat live, satu tempat" width="100%">
