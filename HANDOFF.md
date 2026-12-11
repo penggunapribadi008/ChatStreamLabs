@@ -246,3 +246,7 @@ Validasi eksternal masih diperlukan untuk pendaftaran OAuth dan baca/kirim denga
 ## Pemulihan koneksi username
 
 Koneksi dan Dashboard kembali memakai Sambungkan untuk menjalankan pembaca kanal YouTube, TikTok, Twitch dan Kick. Putuskan menghentikan pembaca. Chat Dock dan Blitz menerima aliran pesan yang sama. Pengiriman memakai halaman platform. Pemeriksaan sesi kontrol lokal dan penyaringan sandi OBS tetap aktif.
+
+## Chat Dock tunggal
+
+Dashboard dan installer hanya memakai Chat Dock biasa. Kode eksperimen Blitz tersimpan di shell/proto/blitz-shot dan tidak dibangun dalam workflow rilis. Pengukuran CPU dan RAM saat live dengan OBS masih diperlukan.

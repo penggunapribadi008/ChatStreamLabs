@@ -146,11 +146,6 @@ async fn run(ready_fallback: bool) {
     }
 
     fn bye(s: &server::S) -> ! {
-        let mut child = s.preview.lock().unwrap();
-        if let Some(mut child) = child.take() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
         s.st.lock().unwrap().stats.save();
         std::process::exit(0);
     }

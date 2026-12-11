@@ -81,7 +81,6 @@ jobs:
             shell/src-tauri
             shell/server
             shell/dock-core
-            shell/proto/blitz-shot
 
       # Server lokal + konektor (Rust). Tes: port platforms/stats dibandingkan dengan keluaran kode JS lama (tests/fixtures), lalu tes konektor YouTube/Twitch/Kick
       # (termasuk TikTok, dengan pesan yang dienkode pustaka JS asli) terhadap server palsu lokal. csl-server.exe dipasang sebagai sidecar Tauri (nama berakhiran target triple).
@@ -119,19 +118,6 @@ jobs:
           Copy-Item shell/server/target/release/csl-server.exe shell/src-tauri/binaries/csl-server-x86_64-pc-windows-msvc.exe
           "{0:N1} MB (csl-server.exe)" -f ((Get-Item shell/src-tauri/binaries/csl-server-x86_64-pc-windows-msvc.exe).Length / 1MB)
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Uji dan bundel Dock Blitz
-        shell: pwsh
-        run: |
-          $env:PYTHON3=(Get-Command python).Source
-          cargo test --release --locked --manifest-path shell/proto/blitz-shot/Cargo.toml --lib --bin dock-preview --test snapshot
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cargo build --release --locked --manifest-path shell/proto/blitz-shot/Cargo.toml --bin dock-preview
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Copy-Item shell/proto/blitz-shot/target/release/dock-preview.exe shell/src-tauri/binaries/dock-preview-x86_64-pc-windows-msvc.exe
-
       - name: Build installer (NSIS)
         working-directory: shell
         run: npx --yes @tauri-apps/cli@2 build
@@ -143,7 +129,7 @@ jobs:
           $install = Join-Path $env:RUNNER_TEMP ChatStreamSmoke
           $proc = Start-Process -FilePath $setup.FullName -ArgumentList "/S /D=$install" -WindowStyle Hidden -Wait -PassThru
           if ($proc.ExitCode) { throw "Instalasi gagal ($($proc.ExitCode))" }
-          foreach ($item in 'csl-server.exe','dock-preview.exe','app/index.html') {
+          foreach ($item in 'csl-server.exe','app/index.html') {
             if (!(Test-Path (Join-Path $install $item))) { throw "Berkas installer hilang ($item)" }
           }
           node shell/server/tests/public-mode.js (Join-Path $install csl-server.exe) (Join-Path $install app)
