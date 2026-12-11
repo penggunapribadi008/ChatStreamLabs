@@ -1,0 +1,32 @@
+{
+  "rows": [
+    {
+      "author": "@rani",
+      "message": "Halo dari YouTube 👩🏽‍💻",
+      "badge": "MOD",
+      "youtube": true,
+      "emote": false
+    },
+    {
+      "author": "@bayu",
+      "message": "Keluarga ikut nonton 👨‍👩‍👧‍👦 ❤️",
+      "badge": "",
+      "youtube": false,
+      "emote": false
+    },
+    {
+      "author": "@putri",
+      "message": "Pesan panjang untuk memeriksa apakah teks membungkus dengan benar ketika lebar dock diubah, termasuk emoji di ujung baris 🌈",
+      "badge": "MEMBER",
+      "youtube": true,
+      "emote": false
+    },
+    {
+      "author": "@andi",
+      "message": "Emote uji",
+      "badge": "",
+      "youtube": false,
+      "emote": true
+    }
+  ]
+}

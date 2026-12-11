@@ -256,3 +256,6 @@ Server Rust mengirim HTML khusus tampilan live untuk Dock, overlay dan pratinjau
 
 ## Pelepasan WebView alert saat Dock disembunyikan
 Menyembunyikan Chat Dock saat timer alert aktif sebelumnya membatalkan pelepasan jendela alert yang sudah diparkir di luar layar. Sekarang Dock langsung memarkir alert dan mempertahankan timer yang sudah ada. Alert baru tetap menggantikan timer lama. WebView dilepas setelah masa tampil, jeda animasi, dan 45 detik idle. Parser Rust dan tes ukuran Dock lulus. Pengujian siklus sembunyi/buka dengan gift sungguhan dan pengukuran RAM memerlukan build Windows terbaru.
+
+## Prototipe internal Slint
+Replay empat pesan tersedia di shell/proto/slint-chat. Chat Dock reguler dan Slint membaca data uji yang sama. Verifikasi mencakup render Windows Slint 1.19.1, emoji gabungan, badge, emote lokal dan pembungkusan teks. Gambar pembanding dan hasil inspeksi fitur tersedia bersama paket. Ini tahap uji renderer, belum konektor live atau pengganti UI aplikasi.
