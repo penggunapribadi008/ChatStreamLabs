@@ -250,3 +250,6 @@ Koneksi dan Dashboard kembali memakai Sambungkan untuk menjalankan pembaca kanal
 ## Chat Dock tunggal
 
 Dashboard dan installer hanya memakai Chat Dock biasa. Kode eksperimen Blitz tersimpan di shell/proto/blitz-shot dan tidak dibangun dalam workflow rilis. Pengukuran CPU dan RAM saat live dengan OBS masih diperlukan.
+
+## Pengurangan RAM Chat Dock
+Server Rust mengirim HTML khusus tampilan live untuk Dock, overlay dan pratinjaunya. Bagian pengaturan tetap tersedia di Dashboard. Pada build ini DOM awal tampilan live berisi 81 elemen dan 0 iframe, sebelumnya 564 elemen dan 3 iframe. Pemantau dropdown administrasi hanya dipasang pada jendela administrasi. Galeri template memuat iframe pratinjau sesuai kebutuhan browser. Dashboard sudah memiliki penghancuran WebView tiga detik setelah disembunyikan ke tray. Selisih RAM build terpasang masih perlu diukur.

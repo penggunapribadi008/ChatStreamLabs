@@ -11,5 +11,7 @@ let buf='';p.stdout.on('data',async d=>{buf+=d;if(!buf.includes('"ready"'))retur
   ck(dock2.includes('boot0'),'Chat Dock tanpa pin: boot0 juga');
   ck(!prev.includes('boot0')&&!ov.includes('boot0')&&!plain.includes('boot0')&&!root.includes('boot0'),'preview, overlay, Dashboard, root: TIDAK berubah');
   ck(plain.includes('<body class="dock p-polos th-spatial">'),'Dashboard tetap th-spatial');
+  ck([dock,dock2,prev,ov,root].every(h=>!h.includes('id="panel"') && h.includes('id="msgs"') && h.includes('id="fltb"')),'Dock dan overlay memuat elemen live saja');
+  ck(plain.includes('id="panel"') && plain.includes('id="conn"'),'Dashboard memuat pengaturan dan koneksi');
   ck(dock.includes('id="boot"')&&dock.includes('Memuat'),'elemen #boot tetap ada (pesan galat bootFail tetap bisa tampil)');
   p.stdin.write(JSON.stringify({t:'quit'})+'\n');setTimeout(()=>{console.log(fails?fails+' tes gagal':'tes Chat Dock lulus');process.exit(fails?1:0);},300);});

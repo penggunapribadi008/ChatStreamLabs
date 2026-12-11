@@ -206,7 +206,18 @@ async fn get_route(s: &S, path: &str, q: &HashMap<String, String>) -> Response {
                     Err(_) => return not_found(),
                 }
             }
-            let mut h = ih.clone().unwrap();
+            let source = ih.as_deref().unwrap();
+            let mut h = if matches!(v.as_str(), "" | "dock" | "overlay") {
+                match source.split_once("<!-- admin-views:start -->")
+                    .and_then(|(live, rest)| rest.split_once("<!-- admin-views:end -->")
+                        .map(|(_, scripts)| (live, scripts))) {
+                    Some((live, scripts)) => [live, scripts].concat(),
+                    None => source.to_owned(),
+                }
+            } else {
+                source.to_owned()
+            };
+            drop(ih);
             let empty = |k: &str| q.get(k).map(|x| x.is_empty()).unwrap_or(true);
             if v != "overlay" && empty("locked") && empty("preview") {
                 h = h.replacen("<body class=\"dock p-polos\">", "<body class=\"dock p-polos th-spatial\">", 1); // tema satu-satunya: Spatial UI

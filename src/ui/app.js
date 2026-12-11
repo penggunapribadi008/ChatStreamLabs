@@ -1003,7 +1003,7 @@ function renderTpl(){
   tplSig=JSON.stringify(customs());const box=$('tplList');box.innerHTML='';
   const all=[...PRE.map(([id,name])=>({id,name,builtin:true})),...customs()];
   all.forEach(t=>{const c=document.createElement('div');c.className='tcard'+(t.builtin?'':' cu');c.dataset.id=t.id;
-    c.innerHTML='<div class="pv"><iframe></iframe></div><div class="tf"><b></b></div>';
+    c.innerHTML='<div class="pv"><iframe loading="lazy"></iframe></div><div class="tf"><b></b></div>';
     c.querySelector('b').textContent=t.name;
     c.querySelector('iframe').src='/?view=overlay&preview=1&static=1&force='+encodeURIComponent(t.id);
     const tf=c.querySelector('.tf');
@@ -1271,6 +1271,7 @@ if(isRep)initReport();
    (daftar kosong/tidak tampil). Tiap <select> tetap ada dan tetap jadi sumber nilai (value/onchange/selectedIndex tetap jalan),
    hanya tampilannya diganti tombol + daftar buatan sendiri. */
 (function(){
+  if (!isAdmin) return;
   const PV=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');
   const PI=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'selectedIndex');
   let open=null;
