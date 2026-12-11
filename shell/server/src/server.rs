@@ -77,6 +77,7 @@ pub struct Srv {
     pub base: PathBuf,
     pub appdir: PathBuf,
     pub preview: Mutex<Option<std::process::Child>>,
+    pub official: crate::official::Official,
     pub control_token: String,
     pub index_html: Mutex<Option<String>>,
     pub mini_html: Mutex<HashMap<String, String>>,
@@ -168,10 +169,10 @@ pub fn public_settings(global: &mut Value) {
     }
 }
 
-pub fn display_settings(settings: &Value) -> Value {
+pub fn display_settings(s: &Srv, settings: &Value) -> Value {
     let mut copy = settings.clone();
     if crate::PUBLIC_BUILD {
-        if let Some(g) = copy["global"].as_object_mut() { g.remove("obsPass"); }
+        if let Some(g) = copy["global"].as_object_mut() { g.remove("obsPass"); g.insert("sendOn".into(), json!(crate::official::writing(s))); }
     }
     copy
 }
@@ -297,6 +298,7 @@ impl Srv {
             base,
             appdir,
             preview: Mutex::new(None),
+            official: Default::default(),
             control_token: format!("{:032x}", rand::random::<u128>()),
             index_html: Mutex::new(None),
             mini_html: Mutex::new(HashMap::new()),
@@ -333,7 +335,7 @@ impl Srv {
         h.clients.retain(|(_, tx)| tx.send(s.clone()).is_ok());
     }
     pub fn emit(self: &Arc<Self>, ty: &str, data: Value) {
-        let data = if ty == "settings" { display_settings(&data) } else { data };
+        let data = if ty == "settings" { display_settings(self,&data) } else { data };
         let s = format!("data: {}\n\n", json!({"type": ty, "data": data}));
         if ty == "msg" {
             let mut h = self.hub.lock().unwrap();

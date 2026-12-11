@@ -53,6 +53,7 @@ fn send_message(port: u16, targets: &[&str], text: &str) -> (bool, String) {
         .timeout(Duration::from_secs(50))
         .build()
         .post(&format!("http://127.0.0.1:{port}/send"))
+        .set("X-CSL-Session",&std::env::var("CSL_PREVIEW_SESSION").unwrap_or_default())
         .set("Content-Type", "application/json")
         .send_string(&body.to_string());
     let reply: Value = match request

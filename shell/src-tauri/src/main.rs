@@ -2190,6 +2190,11 @@ fn handle_hook(app: &AppHandle, name: &str, a: &[Value]) -> Value {
     let arg_b = |i: usize| a.get(i).and_then(|v| v.as_bool()).unwrap_or(false);
     let arg_s = |i: usize| a.get(i).and_then(|v| v.as_str()).unwrap_or("").to_string();
     match name {
+        "confirmOfficialChat" => {
+            let approved=app.dialog().message(format!("Kirim sebagai dan ke kanal berikut?\n{}\n\n{}",arg_s(0),arg_s(1)))
+                .title("Konfirmasi kirim chat").buttons(MessageDialogButtons::OkCancelCustom("Kirim".into(),"Batal".into())).blocking_show();
+            json!(approved)
+        }
         "protect" => {
             sh(app).protect.store(arg_b(0), Ordering::SeqCst);
             load_dock_prot(app, a.get(1)); // v1.1.9: argumen ke-2 = peta mata Browser Dock {id: true/false}

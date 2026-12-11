@@ -43,7 +43,7 @@ async fn retry_wait(s: &S, k: &str, msg: &str, ms: u64) {
 
 // ---------------------------------------------------------------- YouTube
 pub fn start_yt(s: &S) {
-    if crate::PUBLIC_BUILD { s.set_status("youtube", "Mode manual"); return; }
+    if crate::PUBLIC_BUILD { crate::official::update_platform(s,"youtube"); return; }
     let my = bump(s, 0);
     s.set_viewers("youtube", None);
     if !s.is_en("youtube") {
@@ -174,7 +174,7 @@ pub fn start_tt(s: &S) {
 
 // ---------------------------------------------------------------- Twitch
 pub fn start_tw(s: &S) {
-    if crate::PUBLIC_BUILD { s.set_status("twitch", "Mode manual"); return; }
+    if crate::PUBLIC_BUILD { crate::official::update_platform(s,"twitch"); return; }
     let my = bump(s, 2);
     s.set_viewers("twitch", None);
     if !s.is_en("twitch") {
@@ -498,6 +498,7 @@ async fn kk_once(s: &S, my: u64, slug: &str, fails: &mut u32) -> String {
 
 // ---------------------------------------------------------------- berhenti semua
 pub fn stop_all(s: &S) {
+    for p in ["youtube","twitch"] {crate::official::reset(s,p);}
     for i in 0..4 {
         bump(s, i);
     }

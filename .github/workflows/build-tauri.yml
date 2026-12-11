@@ -86,6 +86,9 @@ jobs:
       # Server lokal + konektor (Rust). Tes: port platforms/stats dibandingkan dengan keluaran kode JS lama (tests/fixtures), lalu tes konektor YouTube/Twitch/Kick
       # (termasuk TikTok, dengan pesan yang dienkode pustaka JS asli) terhadap server palsu lokal. csl-server.exe dipasang sebagai sidecar Tauri (nama berakhiran target triple).
       - name: Tes dan build server Rust (csl-server)
+        env:
+          CSL_GOOGLE_CLIENT_ID: ${{ vars.CSL_GOOGLE_CLIENT_ID }}
+          CSL_TWITCH_CLIENT_ID: ${{ vars.CSL_TWITCH_CLIENT_ID }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force shell/src-tauri/binaries | Out-Null
@@ -132,6 +135,19 @@ jobs:
       - name: Build installer (NSIS)
         working-directory: shell
         run: npx --yes @tauri-apps/cli@2 build
+
+      - name: Uji hasil instalasi Windows
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem shell/src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          $install = Join-Path $env:RUNNER_TEMP ChatStreamSmoke
+          $proc = Start-Process -FilePath $setup.FullName -ArgumentList "/S /D=$install" -WindowStyle Hidden -Wait -PassThru
+          if ($proc.ExitCode) { throw "Instalasi gagal ($($proc.ExitCode))" }
+          foreach ($item in 'csl-server.exe','dock-preview.exe','app/index.html') {
+            if (!(Test-Path (Join-Path $install $item))) { throw "Berkas installer hilang ($item)" }
+          }
+          node shell/server/tests/public-mode.js (Join-Path $install csl-server.exe) (Join-Path $install app)
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Siapkan berkas rilis (nama tanpa spasi + catatan rilis)
         shell: pwsh

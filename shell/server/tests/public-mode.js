@@ -19,7 +19,7 @@ async function verify(upgrade) {
   if (upgrade) write('settings.json', {global:legacy});
   if (upgrade) write('config.json', {port:4358, youtube:'@contoh', tiktok:'contoh'});
   if (upgrade) write('extension/manifest.json', {name:'ChatStream Labs - Pengirim Chat', manifest_version:3});
-  const child = spawn(bin, [], {env:{...process.env, CG_DATA:dir, CSL_APP_DIR:app}, stdio:['pipe','pipe','inherit']});
+  const child = spawn(bin, [], {env:{...process.env, CSL_GOOGLE_CLIENT_ID:"", CSL_TWITCH_CLIENT_ID:"", CG_DATA:dir, CSL_APP_DIR:app}, stdio:['pipe','pipe','inherit']});
   const closed = once(child,'exit');
   const hooks = [];
   const lines = createInterface({input:child.stdout});
@@ -45,6 +45,7 @@ async function verify(upgrade) {
     assert.equal((await post('/settings',{view:'global',values:legacy})).status,200);
     assert.equal((await post('/ready',{})).status,200);
     const cfg = {youtube:'@contoh',tiktok:'contoh',twitch:'contoh',kick:'contoh'};
+    for (const platform of Object.keys(cfg)) assert.equal((await post('/platform',{platform,on:true})).status,200);
     assert.equal((await post('/connect',cfg)).status,200);
     const urls = await (await fetch(base+'/urls')).json();
     for (const [platform,domain] of Object.entries({youtube:'www.youtube.com',tiktok:'www.tiktok.com',twitch:'www.twitch.tv',kick:'kick.com'})) {
@@ -83,6 +84,15 @@ async function verify(upgrade) {
       assert.equal(dom.window.__ready,true);
       assert.equal(page.getElementById('conn').textContent,'Simpan kanal');
       assert.ok(page.getElementById('sendOn').disabled);
+      for (const platform of ['youtube','twitch']) {
+        const panel=page.getElementById('cn_'+platform);
+        const buttons=Array.from(panel.querySelectorAll('button'));
+        const read=buttons.find(button=>button.textContent==='Baca chat akun saya');
+        assert.ok(buttons.some(button=>button.textContent==='Baca dan kirim'));
+        assert.ok(buttons.some(button=>button.textContent==='Putuskan akun'));
+        await read.onclick();
+        assert.match(panel.querySelector('[role=status]').textContent,/belum dikonfigurasi/);
+      }
       page.getElementById('yt').value='@kanaluji';
       await page.getElementById('conn').onclick();
       await page.getElementById('op_youtube').onclick();

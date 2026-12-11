@@ -82,7 +82,7 @@ fn events(s: &S) -> Response {
             let history: Vec<Value> = st.history.iter().filter(|m| is_en_st(&st, &vstr(m.get("p")))).cloned().collect();
             let c = |k: &str| st.cfg.get(k).cloned().unwrap_or(json!(""));
             let avoid: Vec<Value> = AVOID.iter().map(|(p, n)| json!({"port": p, "name": n})).collect();
-            json!({"type": "init", "data": {"history": history, "settings": display_settings(&st.settings),
+            json!({"type": "init", "data": {"history": history, "settings": display_settings(s,&st.settings),
                 "cfg": {"enabled": st.cfg.get("enabled").cloned().unwrap_or(json!({})), "youtube": c("youtube"), "tiktok": c("tiktok"), "twitch": if truthy(st.cfg.get("twitch")) { c("twitch") } else { json!("") },
                     "kick": if truthy(st.cfg.get("kick")) { c("kick") } else { json!("") }, "kickRoom": if truthy(st.cfg.get("kickRoom")) { c("kickRoom") } else { json!("") }, "port": st.port,
                     "wanted": num_or(st.cfg.get("port"), 3000.0) as i64, "avoid": avoid},
@@ -111,7 +111,14 @@ async fn handler(State(s): State<S>, req: Request<Body>) -> Response {
         if parts.method == Method::POST && parts.headers.get("x-csl-session").and_then(|v| v.to_str().ok()) != Some(s.control_token.as_str()) {
             return plain(StatusCode::FORBIDDEN, "Muat ulang halaman aplikasi");
         }
-        if matches!(path.as_str(), "/ext" | "/send" | "/send-set" | "/autoopen-set" | "/autoconn-set") {
+        if parts.method == Method::GET && path.starts_with("/official/callback/") {
+            let name=path.trim_start_matches("/official/callback/");
+            let result=crate::official::callback(&s,name,&q).await;
+            let message=result.err().unwrap_or_else(||"Izin diterima. Kembali ke Dashboard untuk melihat status koneksi.".into());
+            return ([(header::CACHE_CONTROL,"no-store"),(header::REFERRER_POLICY,"no-referrer")],message).into_response();
+        }
+        if path == "/send" && !crate::official::writing(&s) { return plain(StatusCode::FORBIDDEN,"Kirim belum diaktifkan"); }
+        if matches!(path.as_str(), "/ext" | "/send-set" | "/autoopen-set" | "/autoconn-set") {
             return plain(StatusCode::FORBIDDEN, "Gunakan halaman resmi platform");
         }
     }
@@ -141,7 +148,7 @@ async fn handler(State(s): State<S>, req: Request<Body>) -> Response {
                     use std::os::windows::process::CommandExt;
                     cmd.creation_flags(0x08000000);
                 }
-                cmd.arg(port.to_string()).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
+                cmd.env("CSL_PREVIEW_SESSION",&s.control_token).arg(port.to_string()).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
             };
             if let Some(child) = running.as_mut() {
                 match child.try_wait() {
@@ -187,6 +194,7 @@ async fn get_route(s: &S, path: &str, q: &HashMap<String, String>) -> Response {
             jr_nostore(Value::Object(o))
         }
         "/state" => jr(json!({"protect": !matches!(s.global().get("protect"), Some(Value::Bool(false)))})),
+        "/account" if crate::PUBLIC_BUILD => jr(json!({"youtube":crate::official::may_send(s,"youtube"),"twitch":crate::official::may_send(s,"twitch"),"tiktok":false,"kick":false})),
         "/account" => jr(json!({"youtube": s.has_ext("youtube"), "tiktok": s.has_ext("tiktok"), "twitch": s.has_ext("twitch"), "kick": s.has_ext("kick")})),
         "/urls" => {
             let f = |p: &str| {
@@ -401,6 +409,13 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
             });
         }),
         // Kirim PARALEL: platform yang lambat (mis. membuka tab, timeout 9 dtk) tidak menahan platform lain.
+        "/official/start" if crate::PUBLIC_BUILD => json_h!(b,{
+            match crate::official::begin(s,b["platform"].as_str().unwrap_or(""),b["write"]==true) { Ok(())=>json!({"ok":true}), Err(e)=>json!({"error":e}) }
+        }),
+        "/official/disconnect" if crate::PUBLIC_BUILD => json_h!(b,{
+            match crate::official::disconnect(s,b["platform"].as_str().unwrap_or("")).await { Ok(())=>json!({"ok":true}), Err(e)=>json!({"error":e}) }
+        }),
+        "/send" if crate::PUBLIC_BUILD => json_h!(b,{ crate::official::send(s,&b).await }),
         "/send" => json_h!(b, {
             let text: String = vstr(g(&b, "text")).chars().take(190).collect();
             let mut ts: Vec<String> = vec![];

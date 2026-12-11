@@ -3,6 +3,7 @@
 //   csl-server updater check|download ... -> pemeriksa pembaruan (lihat updater.rs)
 // Lingkungan: CG_DATA = folder data pengguna, CSL_APP_DIR = folder app/ (index.html, ctl.html, galert.html, *.png), CSL_EXT_SRC = folder extension/ aplikasi.
 const PUBLIC_BUILD: bool = !cfg!(feature = "legacy-fixtures");
+mod official;
 mod bridge;
 mod conn;
 mod ext;

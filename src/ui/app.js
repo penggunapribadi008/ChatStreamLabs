@@ -132,7 +132,7 @@ setInterval(()=>{if(since!=null&&!document.hidden)showSince();},1000);
 function showViewers(){showLikes();$('vy').textContent=fmt(viewers.youtube);$('vt').textContent=fmt(viewers.tiktok);$('vw').textContent=fmt(viewers.twitch);$('vk').textContent=fmt(viewers.kick);
   [['chy','youtube'],['cht','tiktok'],['chl','tiktok'],['cw','twitch'],['ck','kick']].forEach(([i,p])=>$(i).classList.toggle('off',!EN[p]));
   const a=PF4.filter(p=>EN[p]).map(k=>viewers[k]).filter(x=>x!=null);$('vs').textContent=a.length?fmt(a.reduce((x,y)=>x+y,0)):'-';}
-function stView(v){v=String(v||'-');if(/^terhubung/i.test(v))return['ok','Terhubung'];if(/^(channel tidak ketemu|nama channel kembar|youtube minta persetujuan|username tidak dikenali)/i.test(v))return['bad',v.replace(/ - coba lagi \d+ detik$/,'').replace(/^./,c=>c.toUpperCase())]; // v1.1.15: alasan jelas untuk isian channel yang salah (bukan "belum live")
+function stView(v){v=String(v||'-');if(/^terhubung/i.test(v))return['ok','Terhubung'+v.slice(9)];if(/^(channel tidak ketemu|nama channel kembar|youtube minta persetujuan|username tidak dikenali)/i.test(v))return['bad',v.replace(/ - coba lagi \d+ detik$/,'').replace(/^./,c=>c.toUpperCase())]; // v1.1.15: alasan jelas untuk isian channel yang salah (bukan "belum live")
   if(/not found|not online|isn't online|tidak ditemukan|offline/i.test(v))return['wait','Belum live, mencoba lagi'];if(/gagal|coba lagi/i.test(v))return['bad','Gagal tersambung, mencoba lagi'];return['',v.charAt(0).toUpperCase()+v.slice(1)];}
 function showSt(s){status=s;PF4.forEach(k=>{const b=$('st_'+k);if(!b)return;b.textContent='';if(!EN[k])return;const [c,t]=stView(s[k]),v=document.createElement('span');v.className='sv'+(c?' '+c:'');v.textContent=t;b.appendChild(v);});showViewers();if(isDash)dashRender();}
 // dipanggil saat switch platform berubah (dan saat pertama dimuat)
@@ -776,6 +776,25 @@ if(isSet){
 $('hkdef').onclick=()=>{hk={...HK_DEF};hkErr={};hkRender();};
 $('hkapply').onclick=applyHk;
 if(publicChat){
+  for(const platform of ['youtube','twitch']){
+    const panel=$('cn_'+platform);
+    const actions=document.createElement('div');
+    actions.className='btns';actions.style.flexWrap='wrap';
+    const note=document.createElement('div');note.className='hint';note.setAttribute('role','status');
+    for(const [label,route,write] of [['Baca chat akun saya','start',false],['Baca dan kirim','start',true],['Putuskan akun','disconnect',false]]){
+      const button=document.createElement('button');button.className='btn b3 sm';button.textContent=label;
+      button.onclick=async()=>{
+        button.disabled=true;
+        try{
+          const result=await(await post('/official/'+route,{platform,write})).json();
+          note.textContent=result.error||(route==='start'?'Lanjutkan di browser untuk kanal milik akun yang dipilih.':'Akun diputuskan.');
+        }catch{note.textContent='Server tidak merespons. Periksa status koneksi.';}
+        finally{button.disabled=false;}
+      };
+      actions.appendChild(button);
+    }
+    panel.append(actions,note);
+  }
   const card=$('sendOn').closest('.card');
   for(const item of card.children) item.hidden=true;
   const heading=card.querySelector('h3');
@@ -795,7 +814,7 @@ if(publicChat){
   $('disc').hidden=true;
   $('conn').textContent='Simpan kanal';
   const title=$('conn').closest('.card').querySelector('h3');
-  title.textContent='Kanal untuk chat manual';
+  title.textContent='Kanal dan akun live';
   $('obsPass').placeholder='Kosongkan setelah mengedit untuk menghapus sandi tersimpan';
   $('obsPass').addEventListener('input',()=>{$('obsPass').dataset.edited='1';});
 }
@@ -1103,7 +1122,7 @@ fltBuild();
 function flash(m){const i=$('msg'),e=$('cerr');i.classList.add('err');e.textContent=m;e.classList.add('show');clearTimeout(flash.t);flash.t=setTimeout(()=>{i.classList.remove('err');e.classList.remove('show');},4500);}
 // Tujuan kirim. Filter "Semua" = hanya platform yang dinyalakan DAN berstatus "Terhubung" (yang belum tersambung dilewati tanpa error).
 // Filter satu platform = platform itu apa adanya (kalau belum tersambung, error eksplisit dari server).
-function sendTargets(f,en,st){return f==='all'?PF4.filter(p=>en[p]&&stView((st||{})[p])[1]==='Terhubung'):[f];}
+function sendTargets(f,en,st){return f==='all'?PF4.filter(p=>en[p]&&/^terhubung/i.test((st||{})[p]||'')):[f];}
 // v15.2.0 optimistis: kolom pesan dikosongkan LANGSUNG saat Enter (terasa instan). Kalau SEMUA target gagal, teksnya dikembalikan + error ditampilkan; kalau minimal satu berhasil, tetap kosong.
 // Boleh beberapa pesan berjalan bersamaan (tombol kirim tidak dikunci). Kalau kolom sudah diisi pesan baru saat kegagalan datang, teks yang gagal ditaruh di depannya (tidak ada yang hilang/ditimpa).
 // v15.6.0: kolom ditutup begitu pesan berangkat (fokus kembali ke game); kalau gagal, kolom dibuka lagi dengan teksnya.

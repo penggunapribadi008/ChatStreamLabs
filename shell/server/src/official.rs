@@ -1,0 +1,894 @@
+//! Koneksi resmi hanya untuk kanal yang dimiliki akun pemberi izin.
+use crate::server::S;
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::collections::{HashMap, VecDeque};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+use tokio_tungstenite::tungstenite::Message;
+
+type Result<T> = std::result::Result<T, String>;
+const YT: &str = "https://www.googleapis.com/youtube/v3";
+const TW: &str = "https://api.twitch.tv/helix";
+
+#[derive(Clone, Copy, PartialEq)]
+enum Platform {
+    Youtube,
+    Twitch,
+}
+impl Platform {
+    fn parse(p: &str) -> Result<Self> {
+        match p {
+            "youtube" => Ok(Self::Youtube),
+            "twitch" => Ok(Self::Twitch),
+            _ => Err("Platform ini memakai halaman resmi.".into()),
+        }
+    }
+    fn name(self) -> &'static str {
+        if self == Self::Youtube {
+            "youtube"
+        } else {
+            "twitch"
+        }
+    }
+    fn client(self) -> Result<String> {
+        let key = if self == Self::Youtube {
+            "CSL_GOOGLE_CLIENT_ID"
+        } else {
+            "CSL_TWITCH_CLIENT_ID"
+        };
+        let bundled = if self == Self::Youtube {
+            option_env!("CSL_GOOGLE_CLIENT_ID")
+        } else {
+            option_env!("CSL_TWITCH_CLIENT_ID")
+        };
+        std::env::var(key)
+            .ok()
+            .or_else(|| bundled.map(str::to_owned))
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| {
+                format!(
+                    "Login {} belum dikonfigurasi pada build ini. Gunakan halaman resmi.",
+                    self.name()
+                )
+            })
+    }
+    fn token_url(self) -> &'static str {
+        if self == Self::Youtube {
+            "https://oauth2.googleapis.com/token"
+        } else {
+            "https://id.twitch.tv/oauth2/token"
+        }
+    }
+    fn scopes(self, write: bool) -> &'static str {
+        match (self, write) {
+            (Self::Youtube, true) => "https://www.googleapis.com/auth/youtube.force-ssl",
+            (Self::Youtube, false) => "https://www.googleapis.com/auth/youtube.readonly",
+            (Self::Twitch, true) => "user:read:chat user:write:chat",
+            (Self::Twitch, false) => "user:read:chat",
+        }
+    }
+    fn redirect(self, port: u16) -> String {
+        format!(
+            "http://{}:{port}/official/callback/{}",
+            if self == Self::Youtube {
+                "127.0.0.1"
+            } else {
+                "localhost"
+            },
+            self.name()
+        )
+    }
+}
+
+struct Pending {
+    state: String,
+    verifier: String,
+    write: bool,
+    expires: Instant,
+    epoch: u64,
+}
+#[derive(Clone)]
+struct Account {
+    protected: Vec<u8>,
+    id: String,
+    name: String,
+    chat: String,
+    write: bool,
+    expires: Instant,
+    epoch: u64,
+}
+#[derive(Default)]
+pub struct Official {
+    #[cfg(test)]
+    mock_origin: Mutex<Option<String>>,
+    slots: Mutex<HashMap<String, Slot>>,
+    send_lock: tokio::sync::Mutex<()>,
+}
+#[derive(Default)]
+struct Slot {
+    ready: bool,
+    epoch: u64,
+    pending: Option<Pending>,
+    account: Option<Account>,
+    reader: Option<tokio::task::AbortHandle>,
+}
+
+#[cfg(windows)]
+fn protect(bytes: &[u8], encrypt: bool) -> Result<Vec<u8>> {
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::{Foundation::LocalFree, Security::Cryptography::*};
+    let input = CRYPT_INTEGER_BLOB {
+        cbData: bytes.len() as u32,
+        pbData: bytes.as_ptr() as *mut u8,
+    };
+    let mut output = CRYPT_INTEGER_BLOB::default();
+    unsafe {
+        let ok = if encrypt {
+            CryptProtectData(
+                &input,
+                null(),
+                null(),
+                null(),
+                null(),
+                CRYPTPROTECT_UI_FORBIDDEN,
+                &mut output,
+            )
+        } else {
+            CryptUnprotectData(
+                &input,
+                null_mut(),
+                null(),
+                null(),
+                null(),
+                CRYPTPROTECT_UI_FORBIDDEN,
+                &mut output,
+            )
+        };
+        if ok == 0 {
+            return Err("Windows gagal membuka penyimpanan token sesi.".into());
+        }
+        let result = std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec();
+        LocalFree(output.pbData.cast());
+        Ok(result)
+    }
+}
+#[cfg(not(windows))]
+fn protect(_: &[u8], _: bool) -> Result<Vec<u8>> {
+    Err("Login resmi tersedia di Windows.".into())
+}
+
+// Alamat pengganti hanya dikompilasi untuk tes unit lokal.
+fn endpoint(_s: &S, address: impl Into<String>) -> String {
+    let address = address.into();
+    #[cfg(test)]
+    if let Some(origin) = _s.official.mock_origin.lock().unwrap().as_ref() {
+        let url = url::Url::parse(&address).unwrap();
+        let scheme = if url.scheme() == "wss" { "ws" } else { "http" };
+        return format!("{scheme}://{origin}{}", url.path());
+    }
+    address
+}
+fn http() -> Result<reqwest::Client> {
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(15))
+        .build()
+        .map_err(|_| "Klien HTTPS tidak tersedia.".into())
+}
+async fn response(request: reqwest::RequestBuilder) -> Result<Value> {
+    #[cfg(test)]
+    assert_eq!(request.try_clone().unwrap().build().unwrap().url().host_str(), Some("127.0.0.1"));
+    let r = request
+        .send()
+        .await
+        .map_err(|_| "Koneksi terputus. Hasil permintaan belum diketahui.".to_string())?;
+    if !r.status().is_success() {
+        return Err(format!(
+            "Platform menolak permintaan (HTTP {}).",
+            r.status().as_u16()
+        ));
+    }
+    r.json()
+        .await
+        .map_err(|_| "Respons platform tidak dapat dibaca.".into())
+}
+fn field<'a>(value: &'a Value, path: &str) -> Result<&'a str> {
+    value
+        .pointer(path)
+        .and_then(Value::as_str)
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| "Data akun atau live tidak tersedia.".into())
+}
+fn access(a: &Account) -> Result<String> {
+    if Instant::now() >= a.expires {
+        return Err("Sesi berakhir. Sambungkan akun lagi.".into());
+    }
+    String::from_utf8(protect(&a.protected, false)?).map_err(|_| "Token tidak tersedia.".into())
+}
+fn check(s: &S, p: Platform, epoch: u64) -> bool {
+    s.official
+        .slots
+        .lock()
+        .unwrap()
+        .get(p.name())
+        .is_some_and(|v| v.epoch == epoch)
+}
+pub fn update_platform(s: &S, name: &str) {
+    if !s.is_en(name) {
+        reset(s, name);
+        s.set_status(name, "nonaktif");
+        publish(s);
+        return;
+    }
+    let active = s
+        .official
+        .slots
+        .lock()
+        .unwrap()
+        .get(name)
+        .is_some_and(|v| v.account.is_some() || v.pending.is_some());
+    if !active {
+        s.set_status(name, "Mode manual");
+    }
+}
+pub fn may_send(s: &crate::server::Srv, name: &str) -> bool {
+    s.official
+        .slots
+        .lock()
+        .unwrap()
+        .get(name)
+        .is_some_and(|slot| {
+            slot.ready
+                && slot
+                    .account
+                    .as_ref()
+                    .is_some_and(|a| a.write && a.expires > Instant::now())
+        })
+}
+pub fn writing(s: &crate::server::Srv) -> bool {
+    ["youtube", "twitch"].iter().any(|p| may_send(s, p))
+}
+fn connected(s: &S, p: Platform, a: &Account) {
+    let mut slots = s.official.slots.lock().unwrap();
+    let Some(slot) = slots.get_mut(p.name()).filter(|v| v.epoch == a.epoch) else {
+        return;
+    };
+    slot.ready = true;
+    drop(slots);
+    s.set_status(p.name(), &format!("terhubung · {}", a.name));
+    publish(s);
+}
+pub fn reset(s: &S, name: &str) {
+    let mut slots = s.official.slots.lock().unwrap();
+    let v = slots.entry(name.to_owned()).or_default();
+    v.epoch = v.epoch.wrapping_add(1);
+    v.ready = false;
+    v.pending = None;
+    v.account = None;
+    if let Some(task) = v.reader.take() {
+        task.abort();
+    }
+}
+fn publish(s: &S) {
+    let settings = s.st.lock().unwrap().settings.clone();
+    s.emit("settings", settings);
+}
+pub fn begin(s: &S, name: &str, write: bool) -> Result<()> {
+    let p = Platform::parse(name)?;
+    let client = p.client()?;
+    if !s.is_en(name) {
+        return Err("Aktifkan platform di Koneksi terlebih dahulu.".into());
+    }
+    reset(s, name);
+    let state = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
+    let verifier = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
+    let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+    let port = s.st.lock().unwrap().port;
+    let mut url = url::Url::parse(if p == Platform::Youtube {
+        "https://accounts.google.com/o/oauth2/v2/auth"
+    } else {
+        "https://id.twitch.tv/oauth2/authorize"
+    })
+    .unwrap();
+    url.query_pairs_mut().extend_pairs([
+        ("client_id", client.as_str()),
+        ("redirect_uri", &p.redirect(port)),
+        ("scope", p.scopes(write)),
+        ("state", &state),
+        ("response_type", "code"),
+        ("code_challenge_method", "S256"),
+        ("code_challenge", &challenge),
+    ]);
+    {
+        let mut slots = s.official.slots.lock().unwrap();
+        let v = slots.get_mut(name).unwrap();
+        v.pending = Some(Pending {
+            state,
+            verifier,
+            write,
+            expires: Instant::now() + Duration::from_secs(300),
+            epoch: v.epoch,
+        });
+    }
+    s.set_status(name, "Menunggu izin di browser");
+    publish(s);
+    s.bridge.fire("open", vec![json!(url.as_str())]);
+    Ok(())
+}
+pub async fn callback(s: &S, name: &str, q: &HashMap<String, String>) -> Result<()> {
+    let p = Platform::parse(name)?;
+    let pending = {
+        let mut slots = s.official.slots.lock().unwrap();
+        let slot = slots.get_mut(name).ok_or("Login belum dimulai.")?;
+        let ok = slot
+            .pending
+            .as_ref()
+            .is_some_and(|v| v.expires > Instant::now() && Some(&v.state) == q.get("state"));
+        if !ok {
+            return Err("Permintaan login kedaluwarsa atau tidak cocok.".into());
+        }
+        slot.pending.take().unwrap()
+    };
+    let epoch = pending.epoch;
+    let result = finish(s, p, pending, q).await;
+    if let Err(e) = &result {
+        if check(s, p, epoch) {
+            s.set_status(name, e);
+            publish(s);
+        }
+    }
+    result
+}
+async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String>) -> Result<()> {
+    let code = q.get("code").ok_or("Login dibatalkan.")?;
+    let client = p.client()?;
+    let port = s.st.lock().unwrap().port;
+    let redirect = p.redirect(port);
+    let http = http()?;
+    let mut form = vec![
+        ("client_id", client.as_str()),
+        ("code", code.as_str()),
+        ("grant_type", "authorization_code"),
+        ("redirect_uri", &redirect),
+        ("code_verifier", &pending.verifier),
+    ];
+    let secret = std::env::var("CSL_GOOGLE_DESKTOP_SECRET").ok();
+    if p == Platform::Youtube {
+        if let Some(v) = secret.as_deref() {
+            form.push(("client_secret", v));
+        }
+    }
+    let result = response(http.post(endpoint(s, p.token_url())).form(&form)).await?;
+    let token = field(&result, "/access_token")?;
+    let scopes: Vec<&str> = if let Some(arr) = result["scope"].as_array() {
+        arr.iter().filter_map(Value::as_str).collect()
+    } else {
+        result["scope"]
+            .as_str()
+            .unwrap_or("")
+            .split_whitespace()
+            .collect()
+    };
+    if !p
+        .scopes(pending.write)
+        .split_whitespace()
+        .all(|scope| scopes.contains(&scope))
+    {
+        return Err("Izin yang dipilih belum diberikan.".into());
+    }
+    let (id, name, chat) = if p == Platform::Youtube {
+        let chan = response(
+            http.get(endpoint(s, format!("{YT}/channels")))
+                .bearer_auth(token)
+                .query(&[("part", "snippet"), ("mine", "true")]),
+        )
+        .await?;
+        let id = field(&chan, "/items/0/id")?;
+        let name = field(&chan, "/items/0/snippet/title")?;
+        let live = response(
+            http.get(endpoint(s, format!("{YT}/liveBroadcasts")))
+                .bearer_auth(token)
+                .query(&[
+                    ("part", "id,snippet,status"),
+                    ("broadcastStatus", "active"),
+                    ("broadcastType", "all"),
+                    ("maxResults", "50"),
+                ]),
+        )
+        .await?;
+        let mut active = live["items"].as_array().into_iter().flatten().filter(|v| {
+            v.pointer("/status/lifeCycleStatus") == Some(&json!("live"))
+                && v.pointer("/snippet/channelId").and_then(Value::as_str) == Some(id)
+        });
+        let item = active.next().ok_or(
+            "Belum menemukan siaran aktif milik akun ini. Mulai live lalu sambungkan lagi.",
+        )?;
+        if active.next().is_some() {
+            return Err("Ada beberapa siaran aktif. Gunakan halaman resmi untuk memilih.".into());
+        }
+        (
+            id.to_owned(),
+            name.to_owned(),
+            field(item, "/snippet/liveChatId")?.to_owned(),
+        )
+    } else {
+        let u = response(
+            http.get(endpoint(s, format!("{TW}/users")))
+                .bearer_auth(token)
+                .header("Client-Id", &client),
+        )
+        .await?;
+        let id = field(&u, "/data/0/id")?;
+        (
+            id.to_owned(),
+            field(&u, "/data/0/display_name")?.to_owned(),
+            id.to_owned(),
+        )
+    };
+    let ttl = result["expires_in"]
+        .as_u64()
+        .filter(|v| *v > 0)
+        .ok_or("Masa berlaku token tidak tersedia.")?;
+    let account = Account {
+        protected: protect(token.as_bytes(), true)?,
+        id,
+        name,
+        chat,
+        write: pending.write,
+        expires: Instant::now() + Duration::from_secs(ttl.min(86400)),
+        epoch: pending.epoch,
+    };
+    {
+        let mut slots = s.official.slots.lock().unwrap();
+        let slot = slots.get_mut(p.name()).unwrap();
+        if slot.epoch != pending.epoch {
+            return Err("Login sudah dibatalkan.".into());
+        }
+        slot.account = Some(account.clone());
+        let owner = s.clone();
+        let generation = account.epoch;
+        slot.reader = Some(
+            tokio::spawn(async move {
+                let stop = tokio::time::timeout_at(
+                    account.expires.into(),
+                    read(&owner, p, &account, &client, &http),
+                )
+                .await;
+                let reason = stop
+                    .unwrap_or_else(|_| Err("Sesi berakhir. Sambungkan lagi.".into()))
+                    .err()
+                    .unwrap_or_else(|| "Live berakhir.".into());
+                let mut slots = owner.official.slots.lock().unwrap();
+                if let Some(slot) = slots.get_mut(p.name()).filter(|v| v.epoch == generation) {
+                    slot.ready = false;
+                    drop(slots);
+                    owner.set_status(p.name(), &reason);
+                    publish(&owner);
+                }
+            })
+            .abort_handle(),
+        );
+    }
+    publish(s);
+    Ok(())
+}
+async fn read(s: &S, p: Platform, a: &Account, client: &str, http: &reqwest::Client) -> Result<()> {
+    let mut seen = VecDeque::new();
+    if p == Platform::Youtube {
+        let mut page = String::new();
+        loop {
+            let mut req = http
+                .get(endpoint(s, format!("{YT}/liveChat/messages")))
+                .bearer_auth(access(a)?)
+                .query(&[
+                    ("liveChatId", a.chat.as_str()),
+                    ("part", "id,snippet,authorDetails"),
+                ]);
+            if !page.is_empty() {
+                req = req.query(&[("pageToken", &page)]);
+            }
+            let batch = response(req).await?;
+            if !check(s, p, a.epoch) {
+                return Ok(());
+            }
+            if page.is_empty() {
+                connected(s, p, a);
+            }
+            for item in batch["items"].as_array().into_iter().flatten() {
+                if let Some(msg) = youtube_message(item) {
+                    push_once(s, &mut seen, item["id"].as_str(), msg);
+                }
+            }
+            if batch["offlineAt"].is_string() {
+                return Ok(());
+            }
+            page = field(&batch, "/nextPageToken")?.into();
+            tokio::time::sleep(Duration::from_millis(
+                batch["pollingIntervalMillis"]
+                    .as_u64()
+                    .unwrap_or(5000)
+                    .max(1000),
+            ))
+            .await;
+        }
+    }
+    let mut url = endpoint(s, "wss://eventsub.wss.twitch.tv/ws");
+    let mut transferred = false;
+    let mut validated = None;
+    loop {
+        let (mut socket, _) = tokio::time::timeout(
+            Duration::from_secs(15),
+            tokio_tungstenite::connect_async(&url),
+        )
+        .await
+        .map_err(|_| "Twitch tidak merespons.")?
+        .map_err(|_| "Koneksi Twitch gagal.")?;
+        let mut timeout = Duration::from_secs(15);
+        loop {
+            let frame = tokio::time::timeout(timeout, socket.next())
+                .await
+                .map_err(|_| "Koneksi Twitch kedaluwarsa.")?
+                .ok_or("Koneksi Twitch ditutup.")?
+                .map_err(|_| "Koneksi Twitch terputus.")?;
+            let body = match frame {
+                Message::Text(t) => t,
+                Message::Ping(v) => {
+                    socket
+                        .send(Message::Pong(v))
+                        .await
+                        .map_err(|_| "Twitch terputus.")?;
+                    continue;
+                }
+                Message::Close(_) => return Err("Twitch terputus. Sambungkan lagi.".into()),
+                _ => continue,
+            };
+            let event: Value =
+                serde_json::from_str(&body).map_err(|_| "Event Twitch tidak terbaca.")?;
+            if !check(s, p, a.epoch) {
+                return Ok(());
+            }
+            if validated.map_or(true, |time: Instant| {
+                time.elapsed() >= Duration::from_secs(3300)
+            }) {
+                let validation = response(
+                    http.get(endpoint(s, "https://id.twitch.tv/oauth2/validate"))
+                        .bearer_auth(access(a)?),
+                )
+                .await?;
+                if field(&validation, "/client_id")? != client
+                    || field(&validation, "/user_id")? != a.id
+                {
+                    return Err("Identitas sesi Twitch berubah.".into());
+                }
+                validated = Some(Instant::now());
+            }
+            match event
+                .pointer("/metadata/message_type")
+                .and_then(Value::as_str)
+            {
+                Some("session_welcome") => {
+                    if !transferred {
+                        response(http.post(endpoint(s,format!("{TW}/eventsub/subscriptions"))).header("Client-Id",client).bearer_auth(access(a)?).json(&json!({"type":"channel.chat.message","version":"1","condition":{"broadcaster_user_id":a.id,"user_id":a.id},"transport":{"method":"websocket","session_id":field(&event,"/payload/session/id")?}}))).await?;
+                    }
+                    timeout = Duration::from_secs(
+                        event
+                            .pointer("/payload/session/keepalive_timeout_seconds")
+                            .and_then(Value::as_u64)
+                            .unwrap_or(10)
+                            .min(600)
+                            + 5,
+                    );
+                    connected(s, p, a);
+                }
+                Some("notification") => {
+                    let v = &event["payload"]["event"];
+                    if v["broadcaster_user_id"] == a.id {
+                        if let (Ok(text), Ok(name)) =
+                            (field(v, "/message/text"), field(v, "/chatter_user_name"))
+                        {
+                            push_once(
+                                s,
+                                &mut seen,
+                                v["message_id"].as_str(),
+                                json!({"p":"twitch","text":text,"name":name,"owner":v["chatter_user_id"]==a.id}),
+                            );
+                        }
+                    }
+                }
+                Some("session_reconnect") => {
+                    let next = url::Url::parse(field(&event, "/payload/session/reconnect_url")?)
+                        .map_err(|_| "Alamat sambung ulang tidak valid.")?;
+                    if next.scheme() != "wss"
+                        || !next
+                            .host_str()
+                            .is_some_and(|h| h == "twitch.tv" || h.ends_with(".twitch.tv"))
+                    {
+                        return Err("Alamat sambung ulang tidak dikenal.".into());
+                    }
+                    url = next.into();
+                    transferred = true;
+                    break;
+                }
+                Some("revocation") => return Err("Izin Twitch dicabut. Sambungkan lagi.".into()),
+                _ => {}
+            }
+        }
+    }
+}
+fn push_once(s: &S, seen: &mut VecDeque<String>, id: Option<&str>, msg: Value) {
+    let Some(id) = id else { return };
+    if seen.iter().any(|v| v == id) {
+        return;
+    }
+    seen.push_back(id.into());
+    if seen.len() > 4096 {
+        seen.pop_front();
+    }
+    s.push(msg);
+}
+fn youtube_message(item: &Value) -> Option<Value> {
+    let snippet = &item["snippet"];
+    let author = &item["authorDetails"];
+    let name = author["displayName"].as_str()?;
+    let text = snippet["displayMessage"].as_str()?;
+    let mut m = json!({"p":"youtube","text":text,"name":name,"avatar":author["profileImageUrl"],"mod":author["isChatModerator"],"owner":author["isChatOwner"],"member":author["isChatSponsor"]});
+    if let Some(amount) = snippet
+        .pointer("/superChatDetails/amountDisplayString")
+        .or_else(|| snippet.pointer("/superStickerDetails/amountDisplayString"))
+    {
+        m["sc"] = json!({"amount":amount,"color":"#ffca28"});
+    }
+    Some(m)
+}
+pub async fn disconnect(s: &S, name: &str) -> Result<()> {
+    let p = Platform::parse(name)?;
+    let token = s
+        .official
+        .slots
+        .lock()
+        .unwrap()
+        .get(name)
+        .and_then(|slot| slot.account.as_ref())
+        .and_then(|a| access(a).ok());
+    reset(s, name);
+    s.set_status(name, "Mode manual");
+    publish(s);
+    if let Some(token) = token {
+        let http = http()?;
+        let req = if p == Platform::Youtube {
+            http.post(endpoint(s, "https://oauth2.googleapis.com/revoke"))
+                .form(&[("token", token)])
+        } else {
+            http.post(endpoint(s, "https://id.twitch.tv/oauth2/revoke"))
+                .form(&[("client_id", p.client()?), ("token", token)])
+        };
+        #[cfg(test)]
+        assert_eq!(req.try_clone().unwrap().build().unwrap().url().host_str(), Some("127.0.0.1"));
+        if !req.send().await.is_ok_and(|v| v.status().is_success()) {
+            return Err("Sesi lokal sudah ditutup. Periksa izin aplikasi di akun platform.".into());
+        }
+    }
+    Ok(())
+}
+pub async fn send(s: &S, b: &Value) -> Value {
+    let Ok(_sending) = s.official.send_lock.try_lock() else {
+        return json!({"error":"Tunggu hasil kiriman sebelumnya."});
+    };
+    let text = b["text"].as_str().unwrap_or("").trim();
+    if text.is_empty() || text.chars().count() > 190 || text.chars().any(char::is_control) {
+        return json!({"error":"Pesan harus 1–190 karakter dalam satu baris."});
+    }
+    let mut output = serde_json::Map::new();
+    let mut selected = Vec::new();
+    for dest in b["targets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
+        if output.contains_key(dest) {
+            continue;
+        }
+        output.insert(
+            dest.into(),
+            json!("Kirim belum diizinkan untuk tujuan ini."),
+        );
+        if let Ok(p) = Platform::parse(dest) {
+            if !may_send(s, dest) {
+                continue;
+            }
+            if let Some(a) = s
+                .official
+                .slots
+                .lock()
+                .unwrap()
+                .get(dest)
+                .and_then(|v| v.account.clone())
+                .filter(|a| a.write && a.expires > Instant::now())
+            {
+                selected.push((p, a));
+            }
+        }
+    }
+    if selected.is_empty() {
+        return Value::Object(output);
+    }
+    let names = selected
+        .iter()
+        .map(|(p, a)| format!("{} · {}", p.name(), a.name))
+        .collect::<Vec<_>>()
+        .join("\n");
+    if s.bridge
+        .ask(
+            "confirmOfficialChat",
+            vec![json!(names), json!(text)],
+            json!(false),
+        )
+        .await
+        != true
+    {
+        return json!({"error":"Pengiriman dibatalkan atau konfirmasi kedaluwarsa."});
+    }
+    for (p, a) in selected {
+        let r=async{
+            if !check(s,p,a.epoch)||!may_send(s,p.name())||!s.is_en(p.name()){return Err("Akun atau tujuan sudah berubah.".into());}
+            let http=http()?;let token=access(&a)?;
+            if p==Platform::Youtube{
+                let result=response(http.post(endpoint(s,format!("{YT}/liveChat/messages"))).bearer_auth(token).query(&[("part","snippet")]).json(&json!({"snippet":{"liveChatId":a.chat,"type":"textMessageEvent","textMessageDetails":{"messageText":text}}}))).await?;
+                field(&result,"/id")?;
+            }else{
+                let result=response(http.post(endpoint(s,format!("{TW}/chat/messages"))).header("Client-Id",p.client()?).bearer_auth(token).json(&json!({"broadcaster_id":a.chat,"sender_id":a.id,"message":text}))).await?;
+                if result.pointer("/data/0/is_sent")!=Some(&Value::Bool(true)){return Err(result.pointer("/data/0/drop_reason/message").and_then(Value::as_str).unwrap_or("Twitch belum mengonfirmasi pengiriman.").into());}
+            } Ok::<_,String>(())
+        }.await;
+        output.insert(
+            p.name().into(),
+            json!(r.err().unwrap_or_else(|| "ok".into())),
+        );
+    }
+    Value::Object(output)
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use axum::{
+        extract::{
+            ws::{Message as AxMessage, WebSocketUpgrade},
+            Request, State,
+        },
+        response::IntoResponse,
+        routing::get,
+        Router,
+    };
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    };
+
+    async fn mock(State(posts): State<Arc<AtomicUsize>>, req: Request) -> axum::response::Response {
+        let route = req.uri().path().to_owned();
+        let method = req.method().clone();
+        let body = axum::body::to_bytes(req.into_body(), 8192).await.unwrap();
+        let result = match route.as_str() {
+            "/token" | "/oauth2/token" => {
+                let form: HashMap<String, String> =
+                    url::form_urlencoded::parse(&body).into_owned().collect();
+                assert!(form["code_verifier"].len() >= 43);
+                assert_eq!(form["code"], "fixture-code");
+                let scope = if route == "/token" {
+                    json!(Platform::Youtube.scopes(true))
+                } else {
+                    json!(["user:read:chat", "user:write:chat"])
+                };
+                json!({"access_token":"private-fixture","scope":scope,"expires_in":3600})
+            }
+            "/youtube/v3/channels" => {
+                json!({"items":[{"id":"owner","snippet":{"title":"Kanal uji"}}]})
+            }
+            "/youtube/v3/liveBroadcasts" => {
+                json!({"items":[{"snippet":{"channelId":"owner","liveChatId":"room"},"status":{"lifeCycleStatus":"live"}}]})
+            }
+            "/youtube/v3/liveChat/messages" if method == "GET" => {
+                let msg = json!({"id":"1","authorDetails":{"displayName":"Penonton"},"snippet":{"displayMessage":"Pesan YouTube"}});
+                json!({"items":[msg.clone(),msg],"nextPageToken":"next","pollingIntervalMillis":60000})
+            }
+            "/helix/users" => json!({"data":[{"id":"owner","display_name":"Kanal Twitch"}]}),
+            "/oauth2/validate" => json!({"client_id":"fixture-twitch","user_id":"owner"}),
+            "/helix/eventsub/subscriptions" => {
+                let b: Value = serde_json::from_slice(&body).unwrap();
+                assert_eq!(b["transport"]["session_id"], "socket");
+                json!({"data":[{}]})
+            }
+            "/youtube/v3/liveChat/messages" | "/helix/chat/messages" => {
+                posts.fetch_add(1, Ordering::SeqCst);
+                let b: Value = serde_json::from_slice(&body).unwrap();
+                if route.contains("youtube") {
+                    assert_eq!(b["snippet"]["liveChatId"], "room");
+                    json!({"id":"sent"})
+                } else {
+                    assert_eq!(b["sender_id"], "owner");
+                    json!({"data":[{"is_sent":false,"drop_reason":{"message":"Slow mode"}}]})
+                }
+            }
+            "/revoke" | "/oauth2/revoke" => json!({}),
+            _ => return axum::http::StatusCode::NOT_FOUND.into_response(),
+        };
+        result.to_string().into_response()
+    }
+    async fn ws(upgrade: WebSocketUpgrade) -> impl IntoResponse {
+        upgrade.on_upgrade(|mut sock|async move{
+            let welcome=json!({"metadata":{"message_type":"session_welcome"},"payload":{"session":{"id":"socket","keepalive_timeout_seconds":10}}});
+            let msg=json!({"metadata":{"message_type":"notification"},"payload":{"event":{"broadcaster_user_id":"owner","message_id":"1","chatter_user_name":"Penonton","message":{"text":"Pesan Twitch"}}}});
+            for frame in [welcome,msg.clone(),msg]{sock.send(AxMessage::Text(frame.to_string())).await.unwrap();}
+            while sock.recv().await.is_some(){}
+        })
+    }
+    #[tokio::test]
+    async fn official_accounts_read_confirm_send_and_disconnect() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let posts = Arc::new(AtomicUsize::new(0));
+        let mock_api = Router::new()
+            .route("/ws", get(ws))
+            .fallback(mock)
+            .with_state(posts.clone());
+        let server = tokio::spawn(async move { axum::serve(listener, mock_api).await.unwrap() });
+        let dir = std::env::temp_dir().join(format!("csl-accounts-{}", rand::random::<u64>()));
+        std::fs::create_dir(&dir).unwrap();
+        let s = crate::server::Srv::new(dir.clone(), dir.clone(), crate::bridge::Bridge::new());
+        *s.official.mock_origin.lock().unwrap() = Some(addr.to_string());
+        // Processus tes tersendiri, tanpa kredensial pengguna.
+        std::env::set_var("CSL_GOOGLE_CLIENT_ID", "fixture-google");
+        std::env::set_var("CSL_TWITCH_CLIENT_ID", "fixture-twitch");
+        s.st.lock()
+            .unwrap()
+            .cfg
+            .insert("enabled".into(), json!({"youtube":true,"twitch":true}));
+        for p in [Platform::Youtube, Platform::Twitch] {
+            begin(&s, p.name(), true).unwrap();
+            let mut q = HashMap::from([
+                ("state".into(), "salah".into()),
+                ("code".into(), "fixture-code".into()),
+            ]);
+            assert!(callback(&s, p.name(), &q).await.is_err());
+            q.insert(
+                "state".into(),
+                s.official.slots.lock().unwrap()[p.name()]
+                    .pending
+                    .as_ref()
+                    .unwrap()
+                    .state
+                    .clone(),
+            );
+            callback(&s, p.name(), &q).await.unwrap();
+            assert!(callback(&s, p.name(), &q).await.is_err());
+        }
+        tokio::time::timeout(Duration::from_secs(8), async {
+            while s.st.lock().unwrap().history.len() != 2 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(writing(&s));
+        let b = json!({"targets":["youtube","twitch","youtube"],"text":"pesan uji"});
+        let owner = s.clone();
+        let task = tokio::spawn(async move { send(&owner, &b).await });
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        assert_eq!(posts.load(Ordering::SeqCst), 0);
+        s.bridge.reply(1, Some(json!(true)));
+        let result = task.await.unwrap();
+        assert_eq!(result, json!({"youtube":"ok","twitch":"Slow mode"}));
+        assert_eq!(posts.load(Ordering::SeqCst), 2);
+        for p in ["youtube", "twitch"] {
+            disconnect(&s, p).await.unwrap();
+        }
+        assert!(!writing(&s));
+        server.abort();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
