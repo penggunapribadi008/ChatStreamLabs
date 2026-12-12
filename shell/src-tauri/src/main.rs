@@ -306,6 +306,8 @@ fn restore_bounds(app: &AppHandle, w: &WebviewWindow, key: &str) {
 }
 
 // ---------------------------------------------------------------- Dashboard
+mod dashboard_resize;
+
 fn make_dash(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let w = wb(app, "dash", WebviewUrl::External(page_url(app, "/?view=dashboard")))
         .title("ChatStream Labs - Dashboard")
@@ -322,6 +324,17 @@ fn make_dash(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         })
         .build()?;
     restore_bounds(app, &w, "dash");
+    // Tauri may recreate the Dashboard from a worker after suspension.
+    if let Some(hwnd) = hwnd_of(&w) {
+        let handle = app.clone();
+        if app.run_on_main_thread(move || {
+            if !dashboard_resize::install(hwnd) {
+                log(&handle, "Pratinjau resize tidak tersedia, memakai resize Windows.");
+            }
+        }).is_err() {
+            log(app, "Gagal menjadwalkan pratinjau resize Dashboard.");
+        }
+    }
     let _ = w.set_content_protected(false); // v1.1.9: Dashboard selalu terlihat di OBS
     let a = app.clone();
     w.on_window_event(move |ev| match ev {
