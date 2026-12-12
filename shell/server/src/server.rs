@@ -171,7 +171,11 @@ pub fn public_settings(global: &mut Value) {
 pub fn display_settings(s: &Srv, settings: &Value) -> Value {
     let mut copy = settings.clone();
     if crate::PUBLIC_BUILD {
-        if let Some(g) = copy["global"].as_object_mut() { g.remove("obsPass"); g.insert("sendOn".into(), json!(crate::official::writing(s))); }
+        if let Some(g) = copy["global"].as_object_mut() {
+            g.remove("obsPass");
+            g.insert("sendOn".into(), json!(crate::official::writing(s)));
+            g.insert("senders".into(), crate::official::sender_status(s));
+        }
     }
     copy
 }

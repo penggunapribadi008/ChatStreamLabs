@@ -24,6 +24,7 @@ pub fn cur_gen(s: &S, i: usize) -> u64 {
 /// naikkan generasi sambungan platform i dan hentikan tugas lamanya
 fn bump(s: &S, i: usize) -> u64 {
     let mut st = s.st.lock().unwrap();
+    if i == 0 { st.yt_live.clear(); }
     st.gen[i] += 1;
     if let Some(h) = st.tasks[i].take() {
         h.abort();
@@ -494,7 +495,7 @@ async fn kk_once(s: &S, my: u64, slug: &str, fails: &mut u32) -> String {
 
 // ---------------------------------------------------------------- berhenti semua
 pub fn stop_all(s: &S) {
-    for p in ["youtube","twitch"] {crate::official::reset(s,p);}
+    for p in ["youtube", "twitch"] { crate::official::clear_sender(s, p); }
     for i in 0..4 {
         bump(s, i);
     }

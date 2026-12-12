@@ -62,7 +62,10 @@ impl Platform {
             "https://id.twitch.tv/oauth2/token"
         }
     }
-    fn scopes(self, write: bool) -> &'static str {
+    fn scopes(self, write: bool, send_only: bool) -> &'static str {
+        if self == Self::Twitch && send_only {
+            return "user:write:chat";
+        }
         match (self, write) {
             (Self::Youtube, true) => "https://www.googleapis.com/auth/youtube.force-ssl",
             (Self::Youtube, false) => "https://www.googleapis.com/auth/youtube.readonly",
@@ -84,6 +87,7 @@ impl Platform {
 }
 
 struct Pending {
+    target: Option<String>,
     state: String,
     verifier: String,
     write: bool,
@@ -92,6 +96,7 @@ struct Pending {
 }
 #[derive(Clone)]
 struct Account {
+    target: Option<String>,
     protected: Vec<u8>,
     id: String,
     name: String,
@@ -109,9 +114,11 @@ pub struct Official {
 }
 #[derive(Default)]
 struct Slot {
+    valid_until: Option<Instant>,
     ready: bool,
     epoch: u64,
     pending: Option<Pending>,
+    notice: String,
     account: Option<Account>,
     reader: Option<tokio::task::AbortHandle>,
 }
@@ -180,7 +187,16 @@ fn http() -> Result<reqwest::Client> {
 }
 async fn response(request: reqwest::RequestBuilder) -> Result<Value> {
     #[cfg(test)]
-    assert_eq!(request.try_clone().unwrap().build().unwrap().url().host_str(), Some("127.0.0.1"));
+    assert_eq!(
+        request
+            .try_clone()
+            .unwrap()
+            .build()
+            .unwrap()
+            .url()
+            .host_str(),
+        Some("127.0.0.1")
+    );
     let r = request
         .send()
         .await
@@ -243,6 +259,9 @@ pub fn may_send(s: &crate::server::Srv, name: &str) -> bool {
         .is_some_and(|slot| {
             slot.ready
                 && slot
+                    .valid_until
+                    .is_some_and(|deadline| Instant::now() < deadline)
+                && slot
                     .account
                     .as_ref()
                     .is_some_and(|a| a.write && a.expires > Instant::now())
@@ -261,12 +280,22 @@ fn connected(s: &S, p: Platform, a: &Account) {
     s.set_status(p.name(), &format!("terhubung · {}", a.name));
     publish(s);
 }
+pub fn clear_sender(s: &S, name: &str) {
+    if !crate::PUBLIC_BUILD {
+        return;
+    }
+    reset(s, name);
+    publish(s);
+}
+
 pub fn reset(s: &S, name: &str) {
     let mut slots = s.official.slots.lock().unwrap();
     let v = slots.entry(name.to_owned()).or_default();
     v.epoch = v.epoch.wrapping_add(1);
     v.ready = false;
+    v.valid_until = None;
     v.pending = None;
+    v.notice.clear();
     v.account = None;
     if let Some(task) = v.reader.take() {
         task.abort();
@@ -276,7 +305,52 @@ fn publish(s: &S) {
     let settings = s.st.lock().unwrap().settings.clone();
     s.emit("settings", settings);
 }
-pub fn begin(s: &S, name: &str, write: bool) -> Result<()> {
+fn active_target(s: &S, p: Platform) -> Result<String> {
+    let st = s.st.lock().unwrap();
+    let missing = "Sambungkan live lewat username terlebih dahulu.";
+    if st.status.get(p.name()).and_then(Value::as_str) != Some("terhubung") {
+        return Err(missing.into());
+    }
+    match p {
+        Platform::Youtube if !st.yt_live.is_empty() => Ok(st.yt_live.clone()),
+        Platform::Twitch => st
+            .cfg
+            .get("twitch")
+            .and_then(Value::as_str)
+            .and_then(crate::targets::tw_target)
+            .ok_or_else(|| missing.into()),
+        _ => Err(missing.into()),
+    }
+}
+
+pub fn sender_status(s: &crate::server::Srv) -> Value {
+    let slots = s.official.slots.lock().unwrap();
+    let mut result = json!({});
+    for p in [Platform::Youtube, Platform::Twitch] {
+        let slot = slots.get(p.name());
+        let pending = slot
+            .and_then(|v| v.pending.as_ref())
+            .is_some_and(|v| v.expires > Instant::now());
+        let account = slot
+            .and_then(|v| v.account.as_ref())
+            .filter(|a| a.expires > Instant::now());
+        result[p.name()] = json!({
+            "configured": p.client().is_ok(),
+            "pending": pending,
+            "account": account.map(|a| &a.name),
+            "notice": slot.map(|v| &v.notice),
+        });
+    }
+    result
+}
+
+pub fn authorize_sender(s: &S, name: &str) -> Result<()> {
+    let p = Platform::parse(name)?;
+    p.client()?;
+    begin(s, name, true, Some(active_target(s, p)?))
+}
+
+fn begin(s: &S, name: &str, write: bool, target: Option<String>) -> Result<()> {
     let p = Platform::parse(name)?;
     let client = p.client()?;
     if !s.is_en(name) {
@@ -296,7 +370,7 @@ pub fn begin(s: &S, name: &str, write: bool) -> Result<()> {
     url.query_pairs_mut().extend_pairs([
         ("client_id", client.as_str()),
         ("redirect_uri", &p.redirect(port)),
-        ("scope", p.scopes(write)),
+        ("scope", p.scopes(write, target.is_some())),
         ("state", &state),
         ("response_type", "code"),
         ("code_challenge_method", "S256"),
@@ -305,7 +379,28 @@ pub fn begin(s: &S, name: &str, write: bool) -> Result<()> {
     {
         let mut slots = s.official.slots.lock().unwrap();
         let v = slots.get_mut(name).unwrap();
+        let owner = s.clone();
+        let epoch = v.epoch;
+        v.reader = Some(
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(300)).await;
+                {
+                    let mut slots = owner.official.slots.lock().unwrap();
+                    let Some(slot) = slots
+                        .get_mut(p.name())
+                        .filter(|v| v.epoch == epoch && v.pending.is_some())
+                    else {
+                        return;
+                    };
+                    slot.pending = None;
+                    slot.notice = "Waktu login habis. Coba lagi.".into();
+                }
+                publish(&owner);
+            })
+            .abort_handle(),
+        );
         v.pending = Some(Pending {
+            target,
             state,
             verifier,
             write,
@@ -313,7 +408,7 @@ pub fn begin(s: &S, name: &str, write: bool) -> Result<()> {
             epoch: v.epoch,
         });
     }
-    s.set_status(name, "Menunggu izin di browser");
+
     publish(s);
     s.bridge.fire("open", vec![json!(url.as_str())]);
     Ok(())
@@ -330,15 +425,20 @@ pub async fn callback(s: &S, name: &str, q: &HashMap<String, String>) -> Result<
         if !ok {
             return Err("Permintaan login kedaluwarsa atau tidak cocok.".into());
         }
+        if let Some(timer) = slot.reader.take() {
+            timer.abort();
+        }
         slot.pending.take().unwrap()
     };
     let epoch = pending.epoch;
     let result = finish(s, p, pending, q).await;
     if let Err(e) = &result {
-        if check(s, p, epoch) {
-            s.set_status(name, e);
-            publish(s);
+        let mut slots = s.official.slots.lock().unwrap();
+        if let Some(slot) = slots.get_mut(name).filter(|v| v.epoch == epoch) {
+            slot.notice = e.clone();
         }
+        drop(slots);
+        publish(s);
     }
     result
 }
@@ -361,6 +461,7 @@ async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String
             form.push(("client_secret", v));
         }
     }
+    let requested_at = Instant::now();
     let result = response(http.post(endpoint(s, p.token_url())).form(&form)).await?;
     let token = field(&result, "/access_token")?;
     let scopes: Vec<&str> = if let Some(arr) = result["scope"].as_array() {
@@ -373,7 +474,7 @@ async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String
             .collect()
     };
     if !p
-        .scopes(pending.write)
+        .scopes(pending.write, pending.target.is_some())
         .split_whitespace()
         .all(|scope| scopes.contains(&scope))
     {
@@ -400,7 +501,11 @@ async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String
         )
         .await?;
         let mut active = live["items"].as_array().into_iter().flatten().filter(|v| {
-            v.pointer("/status/lifeCycleStatus") == Some(&json!("live"))
+            pending
+                .target
+                .as_ref()
+                .map_or(true, |id| v["id"].as_str() == Some(id.as_str()))
+                && v.pointer("/status/lifeCycleStatus") == Some(&json!("live"))
                 && v.pointer("/snippet/channelId").and_then(Value::as_str) == Some(id)
         });
         let item = active.next().ok_or(
@@ -421,6 +526,11 @@ async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String
                 .header("Client-Id", &client),
         )
         .await?;
+        if let Some(target) = &pending.target {
+            if !field(&u, "/data/0/login")?.eq_ignore_ascii_case(target) {
+                return Err("Akun Twitch berbeda dari kanal yang tersambung.".into());
+            }
+        }
         let id = field(&u, "/data/0/id")?;
         (
             id.to_owned(),
@@ -432,14 +542,25 @@ async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String
         .as_u64()
         .filter(|v| *v > 0)
         .ok_or("Masa berlaku token tidak tersedia.")?;
+    if let Some(target) = &pending.target {
+        if active_target(s, p)? != *target {
+            return Err("Kanal berubah selama login. Ulangi pemberian izin.".into());
+        }
+    }
     let account = Account {
+        target: pending.target,
         protected: protect(token.as_bytes(), true)?,
         id,
         name,
         chat,
         write: pending.write,
-        expires: Instant::now() + Duration::from_secs(ttl.min(86400)),
+        expires: requested_at + Duration::from_secs(ttl.min(86400)),
         epoch: pending.epoch,
+    };
+    let valid_until = if p == Platform::Twitch {
+        validate_twitch(s, &account, &client, &http).await?
+    } else {
+        account.expires
     };
     {
         let mut slots = s.official.slots.lock().unwrap();
@@ -450,24 +571,36 @@ async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String
         slot.account = Some(account.clone());
         let owner = s.clone();
         let generation = account.epoch;
+        slot.valid_until = Some(valid_until);
+        let sender_only = account.target.is_some();
+        slot.ready = sender_only;
         slot.reader = Some(
             tokio::spawn(async move {
-                let stop = tokio::time::timeout_at(
-                    account.expires.into(),
-                    read(&owner, p, &account, &client, &http),
-                )
-                .await;
-                let reason = stop
-                    .unwrap_or_else(|_| Err("Sesi berakhir. Sambungkan lagi.".into()))
-                    .err()
-                    .unwrap_or_else(|| "Live berakhir.".into());
-                let mut slots = owner.official.slots.lock().unwrap();
-                if let Some(slot) = slots.get_mut(p.name()).filter(|v| v.epoch == generation) {
+                let monitor = monitor_session(&owner, p, &account, &client, &http, valid_until);
+                let reason = if sender_only {
+                    monitor.await
+                } else {
+                    tokio::select! {
+                        reason = monitor => reason,
+                        result = read(&owner, p, &account, &client, &http) =>
+                            result.err().unwrap_or_else(|| "Live berakhir.".into()),
+                    }
+                };
+                {
+                    let mut slots = owner.official.slots.lock().unwrap();
+                    let Some(slot) = slots.get_mut(p.name()).filter(|v| v.epoch == generation)
+                    else {
+                        return;
+                    };
                     slot.ready = false;
-                    drop(slots);
-                    owner.set_status(p.name(), &reason);
-                    publish(&owner);
+                    slot.account = None;
+                    slot.valid_until = None;
+                    slot.notice = reason.clone();
                 }
+                if !sender_only {
+                    owner.set_status(p.name(), &reason);
+                }
+                publish(&owner);
             })
             .abort_handle(),
         );
@@ -475,6 +608,84 @@ async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String
     publish(s);
     Ok(())
 }
+#[cfg(not(test))]
+const VALIDATION_PERIOD: Duration = Duration::from_secs(55 * 60);
+#[cfg(test)]
+const VALIDATION_PERIOD: Duration = Duration::from_millis(150);
+const EXPIRED: &str = "Izin berakhir. Hubungkan lagi untuk mengirim.";
+
+async fn validate_twitch(
+    s: &S,
+    account: &Account,
+    client: &str,
+    http: &reqwest::Client,
+) -> Result<Instant> {
+    let started = Instant::now();
+    let info = response(
+        http.get(endpoint(s, "https://id.twitch.tv/oauth2/validate"))
+            .bearer_auth(access(account)?),
+    )
+    .await
+    .map_err(|_| "Sesi Twitch tidak bisa diverifikasi. Hubungkan lagi.")?;
+    if field(&info, "/client_id")? != client || field(&info, "/user_id")? != account.id {
+        return Err("Identitas sesi Twitch berubah.".into());
+    }
+    let scopes = info["scopes"]
+        .as_array()
+        .ok_or("Izin Twitch tidak tersedia.")?;
+    for scope in Platform::Twitch
+        .scopes(account.write, account.target.is_some())
+        .split_whitespace()
+    {
+        if !scopes.iter().any(|v| v.as_str() == Some(scope)) {
+            return Err("Izin Twitch berubah. Hubungkan lagi.".into());
+        }
+    }
+    let ttl = info["expires_in"]
+        .as_u64()
+        .filter(|ttl| *ttl > 0)
+        .ok_or(EXPIRED)?;
+    let expires = account
+        .expires
+        .min(started + Duration::from_secs(ttl.min(86400)));
+    if expires <= Instant::now() {
+        return Err(EXPIRED.into());
+    }
+    Ok(expires.min(started + Duration::from_secs(3600)))
+}
+
+// Pemeriksaan berjalan meskipun tidak ada pesan. Masa validasi juga diperiksa
+// oleh may_send agar Dock tidak mengirim dengan sesi lama setelah PC bangun.
+async fn monitor_session(
+    s: &S,
+    p: Platform,
+    account: &Account,
+    client: &str,
+    http: &reqwest::Client,
+    mut deadline: Instant,
+) -> String {
+    loop {
+        let next = if p == Platform::Twitch {
+            (Instant::now() + VALIDATION_PERIOD).min(deadline)
+        } else {
+            deadline
+        };
+        tokio::time::sleep_until(next.into()).await;
+        if p != Platform::Twitch || Instant::now() >= deadline {
+            return EXPIRED.into();
+        }
+        deadline = match validate_twitch(s, account, client, http).await {
+            Ok(end) => end,
+            Err(reason) => return reason,
+        };
+        let mut slots = s.official.slots.lock().unwrap();
+        let Some(slot) = slots.get_mut(p.name()).filter(|v| v.epoch == account.epoch) else {
+            return "Sesi sudah ditutup.".into();
+        };
+        slot.valid_until = Some(deadline);
+    }
+}
+
 async fn read(s: &S, p: Platform, a: &Account, client: &str, http: &reqwest::Client) -> Result<()> {
     let mut seen = VecDeque::new();
     if p == Platform::Youtube {
@@ -517,7 +728,6 @@ async fn read(s: &S, p: Platform, a: &Account, client: &str, http: &reqwest::Cli
     }
     let mut url = endpoint(s, "wss://eventsub.wss.twitch.tv/ws");
     let mut transferred = false;
-    let mut validated = None;
     loop {
         let (mut socket, _) = tokio::time::timeout(
             Duration::from_secs(15),
@@ -549,21 +759,6 @@ async fn read(s: &S, p: Platform, a: &Account, client: &str, http: &reqwest::Cli
                 serde_json::from_str(&body).map_err(|_| "Event Twitch tidak terbaca.")?;
             if !check(s, p, a.epoch) {
                 return Ok(());
-            }
-            if validated.map_or(true, |time: Instant| {
-                time.elapsed() >= Duration::from_secs(3300)
-            }) {
-                let validation = response(
-                    http.get(endpoint(s, "https://id.twitch.tv/oauth2/validate"))
-                        .bearer_auth(access(a)?),
-                )
-                .await?;
-                if field(&validation, "/client_id")? != client
-                    || field(&validation, "/user_id")? != a.id
-                {
-                    return Err("Identitas sesi Twitch berubah.".into());
-                }
-                validated = Some(Instant::now());
             }
             match event
                 .pointer("/metadata/message_type")
@@ -654,7 +849,6 @@ pub async fn disconnect(s: &S, name: &str) -> Result<()> {
         .and_then(|slot| slot.account.as_ref())
         .and_then(|a| access(a).ok());
     reset(s, name);
-    s.set_status(name, "Mode manual");
     publish(s);
     if let Some(token) = token {
         let http = http()?;
@@ -666,7 +860,10 @@ pub async fn disconnect(s: &S, name: &str) -> Result<()> {
                 .form(&[("client_id", p.client()?), ("token", token)])
         };
         #[cfg(test)]
-        assert_eq!(req.try_clone().unwrap().build().unwrap().url().host_str(), Some("127.0.0.1"));
+        assert_eq!(
+            req.try_clone().unwrap().build().unwrap().url().host_str(),
+            Some("127.0.0.1")
+        );
         if !req.send().await.is_ok_and(|v| v.status().is_success()) {
             return Err("Sesi lokal sudah ditutup. Periksa izin aplikasi di akun platform.".into());
         }
@@ -735,6 +932,11 @@ pub async fn send(s: &S, b: &Value) -> Value {
     for (p, a) in selected {
         let r=async{
             if !check(s,p,a.epoch)||!may_send(s,p.name())||!s.is_en(p.name()){return Err("Akun atau tujuan sudah berubah.".into());}
+            if let Some(target) = &a.target {
+                if active_target(s, p)? != *target {
+                    return Err("Tujuan berubah. Hubungkan akun lagi.".into());
+                }
+            }
             let http=http()?;let token=access(&a)?;
             if p==Platform::Youtube{
                 let result=response(http.post(endpoint(s,format!("{YT}/liveChat/messages"))).bearer_auth(token).query(&[("part","snippet")]).json(&json!({"snippet":{"liveChatId":a.chat,"type":"textMessageEvent","textMessageDetails":{"messageText":text}}}))).await?;
@@ -769,7 +971,13 @@ mod tests {
         Arc,
     };
 
-    async fn mock(State(posts): State<Arc<AtomicUsize>>, req: Request) -> axum::response::Response {
+    #[derive(Default)]
+    struct MockApi {
+        posts: AtomicUsize,
+        validation: Mutex<Option<Value>>,
+    }
+
+    async fn mock(State(api): State<Arc<MockApi>>, req: Request) -> axum::response::Response {
         let route = req.uri().path().to_owned();
         let method = req.method().clone();
         let body = axum::body::to_bytes(req.into_body(), 8192).await.unwrap();
@@ -780,7 +988,7 @@ mod tests {
                 assert!(form["code_verifier"].len() >= 43);
                 assert_eq!(form["code"], "fixture-code");
                 let scope = if route == "/token" {
-                    json!(Platform::Youtube.scopes(true))
+                    json!(Platform::Youtube.scopes(true, false))
                 } else {
                     json!(["user:read:chat", "user:write:chat"])
                 };
@@ -790,21 +998,34 @@ mod tests {
                 json!({"items":[{"id":"owner","snippet":{"title":"Kanal uji"}}]})
             }
             "/youtube/v3/liveBroadcasts" => {
-                json!({"items":[{"snippet":{"channelId":"owner","liveChatId":"room"},"status":{"lifeCycleStatus":"live"}}]})
+                json!({"items":[{"id":"video-test1","snippet":{"channelId":"owner","liveChatId":"room"},"status":{"lifeCycleStatus":"live"}}]})
             }
             "/youtube/v3/liveChat/messages" if method == "GET" => {
                 let msg = json!({"id":"1","authorDetails":{"displayName":"Penonton"},"snippet":{"displayMessage":"Pesan YouTube"}});
                 json!({"items":[msg.clone(),msg],"nextPageToken":"next","pollingIntervalMillis":60000})
             }
-            "/helix/users" => json!({"data":[{"id":"owner","display_name":"Kanal Twitch"}]}),
-            "/oauth2/validate" => json!({"client_id":"fixture-twitch","user_id":"owner"}),
+            "/helix/users" => {
+                json!({"data":[{"id":"owner","login":"kanaluji","display_name":"Kanal Twitch"}]})
+            }
+            "/oauth2/validate" => {
+                let validation = api.validation.lock().unwrap().clone();
+                match validation {
+                    Some(Value::Null) => {
+                        return axum::http::StatusCode::UNAUTHORIZED.into_response()
+                    }
+                    Some(response) => response,
+                    None => {
+                        json!({"client_id":"fixture-twitch","user_id":"owner","expires_in":3600,"scopes":["user:read:chat","user:write:chat"]})
+                    }
+                }
+            }
             "/helix/eventsub/subscriptions" => {
                 let b: Value = serde_json::from_slice(&body).unwrap();
                 assert_eq!(b["transport"]["session_id"], "socket");
                 json!({"data":[{}]})
             }
             "/youtube/v3/liveChat/messages" | "/helix/chat/messages" => {
-                posts.fetch_add(1, Ordering::SeqCst);
+                api.posts.fetch_add(1, Ordering::SeqCst);
                 let b: Value = serde_json::from_slice(&body).unwrap();
                 if route.contains("youtube") {
                     assert_eq!(b["snippet"]["liveChatId"], "room");
@@ -831,11 +1052,12 @@ mod tests {
     async fn official_accounts_read_confirm_send_and_disconnect() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        let posts = Arc::new(AtomicUsize::new(0));
+        let api = Arc::new(MockApi::default());
+        let posts = &api.posts;
         let mock_api = Router::new()
             .route("/ws", get(ws))
             .fallback(mock)
-            .with_state(posts.clone());
+            .with_state(api.clone());
         let server = tokio::spawn(async move { axum::serve(listener, mock_api).await.unwrap() });
         let dir = std::env::temp_dir().join(format!("csl-accounts-{}", rand::random::<u64>()));
         std::fs::create_dir(&dir).unwrap();
@@ -849,7 +1071,7 @@ mod tests {
             .cfg
             .insert("enabled".into(), json!({"youtube":true,"twitch":true}));
         for p in [Platform::Youtube, Platform::Twitch] {
-            begin(&s, p.name(), true).unwrap();
+            begin(&s, p.name(), true, None).unwrap();
             let mut q = HashMap::from([
                 ("state".into(), "salah".into()),
                 ("code".into(), "fixture-code".into()),
@@ -888,6 +1110,94 @@ mod tests {
             disconnect(&s, p).await.unwrap();
         }
         assert!(!writing(&s));
+        {
+            let mut st = s.st.lock().unwrap();
+            st.cfg.insert("twitch".into(), json!("kanaluji"));
+            st.yt_live = "video-test1".into();
+            for name in ["youtube", "twitch"] {
+                st.status.insert(name.into(), json!("terhubung"));
+            }
+        }
+        for name in ["youtube", "twitch"] {
+            authorize_sender(&s, name).unwrap();
+            let state = s.official.slots.lock().unwrap()[name]
+                .pending
+                .as_ref()
+                .unwrap()
+                .state
+                .clone();
+            let query = HashMap::from([
+                ("state".into(), state),
+                ("code".into(), "fixture-code".into()),
+            ]);
+            callback(&s, name, &query).await.unwrap();
+            assert!(may_send(&s, name));
+            assert_eq!(s.st.lock().unwrap().status[name], "terhubung");
+        }
+        assert_eq!(s.st.lock().unwrap().history.len(), 2);
+        let owner = s.clone();
+        let task = tokio::spawn(async move {
+            send(
+                &owner,
+                &json!({"targets":["youtube","twitch"],"text":"uji"}),
+            )
+            .await
+        });
+        tokio::time::sleep(Duration::from_millis(40)).await;
+        s.st.lock().unwrap().yt_live = "other-video".into();
+        s.bridge.reply(2, Some(json!(true)));
+        let result = task.await.unwrap();
+        assert_ne!(result["youtube"], "ok");
+        assert_eq!(result["twitch"], "Slow mode");
+        assert_eq!(posts.load(Ordering::SeqCst), 3);
+        // Cabut izin tanpa chat baru. Timer harus membersihkan sesi pengirim.
+        *api.validation.lock().unwrap() = Some(Value::Null);
+        tokio::time::timeout(Duration::from_secs(4), async {
+            while may_send(&s, "twitch") {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(sender_status(&s)["twitch"]["account"].is_null());
+        assert!(may_send(&s, "youtube"));
+        assert_eq!(s.st.lock().unwrap().status["twitch"], "terhubung");
+        assert_eq!(posts.load(Ordering::SeqCst), 3);
+        for invalid in [
+            json!({"client_id":"other","user_id":"owner","expires_in":60,"scopes":["user:write:chat"]}),
+            json!({"client_id":"fixture-twitch","user_id":"other","expires_in":60,"scopes":["user:write:chat"]}),
+            json!({"client_id":"fixture-twitch","user_id":"owner","expires_in":60,"scopes":["user:read:chat"]}),
+            json!({"client_id":"fixture-twitch","user_id":"owner","expires_in":0,"scopes":["user:write:chat"]}),
+        ] {
+            *api.validation.lock().unwrap() = Some(invalid);
+            authorize_sender(&s, "twitch").unwrap();
+            let state = s.official.slots.lock().unwrap()["twitch"]
+                .pending
+                .as_ref()
+                .unwrap()
+                .state
+                .clone();
+            let query = HashMap::from([
+                ("state".into(), state),
+                ("code".into(), "fixture-code".into()),
+            ]);
+            assert!(callback(&s, "twitch", &query).await.is_err());
+            assert!(!may_send(&s, "twitch"));
+        }
+        authorize_sender(&s, "twitch").unwrap();
+        let state = s.official.slots.lock().unwrap()["twitch"]
+            .pending
+            .as_ref()
+            .unwrap()
+            .state
+            .clone();
+        let denied = HashMap::from([
+            ("state".into(), state),
+            ("error".into(), "access_denied".into()),
+        ]);
+        assert!(callback(&s, "twitch", &denied).await.is_err());
+        assert!(!may_send(&s, "twitch"));
+        assert_eq!(s.st.lock().unwrap().status["twitch"], "terhubung");
         server.abort();
         std::fs::remove_dir_all(dir).unwrap();
     }

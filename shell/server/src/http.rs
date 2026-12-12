@@ -322,6 +322,9 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
                         let st = s.st.lock().unwrap();
                         s.save_cfg(&st);
                     }
+                    if (changed || !on) && matches!(p.as_str(), "youtube" | "twitch") {
+                        crate::official::clear_sender(s, &p);
+                    }
                     match p.as_str() {
                         "youtube" => conn::start_yt(s),
                         "tiktok" => conn::start_tt(s),
@@ -390,6 +393,11 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
             });
         }),
         // Kirim PARALEL: platform yang lambat (mis. membuka tab, timeout 9 dtk) tidak menahan platform lain.
+        "/official/authorize" if crate::PUBLIC_BUILD => json_h!(b,{
+            match crate::official::authorize_sender(s,b["platform"].as_str().unwrap_or("")) {
+                Ok(()) => json!({"ok":true}), Err(e) => json!({"error":e})
+            }
+        }),
         "/official/disconnect" if crate::PUBLIC_BUILD => json_h!(b,{
             match crate::official::disconnect(s,b["platform"].as_str().unwrap_or("")).await { Ok(())=>json!({"ok":true}), Err(e)=>json!({"error":e}) }
         }),
@@ -589,6 +597,10 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
                 let c = |k: &str| vstr(st.cfg.get(k));
                 c("youtube") != f("youtube") || c("tiktok") != f("tiktok") || c("twitch") != f("twitch") || c("kick") != f("kick") || c("kickRoom") != room
             };
+            for p in ["youtube", "twitch"] {
+                let changed = vstr(s.st.lock().unwrap().cfg.get(p)) != f(p);
+                if changed { crate::official::clear_sender(s, p); }
+            }
             if chg {
                 s.cmd("clear"); // v15.6.6: pindah dari live A ke live B = isi chat direset semua
             }

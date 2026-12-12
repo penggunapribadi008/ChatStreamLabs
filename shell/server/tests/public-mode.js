@@ -40,6 +40,12 @@ async function verify(upgrade) {
       method:'POST',headers,body:JSON.stringify(body)
     });
     assert.equal((await post('/ready',{},{})).status,403);
+    assert.equal((await post('/official/authorize',{platform:'youtube'},{})).status,403);
+    for (const platform of ['youtube','twitch','tiktok','kick']) {
+      const result = await (await post('/official/authorize',{platform})).json();
+      assert.ok(result.error);
+    }
+    assert.ok(!hooks.some(h=>h.name==='open'));
     assert.equal((await post('/send',{targets:['youtube'],text:'uji'})).status,403);
     assert.equal((await fetch(base+'/ext')).status,403);
     assert.equal((await post('/settings',{view:'global',values:legacy})).status,200);
@@ -85,6 +91,21 @@ async function verify(upgrade) {
       assert.equal(page.getElementById('conn').textContent,'Sambungkan');
       assert.ok(page.getElementById('sendOn').disabled);
       assert.equal(page.getElementById('disc').hidden,false);
+      const sender = page.querySelector('[data-sender=youtube]');
+      const permission = page.getElementById(sender.querySelector('button').getAttribute('aria-describedby'));
+      assert.match(permission.textContent, /menghapus video/);
+      assert.ok(sender.querySelector('button').disabled);
+      assert.match(sender.textContent, /Client ID/);
+      const settings = structuredClone(data.settings);
+      settings.global.senders.youtube = {configured:true, pending:false, account:null};
+      events.onmessage({data:JSON.stringify({type:'settings',data:settings})});
+      events.onmessage({data:JSON.stringify({type:'status',data:{youtube:'terhubung'}})});
+      assert.equal(sender.querySelector('button').disabled, false);
+      settings.global.senders.youtube.account = 'Kanal uji';
+      events.onmessage({data:JSON.stringify({type:'settings',data:settings})});
+      assert.match(sender.textContent, /Kanal uji/);
+      assert.equal(sender.querySelector('button').textContent, 'Cabut izin');
+      events.onmessage({data:JSON.stringify({type:'settings',data:data.settings})});
       const gameInput = page.getElementById('cdmGame');
       for (const enabled of [true, false]) {
         dom.window.cdOpen();

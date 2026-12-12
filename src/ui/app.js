@@ -134,7 +134,7 @@ function showViewers(){showLikes();$('vy').textContent=fmt(viewers.youtube);$('v
   const a=PF4.filter(p=>EN[p]).map(k=>viewers[k]).filter(x=>x!=null);$('vs').textContent=a.length?fmt(a.reduce((x,y)=>x+y,0)):'-';}
 function stView(v){v=String(v||'-');if(/^terhubung/i.test(v))return['ok','Terhubung'+v.slice(9)];if(/^(channel tidak ketemu|nama channel kembar|youtube minta persetujuan|username tidak dikenali)/i.test(v))return['bad',v.replace(/ - coba lagi \d+ detik$/,'').replace(/^./,c=>c.toUpperCase())]; // v1.1.15: alasan jelas untuk isian channel yang salah (bukan "belum live")
   if(/not found|not online|isn't online|tidak ditemukan|offline/i.test(v))return['wait','Belum live, mencoba lagi'];if(/gagal|coba lagi/i.test(v))return['bad','Gagal tersambung, mencoba lagi'];return['',v.charAt(0).toUpperCase()+v.slice(1)];}
-function showSt(s){status=s;PF4.forEach(k=>{const b=$('st_'+k);if(!b)return;b.textContent='';if(!EN[k])return;const [c,t]=stView(s[k]),v=document.createElement('span');v.className='sv'+(c?' '+c:'');v.textContent=t;b.appendChild(v);});showViewers();if(isDash)dashRender();}
+function showSt(s){status=s;if(isSet && publicChat) renderSenders();PF4.forEach(k=>{const b=$('st_'+k);if(!b)return;b.textContent='';if(!EN[k])return;const [c,t]=stView(s[k]),v=document.createElement('span');v.className='sv'+(c?' '+c:'');v.textContent=t;b.appendChild(v);});showViewers();if(isDash)dashRender();}
 // dipanggil saat switch platform berubah (dan saat pertama dimuat)
 const fltIcon=p=>p==='all'?FLT_ALL:'<img src="'+PL[p]+'" alt="">';
 function fltBuild(){const b=$('fltb'),pk=$('fltp');if(!b||!pk)return;const on=PF4.filter(p=>EN[p]);
@@ -142,7 +142,28 @@ function fltBuild(){const b=$('fltb'),pk=$('fltp');if(!b||!pk)return;const on=PF
   b.innerHTML=fltIcon(filt);b.title='Filter chat: '+(filt==='all'?'Semua':PNAME[filt]);
   pk.innerHTML=['all',...on].map(p=>'<button type="button" class="cbb rnd fo'+(p===filt?' on':'')+'" data-f="'+p+'" title="'+(p==='all'?'Semua':PNAME[p])+'">'+fltIcon(p)+'</button>').join('');}
 function setFilt(v){filt=v;try{localStorage.setItem('flt',filt)}catch{};fltBuild();applyStyle();toLatest();} // v15.6.0: filter berupa ikon (bulatan di kolom ketik), bukan <select>
+function renderSenders(){
+  const senders = S.global?.senders || {};
+  $('senderCard').hidden = !EN.youtube && !EN.twitch;
+  $('youtubePermission').hidden = !EN.youtube;
+  for(const row of document.querySelectorAll('[data-sender]')){
+    const platform = row.dataset.sender;
+    const sender = senders[platform] || {};
+    const button = row.querySelector('button');
+    const connected = status[platform] === 'terhubung';
+    const linked = sender.account || sender.pending;
+    row.hidden = !EN[platform] && !linked;
+    button.disabled = !linked && (!sender.configured || !connected);
+    button.textContent = sender.account ? 'Cabut izin' : sender.pending ? 'Batalkan' : 'Izinkan kirim';
+    let message = sender.notice || (connected ? 'Siap diberi izin' : 'Sambungkan live dulu');
+    if(!sender.configured) message = 'Client ID belum disetel di build ini';
+    if(sender.pending) message = 'Menunggu izin di browser';
+    if(sender.account) message = 'Pengirim · ' + sender.account;
+    row.querySelector('[role=status]').textContent = message;
+  }
+}
 function syncPlats(){
+  if(isSet && publicChat) renderSenders();
   document.querySelectorAll('[data-pf]').forEach(e=>{e.style.display=EN[e.dataset.pf]?'':'none';});
   document.querySelectorAll('.nop').forEach(e=>{e.style.display=PF4.some(p=>EN[p])?'none':'';});
   const UIN={youtube:'yt',tiktok:'tk',twitch:'twu',kick:'kku'};
@@ -466,7 +487,7 @@ if(isStatic){
       const s=cur(view),lim=Date.now()-(s.fade>0?s.fade*1000:1e12);
       data.history.filter(m=>m.t>lim).slice(-(view==='overlay'?s.max:Math.min(300,s.max>0?s.max:300))).forEach(m=>add(m));if(view==='dock'){flushB(true);toLatest();}bootDone();} // v15.5.5: riwayat digambar SEBELUM bootDone (jendela lama baru diganti kalau halaman baru melapor siap, jadi kerja berat tidak lagi jatuh tepat di momen pergantian) dan tidak lebih dari jumlah chat tersimpan
     else if(type==='settings'){const og=saved.global||{},od=saved.dock||{};saved=copy(data);S=copy(data);S.global=S.global||{};
-      if(isSet){refreshPresets();syncHk(og,od);hkSyncDocks();if(isDash){pvSend();dashDocks();}}else if(isTpl)tplOnSettings();else if(isAdd){applyUi(cur('dock'));}else{applyStyle();if(isPrev)resample();}}
+      if(isSet){if(publicChat) renderSenders();refreshPresets();syncHk(og,od);hkSyncDocks();if(isDash){pvSend();dashDocks();}}else if(isTpl)tplOnSettings();else if(isAdd){applyUi(cur('dock'));}else{applyStyle();if(isPrev)resample();}}
     else if(type==='draft'){if(live&&data.view===view){S[view]=data.values;applyStyle();if(isPrev)resample();else if(isPrev&&!document.querySelector('.m'))samples(false);}
       else if((isTpl||isAdd)&&data.view==='dock')applyUi({...cur('dock'),...data.values});}
     else if(type==='draftclear'){if(live){S=copy(saved);document.querySelectorAll('.sample').forEach(x=>x.remove());applyStyle();if(isPrev)resample();}else if(isTpl||isAdd)applyUi(cur('dock'));}
@@ -786,6 +807,25 @@ if(isSet){
 $('hkdef').onclick=()=>{hk={...HK_DEF};hkErr={};hkRender();};
 $('hkapply').onclick=applyHk;
 if(publicChat){
+
+  for(const row of document.querySelectorAll('[data-sender]')){
+    const platform = row.dataset.sender;
+    const button = row.querySelector('button');
+    button.onclick = async () => {
+      const sender = S.global?.senders?.[platform];
+      if(!sender) return;
+      const route = sender.account || sender.pending ? '/official/disconnect' : '/official/authorize';
+      button.disabled = true;
+      try {
+        const result = await (await post(route,{platform})).json();
+        if(result.error) alert(result.error);
+      } catch {
+        alert('Gagal menghubungi server lokal.');
+      } finally {
+        renderSenders();
+      }
+    };
+  }
   const card=$('sendOn').closest('.card');
   for(const item of card.children) item.hidden=true;
   const heading=card.querySelector('h3');
@@ -1109,11 +1149,21 @@ function sendTargets(f,en,st){return f==='all'?PF4.filter(p=>en[p]&&/^terhubung/
 // v15.6.0: kolom ditutup begitu pesan berangkat (fokus kembali ke game); kalau gagal, kolom dibuka lagi dengan teksnya.
 async function doSend(){
   const text=$('msg').value.trim();if(!text)return;
-  const targets=sendTargets(filt,EN,status);
+  let targets=sendTargets(filt,EN,status);
+  if(publicChat){
+    targets=targets.filter(p=>S.global.senders?.[p]?.account && EN[p] && status[p]==='terhubung');
+    if(!targets.length){
+      flash('Tujuan ini belum bisa mengirim. Periksa filter atau izin di Koneksi.');
+      return;
+    }
+  }
   if(!targets.length){flash(PF4.some(p=>EN[p])?'Belum ada platform yang tersambung.':'Belum ada platform yang menyala. Nyalakan di Dashboard > Koneksi.');return;}
   $('msg').value='';cmpOpen(false);
   const back=()=>{const i=$('msg');i.value=i.value.trim()?text+' '+i.value:text;cmpOpen(true);};
-  try{const r=await(await post('/send',{text,targets})).json();
+  try{
+    const response = await post('/send',{text,targets});
+    if(response.status===403){back();flash('Izin kirim berakhir. Hubungkan ulang di Koneksi.');return;}
+    const r=await response.json();
     if(r.error){back();flash('Gagal: '+r.error);}
     else{const okk=targets.filter(k=>r[k]==='ok'),bad=targets.filter(k=>r[k]!==undefined&&r[k]!=='ok');
       if(!okk.length)back();

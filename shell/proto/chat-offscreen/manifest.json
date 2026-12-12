@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "ChatStream Labs – Uji chat tanpa tab",
+  "version": "0.1.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["offscreen"],
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_popup": "probe.html"},
+  "content_scripts": [{
+    "matches": ["https://www.youtube.com/live_chat*","https://www.tiktok.com/@*/live*"],
+    "all_frames": true,
+    "js": ["inspect.js"]
+  }]
+}
