@@ -933,11 +933,11 @@ function dashRender(){const b=$('dst');if(!b)return;const on=PF4.filter(k=>EN[k]
 let dashSt={chat:{},docks:{}};
 const SV_GEAR='<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>';
 // pengaturan Chat Dock (dialog di Dashboard): posisi tombol, sembunyikan dari OBS, chat bisa di-scroll saat terkunci. Disimpan langsung (tanpa tombol Terapkan) ke pengaturan global yang sama dengan kotak "Jendela" di tab Monitor.
-function cdOpen(){const g=S.global||{};$('cdmPos').value=g.ctrlPos||'top-right';$('cdmProt').checked=g.protect!==false;$('cdmScroll').checked=g.lockScroll!==false;$('cdModal').hidden=false;} /* v1.1.8: chat bisa di-scroll saat terkunci = bawaan nyala */
+function cdOpen(){const g=S.global||{};$('cdmPos').value=g.ctrlPos||'top-right';$('cdmProt').checked=g.protect!==false;$('cdmScroll').checked=g.lockScroll!==false;$('cdmGame').checked=g.gameInput===true;$('cdModal').hidden=false;} /* v1.1.8: chat bisa di-scroll saat terkunci = bawaan nyala */
 function initCdModal(){
   $('cdmCancel').onclick=()=>{$('cdModal').hidden=true;};
   $('cdModal').onclick=e=>{if(e.target===$('cdModal'))$('cdModal').hidden=true;};
-  $('cdmSave').onclick=async()=>{const v={protect:$('cdmProt').checked,lockScroll:$('cdmScroll').checked,ctrlPos:$('cdmPos').value};
+  $('cdmSave').onclick=async()=>{const v={gameInput:$('cdmGame').checked,protect:$('cdmProt').checked,lockScroll:$('cdmScroll').checked,ctrlPos:$('cdmPos').value};
     try{await post('/settings',{view:'global',values:v});}catch{return;}
     S.global={...(S.global||{}),...v};
     $('cdModal').hidden=true;};

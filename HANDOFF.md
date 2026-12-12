@@ -262,3 +262,6 @@ Replay empat pesan tersedia di shell/proto/slint-chat. Chat Dock reguler dan Sli
 
 ## Redesign Dashboard berdasarkan preview V2.3.1
 Dashboard, Koneksi, Monitor, Overlay, Hotkey, dan Laporan memakai desain preview. Aksi dashboard meneruskan perintah ke konektor username. Mode publik membuka halaman resmi platform untuk kirim manual. Chat Dock tetap memakai renderer web reguler dan halaman live ringan. Build aset, tes ukuran Dock, tes halaman terkunci dan tes mode publik lulus. Enam halaman diperiksa pada server Rust lokal dengan profil sementara. Uji live dua kanal dan pengukuran RAM aplikasi desktop belum dilakukan untuk patch ini.
+
+## Mode game dan resize Windows
+Aktifkan Mode game di pengaturan Chat Dock lalu pin Dock agar mouse, roda dan toolbar eksternal tembus ke game. Lepas pin dari Dashboard atau hotkey untuk memakai kontrol kembali. Bawaan mati supaya pengguna lama tetap dapat berinteraksi dengan Dock yang di-pin. Resize Dock melewati permintaan geometri duplikat dan Dashboard menggunakan latar native gelap. Tes simpan/pulihkan opsi, tes ukuran dan halaman Dock lulus. Verifikasi visual resize dan fokus game masih perlu build Windows. Cargo check lokal terhenti pada build script dependensi Tauri dengan STATUS_ACCESS_VIOLATION.

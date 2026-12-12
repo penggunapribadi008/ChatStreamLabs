@@ -85,6 +85,15 @@ async function verify(upgrade) {
       assert.equal(page.getElementById('conn').textContent,'Sambungkan');
       assert.ok(page.getElementById('sendOn').disabled);
       assert.equal(page.getElementById('disc').hidden,false);
+      const gameInput = page.getElementById('cdmGame');
+      for (const enabled of [true, false]) {
+        dom.window.cdOpen();
+        assert.equal(gameInput.checked, !enabled);
+        gameInput.checked = enabled;
+        await page.getElementById('cdmSave').onclick();
+        assert.equal(page.getElementById('cdModal').hidden, true);
+        assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'settings.json'))).global.gameInput, enabled);
+      }
       page.getElementById('yt').value='@kanaluji';
       await page.getElementById('conn').onclick();
       await page.getElementById('op_youtube').onclick();

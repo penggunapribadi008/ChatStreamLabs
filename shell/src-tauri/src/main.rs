@@ -309,6 +309,7 @@ fn restore_bounds(app: &AppHandle, w: &WebviewWindow, key: &str) {
 fn make_dash(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let w = wb(app, "dash", WebviewUrl::External(page_url(app, "/?view=dashboard")))
         .title("ChatStream Labs - Dashboard")
+        .background_color(tauri::window::Color(17, 18, 20, 255))
         .inner_size(1100.0, 700.0)
         .min_inner_size(860.0, 540.0)
         .decorations(false)
@@ -493,6 +494,9 @@ fn set_lock(app: &AppHandle, on: bool) {
         let _ = w.set_focus();
         let _ = w.eval("window.__pin&&window.__pin(false)");
     }
+    if let Some(c) = app.get_webview_window("ctl-chat") {
+        let _ = c.set_ignore_cursor_events(on && GAME_INPUT.load(Ordering::Relaxed));
+    }
     js(app, "ctl-chat", &format!("window.__st&&window.__st({{lk:{}}})", on));
     save_bounds(app);
     push_state(app, None);
@@ -642,6 +646,7 @@ fn start_resize_poll(app: &AppHandle, label: &str, edge: &str, min_w: f64, min_h
             GetCursorPos(&mut c0);
             GetWindowRect(h, &mut r0);
         }
+        let mut previous = (r0.left, r0.top, r0.right, r0.bottom);
         let t0 = Instant::now();
         while lbutton_down() && t0.elapsed() < Duration::from_secs(25) && !a.state::<Shell>().quitting.load(Ordering::SeqCst) {
             let mut c = Pt { x: 0, y: 0 };
@@ -665,8 +670,9 @@ fn start_resize_poll(app: &AppHandle, label: &str, edge: &str, min_w: f64, min_h
             if s_ {
                 b = (r0.bottom + dy).max(r0.top + minh);
             }
-            unsafe {
-                SetWindowPos(h, 0, l, t, r - l, b - t, SWP_NOZORDER | SWP_NOACTIVATE);
+            let bounds = (l, t, r, b);
+            if bounds != previous && unsafe { SetWindowPos(h, 0, l, t, r - l, b - t, SWP_NOZORDER | SWP_NOACTIVATE) } != 0 {
+                previous = bounds;
             }
             std::thread::sleep(Duration::from_millis(12));
         }
@@ -833,8 +839,14 @@ fn pos_ctl(app: &AppHandle, t: &str) {
         x = x.max(mp.x).min(mp.x + ms.width as i32 - cw);
         y = y.max(mp.y).min(mp.y + ms.height as i32 - ch);
     }
-    let _ = c.set_position(PhysicalPosition::new(x, y));
-    let _ = c.set_size(PhysicalSize::new(cw as u32, ch as u32));
+    let position = PhysicalPosition::new(x, y);
+    if c.outer_position().ok() != Some(position) {
+        let _ = c.set_position(position);
+    }
+    let size = PhysicalSize::new(cw as u32, ch as u32);
+    if c.outer_size().ok() != Some(size) {
+        let _ = c.set_size(size);
+    }
 }
 
 fn sync_ctl_vis(app: &AppHandle, t: &str) {
@@ -878,6 +890,9 @@ fn make_ctl(app: &AppHandle, t: &str) {
         Ok(c) => {
             set_noactivate(&c, true);
             set_owner(&c, &parent);
+            if t == "chat" && lk && GAME_INPUT.load(Ordering::Relaxed) {
+                let _ = c.set_ignore_cursor_events(true);
+            }
             let _ = c.set_content_protected(prot);
             pos_ctl(app, t);
             sync_ctl_vis(app, t);
@@ -1329,6 +1344,7 @@ static WHEEL_T: AtomicI32 = AtomicI32::new(0);
 static WHEEL_R: AtomicI32 = AtomicI32::new(0);
 static WHEEL_B: AtomicI32 = AtomicI32::new(0);
 // v1.1.8: "Chat bisa di-scroll saat terkunci" nyala bawaan (mati hanya kalau pengguna sendiri mematikannya: kunci lockScroll bernilai false)
+static GAME_INPUT: AtomicBool = AtomicBool::new(false);
 static LOCK_SCROLL: AtomicBool = AtomicBool::new(true);
 static WHEEL_HOOK: std::sync::Once = std::sync::Once::new();
 
@@ -1350,7 +1366,7 @@ extern "system" {
 }
 
 unsafe extern "system" fn wheel_hook(code: i32, w: usize, l: isize) -> isize {
-    if code >= 0 && w == 0x020A && WHEEL_ON.load(Ordering::Relaxed) {
+    if code >= 0 && w == 0x020A && WHEEL_ON.load(Ordering::Relaxed) && !GAME_INPUT.load(Ordering::Relaxed) {
         // 0x020A = WM_MOUSEWHEEL
         let m = &*(l as *const MsLl);
         if m.x >= WHEEL_L.load(Ordering::Relaxed)
@@ -1388,6 +1404,7 @@ fn wheel_loop(app: AppHandle) {
         tick = tick.wrapping_add(1);
         if tick % 8 == 1 {
             let want = sh(&app).locked.load(Ordering::SeqCst)
+                && !GAME_INPUT.load(Ordering::Relaxed)
                 && LOCK_SCROLL.load(Ordering::Relaxed)
                 && app.get_webview_window("chat").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false);
             let (gx, gy, gw, gh, _) = sh(&app).chat_geom.lock().map(|g| *g).unwrap_or((0, 0, 0, 0, 1.0));
@@ -1424,12 +1441,18 @@ fn hover_loop(app: AppHandle) {
         if quitting {
             break;
         }
-        std::thread::sleep(Duration::from_millis(if locked { 33 } else { 250 }));
-        if !locked {
+        std::thread::sleep(Duration::from_millis(if locked && !GAME_INPUT.load(Ordering::Relaxed) { 33 } else { 250 }));
+        if !sh(&app).locked.load(Ordering::SeqCst) {
             last = None;
             continue;
         }
         let Some(w) = app.get_webview_window("chat") else { continue };
+        if GAME_INPUT.load(Ordering::Relaxed) {
+            if last != Some(true) && w.set_ignore_cursor_events(true).is_ok() {
+                last = Some(true);
+            }
+            continue;
+        }
         let (gx, gy, gw, gh, sf) = sh(&app).chat_geom.lock().map(|g| *g).unwrap_or((0, 0, 0, 0, 1.0));
         let mut p = Pt { x: 0, y: 0 };
         unsafe {
@@ -1469,6 +1492,9 @@ fn update_geom(app: &AppHandle) {
 // Kolom ketik di jendela ter-pin: selama terbuka jendela boleh difokus (keyboard ke kolom), begitu ditutup dikembalikan (keyboard ke game).
 fn chat_focus(app: &AppHandle, on: bool) {
     let Some(w) = app.get_webview_window("chat") else { return };
+    if on && sh(app).locked.load(Ordering::SeqCst) && GAME_INPUT.load(Ordering::Relaxed) {
+        return;
+    }
     if on {
         set_noactivate(&w, false);
         let _ = w.set_focus();
@@ -2249,6 +2275,15 @@ fn handle_hook(app: &AppHandle, name: &str, a: &[Value]) -> Value {
             if let Ok(mut g) = sh(app).ctrl_pos.lock() {
                 *g = pos;
             }
+            let game_input = a.get(0).and_then(|g| g.get("gameInput")).and_then(Value::as_bool).unwrap_or(false);
+            if GAME_INPUT.swap(game_input, Ordering::Relaxed) != game_input && lock_of(app, "chat") {
+                if let Some(c) = app.get_webview_window("ctl-chat") {
+                    let _ = c.set_ignore_cursor_events(game_input);
+                }
+                if game_input {
+                    chat_focus(app, false);
+                }
+            }
             LOCK_SCROLL.store(
                 a.get(0).and_then(|g| g.get("lockScroll")).and_then(|v| v.as_bool()) != Some(false),
                 Ordering::Relaxed,
@@ -2537,6 +2572,7 @@ fn main() {
             let protect = read_global(&h).get("protect").and_then(|v| v.as_bool()) != Some(false);
             sh(&h).protect.store(protect, Ordering::SeqCst);
             load_dock_prot(&h, read_global(&h).get("dockProtect"));
+            GAME_INPUT.store(read_global(&h).get("gameInput").and_then(Value::as_bool).unwrap_or(false), Ordering::Relaxed);
             LOCK_SCROLL.store(read_global(&h).get("lockScroll").and_then(|v| v.as_bool()) != Some(false), Ordering::Relaxed);
             if let Some(p) = read_global(&h).get("ctrlPos").and_then(|v| v.as_str()) {
                 if let Ok(mut g) = sh(&h).ctrl_pos.lock() {
