@@ -459,6 +459,7 @@ version = "1.2.0"
 dependencies = [
  "dunce",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

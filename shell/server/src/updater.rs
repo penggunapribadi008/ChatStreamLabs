@@ -1,9 +1,11 @@
 // Pemeriksa + pengunduh pembaruan lewat GitHub Releases. Port dari src/updater.js (dipanggil cangkang: `csl-server updater check|download ...`).
 //   csl-server updater check <pemilik/repo> <versi-sekarang>
-//   csl-server updater download <pemilik/repo> <berkas-tujuan>
+//   csl-server updater download <pemilik/repo> <berkas-tujuan> <tag-yang-disetujui> <sha256>
 // Keluaran: satu JSON per baris di stdout. Repo harus PUBLIC. Pemasangan TIDAK dilakukan di sini.
 // Keamanan: hanya aset *x64-setup.exe dari github.com; SHA-256 wajib cocok (digest aset, berkas .sha256, atau baris "SHA-256: ..." di catatan rilis), kalau tidak berkas dihapus.
 // v1.1.16: pra-rilis TIDAK dibaca (diuji dulu); hanya rilis biasa non-draf.
+use base64::{engine::general_purpose::STANDARD, Engine};
+use ring::signature::{UnparsedPublicKey, ED25519};
 use regex::Regex;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -44,15 +46,37 @@ struct Rel {
     sha256: String,
     sha_url: String,
     body_sha: String,
+    signature: String,
     size: i64,
 }
 
 fn api_base() -> (String, bool) {
-    match std::env::var("CSL_GH_API") {
-        Ok(v) if !v.is_empty() => (v.trim_end_matches('/').to_string(), true), // hanya tes yang boleh memakai alamat selain github.com
-        _ => ("https://api.github.com".to_string(), false),
+    #[cfg(feature = "legacy-fixtures")]
+    if let Ok(url) = std::env::var("CSL_GH_API") {
+        if url.starts_with("http://127.0.0.1:") {
+            return (url, true);
+        }
     }
+    ("https://api.github.com".into(), false)
 }
+
+fn public_key() -> Result<Vec<u8>, String> {
+    #[cfg(feature = "legacy-fixtures")]
+    let encoded = std::env::var("CSL_TEST_UPDATE_KEY").unwrap_or_default();
+    #[cfg(not(feature = "legacy-fixtures"))]
+    let encoded = option_env!("CSL_UPDATE_PUBLIC_KEY").unwrap_or("");
+    STANDARD.decode(encoded.trim()).ok().filter(|key| key.len() == 32)
+        .ok_or_else(|| "Kunci verifikasi pembaruan belum disetel pada build ini.".into())
+}
+
+fn verify(rel: &Rel, hash: &str) -> Result<(), String> {
+    let key = public_key()?;
+    let signature = STANDARD.decode(&rel.signature).map_err(|_| "Format tanda tangan salah.")?;
+    let payload = format!("ChatStream Labs Windows x64\n{}\n{}\n{}\n", rel.tag, rel.name, hash);
+    UnparsedPublicKey::new(&ED25519, key).verify(payload.as_bytes(), &signature)
+        .map_err(|_| "Tanda tangan rilis tidak sah. Pembaruan dibatalkan.".into())
+}
+
 fn ok_url(u: &str, test: bool) -> bool {
     test || u.starts_with("https://github.com/")
 }
@@ -71,7 +95,14 @@ fn pick(j: &Value, test: bool) -> Option<Rel> {
     let dg = re_dg.captures(&s_of(exe.get("digest"))).map(|c| c[1].to_lowercase()).unwrap_or_default();
     let bd = re_bd.captures(&s_of(j.get("body"))).map(|c| c[1].to_lowercase()).unwrap_or_default();
     let tag = s_of(j.get("tag_name"));
+    if !Regex::new(r"^v[0-9]+\.[0-9]+\.[0-9]+$").unwrap().is_match(&tag)
+        || exe_name != format!("ChatStream-Labs_{}_x64-setup.exe", &tag[1..]) {
+        return None;
+    }
+    let body = s_of(j.get("body"));
+    let signature = body.lines().find_map(|line| line.strip_prefix("CSL-Ed25519: ")).unwrap_or("").trim().to_owned();
     Some(Rel {
+        signature,
         version: Regex::new(r"(?i)^v").unwrap().replace(&tag, "").to_string(),
         tag,
         name: exe_name,
@@ -139,13 +170,19 @@ async fn expected_sha(c: &reqwest::Client, rel: &Rel) -> String {
 
 async fn check(c: &reqwest::Client, repo: &str, cur: &str) {
     match latest(c, repo).await {
-        Ok(Some(rel)) if newer(&rel.tag, cur) => out(json!({"status": "available", "tag": rel.tag, "version": rel.version, "name": rel.name, "size": rel.size})),
+        Ok(Some(rel)) if newer(&rel.tag, cur) => {
+            let hash = expected_sha(c, &rel).await;
+            if let Err(error) = verify(&rel, &hash) {
+                return out(json!({"status":"error","error":error}));
+            }
+            out(json!({"status":"available", "tag":rel.tag, "version":rel.version, "name":rel.name, "size":rel.size, "sha256":hash}));
+        },
         Ok(_) => out(json!({"status": "none"})),
         Err(e) => out(json!({"status": "error", "error": e})),
     }
 }
 
-async fn download(c: &reqwest::Client, repo: &str, dest: &str) {
+async fn download(c: &reqwest::Client, repo: &str, dest: &str, tag: &str, approved_hash: &str) {
     let rel = match latest(c, repo).await {
         Ok(Some(r)) => r,
         Ok(None) => return out(json!({"status": "error", "error": "rilis tidak ditemukan"})),
@@ -154,6 +191,12 @@ async fn download(c: &reqwest::Client, repo: &str, dest: &str) {
     let want = expected_sha(c, &rel).await;
     if want.is_empty() {
         return out(json!({"status": "error", "error": "rilis tidak punya checksum SHA-256, dibatalkan demi keamanan"}));
+    }
+    if !newer(&rel.tag, env!("CARGO_PKG_VERSION")) || rel.tag != tag || want != approved_hash {
+        return out(json!({"status":"error","error":"Versi atau checksum berubah. Periksa ulang pembaruan."}));
+    }
+    if let Err(error) = verify(&rel, &want) {
+        return out(json!({"status":"error","error":error}));
     }
     let mut r = match c.get(&rel.url).header("User-Agent", UA).timeout(std::time::Duration::from_secs(600)).send().await {
         Ok(r) => r,
@@ -166,7 +209,7 @@ async fn download(c: &reqwest::Client, repo: &str, dest: &str) {
     const MAX: i64 = 400 * 1024 * 1024;
     let part = format!("{}.part", dest);
     let mut h = Sha256::new();
-    let mut f = match std::fs::File::create(&part) {
+    let mut f = match std::fs::OpenOptions::new().create_new(true).write(true).open(&part) {
         Ok(f) => f,
         Err(e) => return out(json!({"status": "error", "error": e.to_string()})),
     };
@@ -213,6 +256,7 @@ async fn download(c: &reqwest::Client, repo: &str, dest: &str) {
         return out(json!({"status": "error", "error": "checksum tidak cocok, berkas ditolak"}));
     }
     if let Err(e) = std::fs::rename(&part, dest) {
+        let _ = std::fs::remove_file(&part);
         return out(json!({"status": "error", "error": e.to_string()}));
     }
     out(json!({"p": 100}));
@@ -226,7 +270,7 @@ pub async fn run(args: &[String]) {
     let b = args.get(2).map(|s| s.as_str()).unwrap_or("");
     match mode {
         "check" => check(&c, a, b).await,
-        "download" => download(&c, a, b).await,
+        "download" => download(&c, a, b, args.get(3).map(String::as_str).unwrap_or(""), args.get(4).map(String::as_str).unwrap_or("")).await,
         _ => out(json!({"status": "error", "error": "perintah tidak dikenal"})),
     }
 }

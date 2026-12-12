@@ -1,23 +1,71 @@
-// Menguji `csl-server updater` terhadap GitHub palsu lokal: rilis lebih baru ditemukan, unduhan diverifikasi SHA-256, checksum salah/tidak ada ditolak, pra-rilis diabaikan.
-//   node shell/server/tests/mock-updater.js <path csl-server>
-const http=require('http'),crypto=require('crypto'),fs=require('fs'),os=require('os'),path=require('path'),{execFile}=require('child_process');
-const bin=process.argv[2];const data=crypto.randomBytes(120*1024),sha=crypto.createHash('sha256').update(data).digest('hex');
-let mode='ok',fails=0;const ck=(c,m)=>{if(!c){console.log('GAGAL:',m);fails++;}else console.log('ok:',m);};
-const srv=http.createServer((q,r)=>{
-  const base='http://127.0.0.1:'+srv.address().port;
-  if(q.url.startsWith('/repos/o/r/releases')){
-    const rel=(tag,pre,body)=>({tag_name:tag,draft:false,prerelease:pre,body,assets:[{name:'ChatStream-Labs_'+tag.slice(1)+'_x64-setup.exe',size:data.length,browser_download_url:base+'/dl/setup.exe'}]});
-    const b=mode==='nosha'?'tanpa checksum':mode==='bad'?'SHA-256: '+'0'.repeat(64):'SHA-256: '+sha;
-    return r.end(JSON.stringify([rel('v9.9.9',true,'SHA-256: '+sha),rel('v1.5.0',false,b),rel('v1.0.0',false,b)]));}
-  if(q.url==='/dl/setup.exe')return r.end(data);r.statusCode=404;r.end();});
-srv.listen(0,async()=>{
-  const env={...process.env,CSL_GH_API:'http://127.0.0.1:'+srv.address().port};
-  const run=a=>new Promise(res=>execFile(bin,['updater',...a],{env,encoding:'utf8'},(e,out)=>{try{res(out.trim().split('\n').map(l=>JSON.parse(l)));}catch{res([{status:'crash',e:String(e)}]);}}));
-  let o=await run(['check','o/r','1.2.0']);ck(o[0].status==='available'&&o[0].tag==='v1.5.0'&&o[0].version==='1.5.0','rilis biasa lebih baru ditemukan, pra-rilis v9.9.9 dilewati: '+JSON.stringify(o[0]));
-  o=await run(['check','o/r','1.5.0']);ck(o[0].status==='none','versi sama = tidak ada pembaruan');
-  const dest=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'upd-')),'setup.exe');
-  o=await run(['download','o/r',dest]);ck(o[o.length-1].status==='done'&&fs.existsSync(dest)&&fs.readFileSync(dest).equals(data)&&o.some(x=>x.p===100),'unduhan cocok SHA-256 diterima dan dipindah ke tujuan');
-  const d2=dest+'2';mode='bad';o=await run(['download','o/r',d2]);ck(o[o.length-1].status==='error'&&/checksum/.test(o[o.length-1].error)&&!fs.existsSync(d2)&&!fs.existsSync(d2+'.part'),'checksum salah ditolak, berkas dihapus: '+JSON.stringify(o[o.length-1]));
-  mode='nosha';o=await run(['download','o/r',d2]);ck(o[o.length-1].status==='error'&&/checksum/.test(o[o.length-1].error)&&!fs.existsSync(d2),'tanpa checksum dibatalkan');
-  o=await run(['check','a b/c','1.0.0']);ck(o[0].status==='error','nama repo tidak sah ditolak');
-  srv.close();console.log(fails?fails+' tes gagal':'semua tes updater lulus');process.exit(fails?1:0);});
+// Server GitHub lokal untuk build --features legacy-fixtures.
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const os = require('node:os');
+const execFile = require('node:util').promisify(require('node:child_process').execFile);
+const {releaseNotes, publicKey} = require('../../../scripts/sign-release.js');
+
+const {privateKey} = crypto.generateKeyPairSync('ed25519');
+const data = crypto.randomBytes(120 * 1024);
+const sha = crypto.createHash('sha256').update(data).digest('hex');
+const tag = 'v9998.1.0';
+const name = 'ChatStream-Labs_' + tag.slice(1) + '_x64-setup.exe';
+const signed = releaseNotes(name, sha, privateKey);
+let body = signed;
+let payload = data;
+let base;
+const server = http.createServer((req, res) => {
+  if (req.url.startsWith('/repos/o/r/releases')) {
+    const release = {tag_name:tag, body, assets:[{name,size:data.length,browser_download_url:base+'/setup.exe'}]};
+    const newer = {...release,tag_name:'v9999.0.0',assets:[{...release.assets[0],name:'ChatStream-Labs_9999.0.0_x64-setup.exe'}]};
+    return res.end(JSON.stringify([{...newer,prerelease:true},{...newer,draft:true},release]));
+  }
+  if (req.url === '/setup.exe') return res.end(payload);
+  res.writeHead(404).end();
+});
+server.listen(0,'127.0.0.1', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'csl-sign-'));
+  try {
+    base = 'http://127.0.0.1:' + server.address().port;
+    const env = {...process.env,CSL_GH_API:base,CSL_TEST_UPDATE_KEY:publicKey(privateKey)};
+    async function run(...args) {
+      const {stdout} = await execFile(process.argv[2],['updater',...args],{env,windowsHide:true});
+      return JSON.parse(stdout.trim().split('\n').at(-1));
+    }
+    const approved = await run('check','o/r','1.2.0');
+    assert.equal(approved.status,'available');
+    assert.equal(approved.tag,tag);
+    assert.equal(approved.sha256,sha);
+    assert.equal((await run('check','o/r',tag)).status,'none');
+    assert.equal((await run('check','a b/c','1.0.0')).status,'error');
+    const file = path.join(dir,'setup.exe');
+    assert.equal((await run('download','o/r',file,tag,sha)).status,'done');
+    assert.deepEqual(fs.readFileSync(file),data);
+    const bad = path.join(dir,'rejected.exe');
+    async function reject(version=tag, hash=sha) {
+      assert.equal((await run('download','o/r',bad,version,hash)).status,'error');
+      assert.ok(!fs.existsSync(bad) && !fs.existsSync(bad+'.part'));
+    }
+    await reject('v9998.0.9');
+    await reject(tag,'0'.repeat(64));
+    payload = crypto.randomBytes(data.length);
+    await reject();
+    const forgedHash = crypto.createHash('sha256').update(payload).digest('hex');
+    for (body of ['tanpa checksum','SHA-256: '+sha,signed.replace(sha,forgedHash),
+      releaseNotes(name,sha,crypto.generateKeyPairSync('ed25519').privateKey),
+      releaseNotes(name.replace('9998','9997'),sha,privateKey)]) {
+      assert.equal((await run('check','o/r','1.2.0')).status,'error');
+      await reject(tag,body.includes(forgedHash) ? forgedHash : sha);
+    }
+    console.log('Tes updater lulus: rilis bertanda tangan, pra-rilis, perubahan versi, checksum, berkas dan kunci.');
+  } catch (error) {
+    console.error(error);
+    process.exitCode = 1;
+  } finally {
+    server.close();
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
+});

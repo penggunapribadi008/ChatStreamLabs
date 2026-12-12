@@ -1843,11 +1843,15 @@ fn update_flow_inner(app: &AppHandle, manual: bool, on_pct: &dyn Fn(i64)) -> Str
         }
         return "later".to_string();
     }
-    let dest = std::env::temp_dir().join("ChatStreamLabs-update-setup.exe");
+    let Some(hash) = c.get("sha256").and_then(Value::as_str) else {
+        return fail("Checksum rilis tidak tersedia.");
+    };
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
+    let dest = std::env::temp_dir().join(format!("ChatStreamLabs-{stamp}-setup.exe"));
     on_pct(0);
     let r = node_run(
         app,
-        vec!["updater".into(), "download".into(), REPO.into(), dest.to_string_lossy().to_string()],
+        vec!["updater".into(), "download".into(), REPO.into(), dest.to_string_lossy().to_string(), format!("v{nv}"), hash.to_owned()],
         |v| {
             if let Some(p) = v.get("p").and_then(|p| p.as_i64()) {
                 on_pct(p);
@@ -1859,29 +1863,30 @@ fn update_flow_inner(app: &AppHandle, manual: bool, on_pct: &dyn Fn(i64)) -> Str
         Some(v) => return fail(v.get("error").and_then(|e| e.as_str()).unwrap_or("unduhan gagal")),
         None => return fail("pengunduh tidak berjalan"),
     }
-    // v1.1.6: pemasangan DIAM-DIAM. Versi sebelumnya memakai "/P /R /UPDATE" (dari ingatan) dan hasilnya wizard installer tetap muncul.
-    // Sekarang: cmd menunggu aplikasi ini keluar (ping ±2 dtk), menjalankan installer dengan /S (senyap, semua halaman dilewati; NSIS standar)
-    // ke folder pemasangan yang sama (/D=, harus argumen terakhir dan tanpa tanda kutip), MENUNGGU sampai selesai (start /wait), lalu membuka
-    // aplikasi lagi. Aplikasi dibuka lagi walau pemasangan gagal (versi lama tetap bisa dipakai). Jendela cmd disembunyikan.
-    let started = (|| {
-        use std::os::windows::process::CommandExt;
-        let exe = std::env::current_exe().ok()?;
-        let dir = exe.parent()?.to_path_buf();
-        let cmd = format!(
-            "/D /C \"ping -n 3 127.0.0.1 >nul & start /wait \"\" \"{}\" /S /UPDATE /D={}& start \"\" \"{}\"\"",
-            dest.display(),
-            dir.display(),
-            exe.display()
-        );
-        std::process::Command::new("cmd").raw_arg(cmd).creation_flags(0x0800_0000).spawn().ok() // 0x08000000 = CREATE_NO_WINDOW
-    })();
-    if started.is_none() {
-        // cadangan: cara lama (wizard tampil) kalau cmd tidak bisa dijalankan
-        if let Err(e) = std::process::Command::new(&dest).args(["/P", "/R", "/UPDATE"]).spawn() {
-            return fail(&format!("installer tidak bisa dijalankan: {}", e));
+    // Kunci berkas terhadap tulis/hapus sampai Windows membuat proses installer.
+    use std::os::windows::fs::OpenOptionsExt;
+    use sha2::{Digest, Sha256};
+    let mut installer = match std::fs::OpenOptions::new().read(true).share_mode(1).open(&dest) {
+        Ok(file) => file,
+        Err(_) => return fail("Installer tidak bisa dikunci untuk pemeriksaan."),
+    };
+    let mut digest = Sha256::new();
+    let mut buffer = [0u8; 65536];
+    loop {
+        match std::io::Read::read(&mut installer, &mut buffer) {
+            Ok(0) => break,
+            Ok(n) => digest.update(&buffer[..n]),
+            Err(_) => return fail("Installer tidak bisa dibaca."),
         }
     }
-    std::thread::sleep(Duration::from_millis(900));
+    let actual: String = digest.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    if actual != hash {
+        return fail("Installer berubah setelah diunduh. Pemasangan dibatalkan.");
+    }
+    if let Err(e) = std::process::Command::new(&dest).args(["/P", "/R", "/UPDATE"]).spawn() {
+        return fail(&format!("Installer tidak bisa dijalankan: {e}"));
+    }
+    drop(installer);
     quit_app(app);
     "installing".to_string()
 }

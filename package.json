@@ -11,6 +11,7 @@
     "version:set": "node scripts/version.js set"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "2.13.0",
     "jsdom": "^26.0.0",
     "tiktok-live-proto": "0.2.4",
     "ws": "8.22.0"

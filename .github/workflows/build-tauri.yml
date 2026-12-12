@@ -1,20 +1,12 @@
 name: Build Tauri (installer ChatStream Labs)
 
-# Ini satu-satunya workflow (workflow Electron lama sudah dihapus di v1.1.4).
-# v1.1.8: jalan HANYA saat ada push TAG v<versi> (contoh: git tag v1.1.8 && git push origin v1.1.8) atau lewat tombol Run workflow (uji build saja, tanpa rilis).
-#   Push biasa ke main tidak membuild lagi (hemat menit Actions; tidak ada artifact karena kuota artifact repo Private habis).
-# Tag v<versi> = GitHub Release PRA-RILIS (prerelease) berjudul "ChatStream Labs v<versi>", asetnya HANYA installer .exe
-#   (+ "Source code" .zip dan .tar.gz yang dibuat GitHub sendiri). Tidak ada berkas .sha256: SHA-256 ada di catatan rilis dan di 'digest' aset.
-# Rilis inilah yang dibaca auto-update di aplikasi (pra-rilis ikut dibaca). Repo harus PUBLIC agar aplikasi bisa membacanya tanpa login.
-# v1.1.12: OTOMATIS. Setiap push ke main (selain yang hanya mengubah berkas .md) = build + pra-rilis baru, tanpa tombol dan tanpa tag manual.
-#   Nomor versi: pakai versi di package.json; kalau tag v<versi> itu sudah ada di GitHub, naik otomatis (patch +1) sampai ketemu yang belum dipakai.
-#   Penaikan ini HANYA di mesin build (tidak di-commit ke repo), jadi berkas di repo tidak berubah sendiri. Mau lompat versi (mis. 1.2.0): naikkan sendiri
-#   lewat `node scripts/version.js set 1.2.0`, maka rilis berikutnya mulai dari sana. Cara lama (push tag v<versi>) masih bisa.
+
 on:
   push:
     branches: [main]
     paths-ignore: ['**.md']
-    tags: ['v*']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -22,20 +14,20 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-          cache: npm
 
       # --ignore-scripts: tidak mengunduh binary Electron (tidak dipakai di sini)
       - name: Pasang dependensi
@@ -45,7 +37,6 @@ jobs:
       - name: Tentukan versi rilis
         shell: pwsh
         run: |
-          git fetch --tags --force
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
           if ($env:GITHUB_REF -like 'refs/heads/*') {
             while (git tag -l "v$v") {
@@ -59,12 +50,14 @@ jobs:
       - name: Cek versi sama di semua tempat
         run: node scripts/version.js check
 
-      - name: Tag harus sama dengan versi
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Periksa kunci rilis
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          PUBLIC_KEY: ${{ vars.CSL_UPDATE_PUBLIC_KEY }}
         shell: pwsh
         run: |
-          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ($env:GITHUB_REF_NAME -ne "v$v") { throw "Tag $env:GITHUB_REF_NAME tidak sama dengan versi v$v" }
+          if ($env:GITHUB_REF -ne 'refs/heads/main') { throw 'Pilih branch main.' }
+          if ([Convert]::FromBase64String($env:PUBLIC_KEY).Length -ne 32) { throw 'Atur CSL_UPDATE_PUBLIC_KEY terlebih dahulu.' }
 
       # Migrasi Rust tahap 1-2: server, stats, platforms, updater, dan semua konektor (termasuk TikTok) sekarang Rust (shell/server); tesnya `cargo test` + tes tiruan di bawah. node.exe tidak dipakai lagi.
       - name: Tes pengukur dock
@@ -73,31 +66,21 @@ jobs:
       - name: Siapkan bahan (UI, server, splash)
         run: node scripts/build-tauri.js
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: |
-            shell/src-tauri
-            shell/server
-            shell/dock-core
-
       # Server lokal + konektor (Rust). Tes: port platforms/stats dibandingkan dengan keluaran kode JS lama (tests/fixtures), lalu tes konektor YouTube/Twitch/Kick
       # (termasuk TikTok, dengan pesan yang dienkode pustaka JS asli) terhadap server palsu lokal. csl-server.exe dipasang sebagai sidecar Tauri (nama berakhiran target triple).
       - name: Tes dan build server Rust (csl-server)
         env:
+          CSL_UPDATE_PUBLIC_KEY: ${{ vars.CSL_UPDATE_PUBLIC_KEY }}
           CSL_GOOGLE_CLIENT_ID: ${{ vars.CSL_GOOGLE_CLIENT_ID }}
           CSL_TWITCH_CLIENT_ID: ${{ vars.CSL_TWITCH_CLIENT_ID }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force shell/src-tauri/binaries | Out-Null
-          # TANPA --locked: langkah "Samakan versi" menaikkan versi di shell/server/Cargo.toml, jadi entri csl-server di Cargo.lock ikut berubah
-          # (versi pustaka lain tetap dikunci oleh Cargo.lock).
-          cargo test --release --manifest-path shell/server/Cargo.toml
+          cargo test --release --locked --manifest-path shell/server/Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw 'cargo test server gagal' }
-          cargo test --release --manifest-path shell/dock-core/Cargo.toml
+          cargo test --release --locked --manifest-path shell/dock-core/Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw 'cargo test dock-core gagal' }
-          cargo build --release --features legacy-fixtures --manifest-path shell/server/Cargo.toml
+          cargo build --release --locked --features legacy-fixtures --manifest-path shell/server/Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw 'cargo build server gagal' }
           $env:WS_PATH = (Resolve-Path node_modules).Path
           node shell/server/tests/mock-connectors.js (Resolve-Path shell/server/target/release/csl-server.exe).Path
@@ -111,7 +94,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'tes Chat Dock gagal' }
           node shell/server/tests/mock-updater.js (Resolve-Path shell/server/target/release/csl-server.exe).Path
           if ($LASTEXITCODE -ne 0) { throw 'tes updater gagal' }
-          cargo build --release --manifest-path shell/server/Cargo.toml
+          cargo build --release --locked --manifest-path shell/server/Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw "Build server publik gagal" }
           node shell/server/tests/public-mode.js (Resolve-Path shell/server/target/release/csl-server.exe).Path (Resolve-Path shell/app).Path
           if ($LASTEXITCODE -ne 0) { throw "Tes mode publik gagal" }
@@ -120,7 +103,7 @@ jobs:
 
       - name: Build installer (NSIS)
         working-directory: shell
-        run: npx --yes @tauri-apps/cli@2 build
+        run: ../node_modules/.bin/tauri.cmd build -- --locked
 
       - name: Uji hasil instalasi Windows
         shell: pwsh
@@ -144,19 +127,15 @@ jobs:
           $name = "ChatStream-Labs_${v}_x64-setup.exe"
           Copy-Item $src.FullName "dist/$name"
           $h = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLower()
-          # catatan rilis (bukan berkas aset): dipakai auto-update sebagai cadangan kalau 'digest' aset dari GitHub tidak ada
-          "Pra-rilis ChatStream Labs v$v`n`nSHA-256: $h`n" | Out-File -Encoding utf8 -NoNewline dist/catatan-rilis.md
+          "SHA-256: $h"
           "{0}: {1:N1} MB" -f $name, ((Get-Item "dist/$name").Length / 1MB)
           "{0:N1} MB (exe aplikasi saja)" -f ((Get-Item shell/src-tauri/target/release/chatstream-labs.exe).Length / 1MB)
 
-      # v1.1.8: tidak ada upload artifact lagi (kuota habis); installer langsung jadi aset pra-rilis.
-      - name: Buat pra-rilis (push ke main atau tag; bukan Run workflow manual)
-        if: github.event_name != 'workflow_dispatch'
-        uses: softprops/action-gh-release@v2
+      - name: Simpan kandidat rilis untuk ditinjau
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          tag_name: v${{ env.VERSI_RILIS }}
-          target_commitish: ${{ github.sha }}
-          name: ChatStream Labs v${{ env.VERSI_RILIS }}
-          prerelease: true
-          body_path: dist/catatan-rilis.md
-          files: dist/*.exe
+          name: ChatStream-Labs-${{ env.VERSI_RILIS }}
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 7

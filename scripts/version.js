@@ -28,6 +28,13 @@ function set(v){
   const man=rd('man');man.version=v;wr('man',man);
   const tj=rd('tauri');tj.version=v;wr('tauri',tj);
   for(const k of['cargo','srv']){const cp=path.join(root,P[k]);fs.writeFileSync(cp,fs.readFileSync(cp,'utf8').replace(CARGO_RE,'version = "'+v+'"'));}
+  for (const [folder, name] of [['src-tauri', 'chatstream-labs'], ['server', 'csl-server']]) {
+    const lockPath = path.join(root, 'shell', folder, 'Cargo.lock');
+    const original = fs.readFileSync(lockPath, 'utf8');
+    const entry = new RegExp('(name = "' + name + '"\\r?\\nversion = ")[^"]+(")');
+    if (!entry.test(original)) throw Error('Paket tidak ditemukan di ' + lockPath);
+    fs.writeFileSync(lockPath, original.replace(entry, (_, start, end) => start + v + end));
+  }
   console.log('Versi diganti ke '+v+' di package.json, package-lock.json, extension/manifest.json, tauri.conf.json, kedua Cargo.toml.');
   check();
 }
