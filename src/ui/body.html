@@ -16,35 +16,30 @@
 </div>
 <!-- admin-views:start -->
 <div id="sb">
-  <button class="sbi" data-t="d">Dashboard</button><button class="sbi" data-t="k">Koneksi</button>
-  <div class="sbl"></div>
-  <button class="sbi" data-t="p">Monitor</button><button class="sbi" data-t="o">Overlay</button><button class="sbi" data-t="h">Hotkey</button>
-  <div class="sbl"></div>
-  <button class="sbi" data-t="r">Laporan penonton</button>
+  <div class="navgroup">Workspace</div>
+  <button class="sbi" data-t="d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg><span>Dashboard</span></button><button class="sbi" data-t="k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7l-2 2m3 5a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l2-2"></path></svg><span>Koneksi</span></button>
+  <div class="navgroup">Tampilan</div>
+  <button class="sbi" data-t="p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="14" rx="2"></rect><path d="M8 21h8m-4-4v4"></path></svg><span>Monitor</span></button><button class="sbi" data-t="o"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><rect x="6" y="12" width="9" height="6" rx="1"></rect></svg><span>Overlay</span></button><button class="sbi" data-t="h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M6 9h1m3 0h1m3 0h1m3 0h1M6 12h1m3 0h1m3 0h1m3 0h1M7 16h10"></path></svg><span>Hotkey</span></button>
+  <div class="navgroup">Analitik</div>
+  <button class="sbi" data-t="r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v18h17M8 16v-4m5 4V8m5 8V5"></path></svg><span>Laporan penonton</span></button>
   <div class="sbsp"></div>
   <div class="sbvr"><div class="sbver">v{{VERSION}}</div><button class="sbupd" id="sbupd" type="button">Cek pembaruan</button></div>
 </div>
-<div id="dpv"><div class="pvbar"><button class="btn sm" id="pvm_prev">Kirim chat ke pratinjau</button><button class="btn sm" id="pvm_live">Kirim chat ke dock</button></div><div class="pvwrap"><iframe id="pvD" title="Pratinjau Monitor"></iframe><iframe id="pvO" title="Pratinjau Overlay"></iframe><div class="pvnote" id="pvnote" hidden></div></div></div>
+<div id="dpv"><div class="pvheader"><h3>Pratinjau</h3><span>Simulasi</span></div><div class="pvbar"><button class="btn sm" id="pvm_prev">Kirim chat uji</button><button class="btn sm" id="pvm_live">Ke dock</button></div><div class="pvwrap"><iframe id="pvD" title="Pratinjau Monitor"></iframe><iframe id="pvO" title="Pratinjau Overlay"></iframe><div class="pvnote" id="pvnote" hidden=""></div></div></div>
 <div id="panel">
   <div class="tabs"><div class="tabrow"><button class="tab on" data-t="k">Koneksi</button><button class="tab" data-t="p">Monitor</button><button class="tab" data-t="o">Overlay</button><button class="tab" data-t="h">Hotkey</button></div></div>
   <div id="panes">
   <div class="pane on" id="pd">
-    <div class="dsec"><div class="dsh">Chat Dock</div>
-      <div class="dgrid">
-        <div class="card dkc"><h3>Chat</h3>
-          <div class="dki"><b>Jendela chat</b><small id="dChatSt">Tertutup</small></div><div class="dkb" id="dChatBtns"></div></div>
-      </div></div>
-    <div class="dsec"><div class="dsh">Browser Dock</div>
-      <div class="dgrid">
-        <div id="dDocks"></div>
-        <div class="hint dwide" id="dDockHint"></div>
-      </div></div>
-    <div class="dsec"><div class="dsh">Platform</div>
-      <div class="card"><h3>Status koneksi</h3><div id="dst"></div></div></div>
-    <button class="fab" id="dDockAdd" title="Tambah Browser Dock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tambah Browser Dock</button>
+    <div class="pageheading"><h1>Dashboard</h1><span id="dashSummary" class="dashsummary">Offline</span></div>
+    <div class="dsec"><div class="dsectionhead"><h2>Dock</h2><button class="btn b4 sm" id="dDockAdd" type="button" title="Tambah Browser Dock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Tambah Browser Dock</button></div>
+      <div class="card docklist"><div class="dkc"><span class="dockglyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11a9 9 0 0 1-9 9H4l2-4a9 9 0 1 1 15-5Z"></path><path d="M8 10h8m-8 4h5"></path></svg></span><h3>Chat Dock</h3><div class="dki"><small id="dChatSt">Tertutup</small></div><div class="dkb" id="dChatBtns"></div></div>
+      <div id="dDocks"></div><div class="dockempty" id="dDockHint"><span class="dockglyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18m0-18a15 15 0 0 0 0 18"></path></svg></span><div><b>Browser Dock</b><small>Belum ada Browser Dock.</small></div></div></div></div>
+    <div class="dsec"><div class="dsectionhead"><h2>Koneksi platform</h2><button type="button" id="dashManage" class="btn b4 sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="m9 3-1 3-3 1-2 3 2 2v3l3 2 1 3h5l1-3 3-1 2-3-2-2V8l-3-2-1-3z"></path></svg>Kelola koneksi</button></div>
+      <div class="card platformlist"><div id="dst"></div></div>
+      <div class="dsb"><button type="button" id="dashConnect" class="btn b1 sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7l-2 2m3 5a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l2-2"></path></svg>Sambungkan</button><button type="button" id="dashDisconnect" class="btn b2 sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 18 18M10 13l-2 2m6-6 2-2M8 5a5 5 0 0 1 8 0l3 3a5 5 0 0 1 0 7M5 9a5 5 0 0 0 0 7l3 3a5 5 0 0 0 7 0"></path></svg>Putuskan</button></div></div>
   </div>
-  <div class="pane on" id="pk">
-    <div class="card"><h3>Sambungkan live</h3>
+  <div class="pane on" id="pk"><div class="pageheading"><h1>Koneksi</h1></div>
+    <div class="connectgroup">
       <div class="cng">
       <div class="cn" id="cn_youtube"><div class="cnh"><img src="/yt.png" alt=""><b>YouTube</b><label class="sw" title="Aktifkan / nonaktifkan YouTube"><input type="checkbox" id="en_youtube"><i></i></label></div><div class="cnr"><input type="text" id="yt" placeholder="@username, link channel, atau ID channel (UC...)"><div class="cst" id="st_youtube"></div></div></div>
       <div class="cn" id="cn_tiktok"><div class="cnh"><img src="/tt.png" alt=""><b>TikTok</b><label class="sw" title="Aktifkan / nonaktifkan TikTok"><input type="checkbox" id="en_tiktok"><i></i></label></div><div class="cnr"><input type="text" id="tk" placeholder="Username TikTok, contoh @namakamu"><div class="cst" id="st_tiktok"></div></div></div>
@@ -53,31 +48,27 @@
       </div>
       <div class="row"><span>Sambung otomatis saat aplikasi dibuka</span><input type="checkbox" id="autoConn"></div>
       <div class="btns"><button class="btn b1" id="conn">Sambungkan</button><button class="btn b2" id="disc">Putuskan</button></div></div>
-    <div class="card"><h3 class="h3sw"><span>Kirim Chat <span class="exp">eksperimental</span></span><label class="sw" title="Aktifkan / nonaktifkan kolom kirim chat di dock (eksperimental, bawaannya mati)"><input type="checkbox" id="sendOn"><span class="kn"></span></label></h3>
-      <div class="row"><span>Buka halaman chat otomatis di Chrome</span><input type="checkbox" id="autoOpen" checked></div>
-      <div class="stat"><div class="chip2" data-pf="youtube"><img src="/yt.png" alt=""><span>YouTube</span><b id="ay">-</b></div><div class="chip2" data-pf="tiktok"><img src="/tt.png" alt=""><span>TikTok</span><b id="at">-</b></div><div class="chip2" data-pf="twitch"><img src="/tw.png" alt=""><span>Twitch <span class="exp">eksperimental</span></span><b id="aw">-</b></div><div class="chip2" data-pf="kick"><img src="/kick.png" alt=""><span>Kick <span class="exp">eksperimental</span></span><b id="ak">-</b></div></div>
-      <ol class="steps">
-        <li><div class="sn">1</div><div class="sb"><b>Siapkan ekstensi</b><div class="btns"><button class="btn b3 sm" id="oe">Buka folder ekstensi</button></div></div></li>
-        <li><div class="sn">2</div><div class="sb"><b>Pasang di Chrome</b><div class="btns"><button class="btn b3 sm" id="cx">Salin alamat chrome://extensions</button></div></div></li>
-      </ol>
-      <details class="kkopt"><summary>Buka halaman chat manual</summary>
-        <div class="btns" style="flex-wrap:wrap"><button class="btn b3 sm" data-pf="youtube" id="op_youtube">Buka chat YouTube</button><button class="btn b3 sm" data-pf="tiktok" id="op_tiktok">Buka live TikTok</button><button class="btn b3 sm" data-pf="twitch" id="op_twitch">Buka chat Twitch</button><button class="btn b3 sm" data-pf="kick" id="op_kick">Buka chat Kick</button></div>
-        <div class="btns" style="flex-wrap:wrap"><button class="btn b4 sm" data-pf="youtube" id="cp_youtube">Salin alamat YouTube</button><button class="btn b4 sm" data-pf="tiktok" id="cp_tiktok">Salin alamat TikTok</button><button class="btn b4 sm" data-pf="twitch" id="cp_twitch">Salin alamat Twitch</button><button class="btn b4 sm" data-pf="kick" id="cp_kick">Salin alamat Kick</button></div></details></div>
+    <div class="card sendcard"><h3 class="h3sw"><span>Kirim Chat <span class="exp">Eksperimental</span></span><label class="sw" title="Aktifkan kolom kirim chat di dock"><input type="checkbox" id="sendOn" aria-label="Aktifkan Kirim Chat"><span class="kn"></span></label></h3>
+      <p class="sendintro">Kirim pesan dari Chat Dock melalui akun platform yang terhubung di Chrome.</p>
+      <div class="row sendauto"><label for="autoOpen">Buka halaman chat otomatis di Chrome</label><input type="checkbox" id="autoOpen" checked=""></div>
+      <div class="sendaccounts"><h4>Status akun Chrome</h4><div class="stat sendstatuslist"><div class="chip2 sendstatus" data-pf="youtube"><img src="/yt.png" alt=""><span>YouTube</span><b id="ay">-</b></div><div class="chip2 sendstatus" data-pf="tiktok"><img src="/tt.png" alt=""><span>TikTok</span><b id="at">-</b></div><div class="chip2 sendstatus" data-pf="twitch"><img src="/tw.png" alt=""><span>Twitch</span><b id="aw">-</b></div><div class="chip2 sendstatus" data-pf="kick"><img src="/kick.png" alt=""><span>Kick</span><b id="ak">-</b></div><div class="hint nop" style="display:none">Aktifkan platform di atas terlebih dahulu.</div></div></div>
+      <details class="clean-disclosure sendsetup"><summary>Siapkan ekstensi Chrome</summary><div class="disclosure-body"><div class="sendstep"><div><b>1. Siapkan ekstensi</b><small>Buka folder ekstensi ChatStream Labs.</small></div><button class="btn b3 sm" id="oe">Buka folder ekstensi</button></div><div class="sendstep"><div><b>2. Pasang di Chrome</b><small>Buka chrome://extensions untuk memasang ekstensi.</small></div><button class="btn b3 sm" id="cx">Salin alamat chrome://extensions</button></div></div></details>
+      <details class="clean-disclosure sendmanual"><summary>Buka halaman chat manual</summary><div class="disclosure-body"><div class="manualrow" data-pf="youtube"><img src="/yt.png" alt=""><b>YouTube</b><div class="manualactions"><button class="btn b3 sm" id="op_youtube" title="Buka halaman YouTube">Buka</button><button class="btn b4 sm" id="cp_youtube" title="Salin alamat YouTube">Salin alamat</button></div></div><div class="manualrow" data-pf="tiktok"><img src="/tt.png" alt=""><b>TikTok</b><div class="manualactions"><button class="btn b3 sm" id="op_tiktok" title="Buka halaman TikTok">Buka</button><button class="btn b4 sm" id="cp_tiktok" title="Salin alamat TikTok">Salin alamat</button></div></div><div class="manualrow" data-pf="twitch"><img src="/tw.png" alt=""><b>Twitch</b><div class="manualactions"><button class="btn b3 sm" id="op_twitch" title="Buka halaman Twitch">Buka</button><button class="btn b4 sm" id="cp_twitch" title="Salin alamat Twitch">Salin alamat</button></div></div><div class="manualrow" data-pf="kick"><img src="/kick.png" alt=""><b>Kick</b><div class="manualactions"><button class="btn b3 sm" id="op_kick" title="Buka halaman Kick">Buka</button><button class="btn b4 sm" id="cp_kick" title="Salin alamat Kick">Salin alamat</button></div></div><div class="hint nop" style="display:none">Belum ada platform aktif.</div></div></details></div>
     <div class="card"><h3>Nama bot tambahan</h3><input type="text" id="botNames" placeholder="Pisahkan dengan koma, mis. moobot, fossabot">
       <div class="btns"><button class="btn b1" id="sbot">Terapkan</button></div></div>
   </div>
-  <div class="pane" id="pp"><div class="card"><h3>Aktivitas per platform</h3><div class="hint nop" style="display:none">Belum ada platform yang menyala.</div>
-      <button class="plat" data-pf="youtube" data-pg="dock_yt"><img src="/yt.png" alt=""><span><b>YouTube</b><small>Super Chat, Super Sticker, Member</small></span><i aria-hidden="true"></i></button>
-      <button class="plat" data-pf="tiktok" data-pg="dock_tt"><img src="/tt.png" alt=""><span><b>TikTok</b><small>Bergabung, hadiah, suka, ikuti, bagikan, langganan</small></span><i aria-hidden="true"></i></button>
-      <button class="plat" data-pf="twitch" data-pg="dock_tw"><img src="/tw.png" alt=""><span><b>Twitch <span class="exp">eksperimental</span></b><small>Bits, subscribe, gift sub, raid, pengumuman, chatter baru</small></span><i aria-hidden="true"></i></button>
-      <button class="plat" data-pf="kick" data-pg="dock_kk"><img src="/kick.png" alt=""><span><b>Kick <span class="exp">eksperimental</span></b><small>Kicks, subscribe, gift sub, follow, raid, hadiah poin</small></span><i aria-hidden="true"></i></button></div>
+  <div class="pane" id="pp"><div class="pageheading"><h1>Monitor</h1></div><div class="card platform-settings"><h3>Aktivitas per platform</h3><p class="platformhint">Pilih platform untuk mengatur aktivitas chat.</p><div class="hint nop" style="display:none">Belum ada platform yang menyala.</div>
+      <button class="plat" data-pf="youtube" data-pg="dock_yt"><img src="/yt.png" alt=""><span><b>YouTube</b></span><i aria-hidden="true"></i></button>
+      <button class="plat" data-pf="tiktok" data-pg="dock_tt"><img src="/tt.png" alt=""><span><b>TikTok</b></span><i aria-hidden="true"></i></button>
+      <button class="plat" data-pf="twitch" data-pg="dock_tw"><img src="/tw.png" alt=""><span><b>Twitch <span class="exp">eksperimental</span></b></span><i aria-hidden="true"></i></button>
+      <button class="plat" data-pf="kick" data-pg="dock_kk"><img src="/kick.png" alt=""><span><b>Kick <span class="exp">eksperimental</span></b></span><i aria-hidden="true"></i></button></div>
   <div id="pp_b"></div>
     <div class="bar"><button class="btn b4" data-reset="dock">Reset</button><button class="btn b1" data-apply="dock">Terapkan</button></div></div>
-  <div class="pane" id="po"><div class="card"><h3>Aktivitas per platform</h3><div class="hint nop" style="display:none">Belum ada platform yang menyala.</div>
-      <button class="plat" data-pf="youtube" data-pg="overlay_yt"><img src="/yt.png" alt=""><span><b>YouTube</b><small>Super Chat, Super Sticker, Member</small></span><i aria-hidden="true"></i></button>
-      <button class="plat" data-pf="tiktok" data-pg="overlay_tt"><img src="/tt.png" alt=""><span><b>TikTok</b><small>Bergabung, hadiah, suka, ikuti, bagikan, langganan</small></span><i aria-hidden="true"></i></button>
-      <button class="plat" data-pf="twitch" data-pg="overlay_tw"><img src="/tw.png" alt=""><span><b>Twitch <span class="exp">eksperimental</span></b><small>Bits, subscribe, gift sub, raid, pengumuman, chatter baru</small></span><i aria-hidden="true"></i></button>
-      <button class="plat" data-pf="kick" data-pg="overlay_kk"><img src="/kick.png" alt=""><span><b>Kick <span class="exp">eksperimental</span></b><small>Kicks, subscribe, gift sub, follow, raid, hadiah poin</small></span><i aria-hidden="true"></i></button></div>
+  <div class="pane" id="po"><div class="pageheading"><h1>Overlay</h1></div><div class="card platform-settings"><h3>Aktivitas per platform</h3><p class="platformhint">Pilih platform untuk mengatur aktivitas chat.</p><div class="hint nop" style="display:none">Belum ada platform yang menyala.</div>
+      <button class="plat" data-pf="youtube" data-pg="overlay_yt"><img src="/yt.png" alt=""><span><b>YouTube</b></span><i aria-hidden="true"></i></button>
+      <button class="plat" data-pf="tiktok" data-pg="overlay_tt"><img src="/tt.png" alt=""><span><b>TikTok</b></span><i aria-hidden="true"></i></button>
+      <button class="plat" data-pf="twitch" data-pg="overlay_tw"><img src="/tw.png" alt=""><span><b>Twitch <span class="exp">eksperimental</span></b></span><i aria-hidden="true"></i></button>
+      <button class="plat" data-pf="kick" data-pg="overlay_kk"><img src="/kick.png" alt=""><span><b>Kick <span class="exp">eksperimental</span></b></span><i aria-hidden="true"></i></button></div>
   <div id="po_b"></div>
     <div class="card"><h3>Sambungkan ke OBS</h3>
       <div class="g2"><div style="flex:1"><label><span>Lebar (px)</span></label><input type="number" id="obsW" min="100" max="3840"></div><div style="flex:1"><label><span>Tinggi (px)</span></label><input type="number" id="obsH" min="100" max="2160"></div></div>
@@ -90,42 +81,42 @@
         <li><div class="sn">3</div><div class="sb"><b>Isi password (kalau ada)</b></div></li>
         <li><div class="sn">4</div><div class="sb"><b>Tambahkan overlay</b></div></li>
       </ol>
-      <label><span>Alamat overlay (kalau mau pasang manual)</span></label><input type="text" readonly id="u2"></div>
+      <label><span>Alamat overlay (kalau mau pasang manual)</span></label><input type="text" readonly="" id="u2"></div>
     <div class="card"><h3>Port lokal</h3>
       <div class="portrow"><span>http://localhost:</span><input type="number" id="portIn" min="1024" max="65535" inputmode="numeric"></div>
       <div class="btns"><button class="btn b1 sm" id="portsave">Simpan port</button><button class="btn b4 sm" id="portavoid">Port yang dihindari</button><button class="btn b3 sm" id="portrestart" style="display:none">Mulai ulang sekarang</button></div>
       <div id="portmsg" class="hint"></div></div>
     <div class="bar"><button class="btn b4" data-reset="overlay">Reset</button><button class="btn b1" data-apply="overlay">Terapkan</button></div></div>
-  <div class="pane" id="ph"><div id="hkl"></div>
+  <div class="pane" id="ph"><div class="pageheading"><h1>Hotkey</h1></div><div id="hkl"></div>
     <div class="bar"><button class="btn b4" id="hkdef">Kembalikan bawaan</button><button class="btn b1" id="hkapply">Terapkan</button></div></div>
-  <div class="pane" id="pgdock_yt"><div class="pghead"><button class="btn b4 sm" data-back="p">&#8249; Kembali</button><b><img src="/yt.png" alt="">YouTube di Monitor</b></div><div id="pgb_dock_yt"></div>
+  <div class="pane" id="pgdock_yt"><div class="pghead"><button class="btn b4 sm" data-back="p">‹ Kembali</button><b><img src="/yt.png" alt="">YouTube di Monitor</b></div><div id="pgb_dock_yt"></div>
     <div class="bar"><button class="btn b4" data-resetp="dock:yt">Reset</button><button class="btn b1" data-apply="dock">Terapkan</button></div></div>
-  <div class="pane" id="pgdock_tt"><div class="pghead"><button class="btn b4 sm" data-back="p">&#8249; Kembali</button><b><img src="/tt.png" alt="">TikTok di Monitor</b></div><div id="pgb_dock_tt"></div>
+  <div class="pane" id="pgdock_tt"><div class="pghead"><button class="btn b4 sm" data-back="p">‹ Kembali</button><b><img src="/tt.png" alt="">TikTok di Monitor</b></div><div id="pgb_dock_tt"></div>
     <div class="bar"><button class="btn b4" data-resetp="dock:tt">Reset</button><button class="btn b1" data-apply="dock">Terapkan</button></div></div>
-  <div class="pane" id="pgoverlay_yt"><div class="pghead"><button class="btn b4 sm" data-back="o">&#8249; Kembali</button><b><img src="/yt.png" alt="">YouTube di Overlay</b></div><div id="pgb_overlay_yt"></div>
+  <div class="pane" id="pgoverlay_yt"><div class="pghead"><button class="btn b4 sm" data-back="o">‹ Kembali</button><b><img src="/yt.png" alt="">YouTube di Overlay</b></div><div id="pgb_overlay_yt"></div>
     <div class="bar"><button class="btn b4" data-resetp="overlay:yt">Reset</button><button class="btn b1" data-apply="overlay">Terapkan</button></div></div>
-  <div class="pane" id="pgoverlay_tt"><div class="pghead"><button class="btn b4 sm" data-back="o">&#8249; Kembali</button><b><img src="/tt.png" alt="">TikTok di Overlay</b></div><div id="pgb_overlay_tt"></div>
+  <div class="pane" id="pgoverlay_tt"><div class="pghead"><button class="btn b4 sm" data-back="o">‹ Kembali</button><b><img src="/tt.png" alt="">TikTok di Overlay</b></div><div id="pgb_overlay_tt"></div>
     <div class="bar"><button class="btn b4" data-resetp="overlay:tt">Reset</button><button class="btn b1" data-apply="overlay">Terapkan</button></div></div>
-  <div class="pane" id="pgdock_tw"><div class="pghead"><button class="btn b4 sm" data-back="p">&#8249; Kembali</button><b><img src="/tw.png" alt="">Twitch di Monitor</b></div><div id="pgb_dock_tw"></div>
+  <div class="pane" id="pgdock_tw"><div class="pghead"><button class="btn b4 sm" data-back="p">‹ Kembali</button><b><img src="/tw.png" alt="">Twitch di Monitor</b></div><div id="pgb_dock_tw"></div>
     <div class="bar"><button class="btn b4" data-resetp="dock:tw">Reset</button><button class="btn b1" data-apply="dock">Terapkan</button></div></div>
-  <div class="pane" id="pgdock_kk"><div class="pghead"><button class="btn b4 sm" data-back="p">&#8249; Kembali</button><b><img src="/kick.png" alt="">Kick di Monitor</b></div><div id="pgb_dock_kk"></div>
+  <div class="pane" id="pgdock_kk"><div class="pghead"><button class="btn b4 sm" data-back="p">‹ Kembali</button><b><img src="/kick.png" alt="">Kick di Monitor</b></div><div id="pgb_dock_kk"></div>
     <div class="bar"><button class="btn b4" data-resetp="dock:kk">Reset</button><button class="btn b1" data-apply="dock">Terapkan</button></div></div>
-  <div class="pane" id="pgoverlay_tw"><div class="pghead"><button class="btn b4 sm" data-back="o">&#8249; Kembali</button><b><img src="/tw.png" alt="">Twitch di Overlay</b></div><div id="pgb_overlay_tw"></div>
+  <div class="pane" id="pgoverlay_tw"><div class="pghead"><button class="btn b4 sm" data-back="o">‹ Kembali</button><b><img src="/tw.png" alt="">Twitch di Overlay</b></div><div id="pgb_overlay_tw"></div>
     <div class="bar"><button class="btn b4" data-resetp="overlay:tw">Reset</button><button class="btn b1" data-apply="overlay">Terapkan</button></div></div>
-  <div class="pane" id="pgoverlay_kk"><div class="pghead"><button class="btn b4 sm" data-back="o">&#8249; Kembali</button><b><img src="/kick.png" alt="">Kick di Overlay</b></div><div id="pgb_overlay_kk"></div>
+  <div class="pane" id="pgoverlay_kk"><div class="pghead"><button class="btn b4 sm" data-back="o">‹ Kembali</button><b><img src="/kick.png" alt="">Kick di Overlay</b></div><div id="pgb_overlay_kk"></div>
     <div class="bar"><button class="btn b4" data-resetp="overlay:kk">Reset</button><button class="btn b1" data-apply="overlay">Terapkan</button></div></div>
   </div>
 </div>
 <div id="rep">
-  <div class="rhead">
+  <div class="rhead"><div class="pageheading"><h1>Laporan penonton</h1></div>
     <div class="rrow">
-      <div class="rsw"><button type="button" id="rsb" class="rsb" aria-haspopup="listbox" aria-expanded="false" title="Pilih sesi laporan yang mau dilihat"><span id="rsl">Memuat&hellip;</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div id="rsm" class="rsm" role="listbox" hidden></div></div>
-      <span id="rlive" hidden>Sedang live</span><span class="sp"></span>
-      <button class="btn b3 sm" id="rnew" type="button" title="Akhiri sesi sekarang dan mulai hitung dari nol">Mulai sesi baru</button><button class="btn b4 sm" id="rdel" type="button" title="Hapus laporan sesi">Hapus sesi&hellip;</button>
+      <div class="rsw"><button type="button" id="rsb" class="rsb" aria-haspopup="listbox" aria-expanded="false" title="Pilih sesi laporan yang mau dilihat"><span id="rsl">Memuat…</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><div id="rsm" class="rsm" role="listbox" hidden=""></div></div>
+      <span id="rlive" hidden="">Sedang live</span><div class="reportfilter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"></path></svg><select id="rflt" aria-label="Filter platform"><option value="all">Semua</option><option value="y">YouTube</option><option value="t">TikTok</option><option value="w">Twitch</option><option value="k">Kick</option></select></div>
+      <button class="btn b1 sm" id="rnew" type="button" title="Akhiri sesi sekarang dan mulai hitung dari nol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Mulai sesi baru</button><button class="btn b4 sm" id="rdel" type="button" title="Hapus laporan sesi" aria-label="Hapus laporan sesi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7m4 4v6m4-6v6"></path></svg></button>
     </div>
-    <div class="rrow"><span class="rfl">Platform</span><div id="rflt" class="seg" role="group" aria-label="Tampilkan laporan untuk satu platform saja"><button type="button" data-f="all">Semua</button><button type="button" data-f="y">YouTube</button><button type="button" data-f="t">TikTok</button><button type="button" data-f="w">Twitch</button><button type="button" data-f="k">Kick</button></div></div>
+    <div class="reportcaption" id="reportcaption">Semua platform</div>
   </div>
-  <div id="rbody"><div class="hint">Memuat laporan&hellip;</div></div>
+  <div id="rbody"><div class="hint">Memuat laporan…</div></div>
 </div>
 <div id="tpl">
   <h1>Kelola gaya overlay</h1>
@@ -137,34 +128,33 @@
   <div class="cols">
     <div class="colL"><label><span>Nama gaya</span></label><input type="text" id="tn" placeholder="Contoh: Gaya Cyberpunk">
       <label><span>CSS</span><span style="display:flex;gap:8px"><button class="btn b3 sm" id="timp">Impor file .css</button><button class="btn b3 sm" id="texp">Ekspor file .css</button></span></label>
-      <textarea id="tc" spellcheck="false" placeholder="/* tempel CSS di sini */"></textarea><input type="file" id="tf" accept=".css,text/css" hidden></div>
+      <textarea id="tc" spellcheck="false" placeholder="/* tempel CSS di sini */"></textarea><input type="file" id="tf" accept=".css,text/css" hidden=""></div>
     <div class="colR"><label><span>Pratinjau</span></label><div class="pvbox"><iframe id="tlive" src="about:blank"></iframe></div></div>
   </div>
   <div class="foot"><button class="btn b3" id="tguide" style="margin-right:auto">Salin panduan struktur untuk AI</button><button class="btn b4" id="tcancel">Batal</button><button class="btn b1" id="tsave">Simpan</button></div>
 </div>
-<div id="dnModal" class="avm" hidden><div class="avbox"><h3 id="dnmT">Atur Browser Dock</h3>
+<div id="dnModal" class="avm" hidden=""><div class="avbox"><h3 id="dnmT">Atur Browser Dock</h3>
   <label><span>Nama</span></label><input type="text" id="dnmName" placeholder="Browser Dock 1" maxlength="40" spellcheck="false">
   <label><span>URL</span></label><input type="text" id="dnmUrl" placeholder="https://..." spellcheck="false">
   <label title="Transparansi isi halaman URL"><span>Opacity URL <b id="dnmOpV">100%</b></span></label><input type="range" id="dnmOp" min="10" max="100" step="5" value="100">
   <label title="Transparansi latar jendela saat tidak terkunci"><span>Opacity Dock <b id="dnmDopV">100%</b></span></label><input type="range" id="dnmDop" min="0" max="100" step="5" value="100">
-  <div class="row" title="Aktifkan kalau halaman yang sama juga dipakai di OBS"><span>Bisukan suara</span><input type="checkbox" id="dnmMute" checked></div>
-  <div class="row" title="Isi halaman diskalakan supaya muat di jendela"><span>Fit ke jendela</span><input type="checkbox" id="dnmFit" checked></div>
+  <div class="row" title="Aktifkan kalau halaman yang sama juga dipakai di OBS"><span>Bisukan suara</span><input type="checkbox" id="dnmMute" checked=""></div>
+  <div class="row" title="Isi halaman diskalakan supaya muat di jendela"><span>Fit ke jendela</span><input type="checkbox" id="dnmFit" checked=""></div>
   <div class="row" title="Ukuran acuan fit mengikuti isi halaman (butuh Fit)"><span>Ukuran otomatis</span><input type="checkbox" id="dnmAuto"></div>
   <div class="hint" id="dnmMsg"></div>
   <div class="btns"><button class="btn b2 sm" id="dnmDel" style="margin-right:auto">Hapus</button><button class="btn b4 sm" id="dnmCancel">Batal</button><button class="btn b1 sm" id="dnmSave">Simpan</button></div></div></div>
-<div id="cdModal" class="avm" hidden><div class="avbox"><h3>Atur Chat Dock</h3>
+<div id="cdModal" class="avm" hidden=""><div class="avbox"><h3>Atur Chat Dock</h3>
   <label><span>Posisi tombol Chat Dock</span></label><select id="cdmPos"><option value="top-left">Kiri atas</option><option value="top-center">Tengah atas</option><option value="top-right">Kanan atas</option><option value="bottom-left">Kiri bawah</option><option value="bottom-center">Tengah bawah</option><option value="bottom-right">Kanan bawah</option></select>
   <div class="row"><span>Sembunyikan Chat Dock dari OBS</span><input type="checkbox" id="cdmProt"></div>
   <div class="row"><span>Chat bisa di-scroll saat terkunci</span><input type="checkbox" id="cdmScroll"></div>
   <div class="btns"><button class="btn b4 sm" id="cdmCancel" style="margin-left:auto">Batal</button><button class="btn b1 sm" id="cdmSave">Simpan</button></div></div></div>
-<div id="cfModal" class="avm" hidden><div class="avbox cfbox"><h3>Perubahan belum diterapkan</h3>
+<div id="cfModal" class="avm" hidden=""><div class="avbox cfbox"><h3>Perubahan belum diterapkan</h3>
   <div class="hint" id="cfSub"></div>
   <div id="cfList"></div>
   <div class="hint no" id="cfMsg"></div>
   <div class="btns"><button class="btn b4 sm" id="cfStay" style="margin-right:auto">Tetap di sini</button><button class="btn b2 sm" id="cfDiscard">Buang</button><button class="btn b1 sm" id="cfApply">Terapkan</button></div></div></div>
-<div id="rdlg" class="avm" hidden><div class="avbox rdbox" role="dialog" aria-modal="true" aria-labelledby="rdT"><h3 id="rdT"></h3><div id="rdB"></div><div class="btns" id="rdF"></div></div></div>
-<div id="avmodal" class="avm" hidden><div class="avbox"><h3>Port yang sebaiknya dihindari</h3>
+<div id="rdlg" class="avm" hidden=""><div class="avbox rdbox" role="dialog" aria-modal="true" aria-labelledby="rdT"><h3 id="rdT"></h3><div id="rdB"></div><div class="btns" id="rdF"></div></div></div>
+<div id="avmodal" class="avm" hidden=""><div class="avbox"><h3>Port yang sebaiknya dihindari</h3>
   <div id="avlist"></div>
   <div class="btns"><button class="btn b1 sm" id="avclose">Tutup</button></div></div></div>
-
 <!-- admin-views:end -->

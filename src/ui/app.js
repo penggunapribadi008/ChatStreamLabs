@@ -578,7 +578,7 @@ const items=v=>[...FIELDS[v].flatMap(g=>g[1]),...PITEMS];
 function ctlHtml(v,it){const [ty,k,l,a,b,u]=it,id=v+'_'+k;
   if(ty==='sel'){const opts='<select id="'+id+'">'+a.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select>';
     return '<label><span>'+l+'</span></label>'+(k==='preset'?'<div class="selrow">'+opts+'<button class="btn b3 sm" id="tplMng">Kelola</button></div>':opts);}
-  if(ty==='chk')return '<div class="row"><span>'+(v==='dock'&&a?a:l)+'</span><input type="checkbox" id="'+id+'"></div>';
+  if(ty==='chk')return '<div class="row"><label for="'+id+'">'+(v==='dock'&&a?a:l)+'</label><input type="checkbox" id="'+id+'"></div>';
   if(ty==='col')return '<div class="row"><span>'+l+'</span><input type="color" id="'+id+'" style="width:44px;height:28px;padding:0;border:0;background:none"></div>';
   return '<label><span>'+l+'</span><b id="'+v+'_v_'+k+'"></b></label><input type="range" id="'+id+'" min="'+a+'" max="'+b+'">';}
 function dslHtml(v,l){return l.map(it=>{const t=it[0];
@@ -591,11 +591,21 @@ function dslHtml(v,l){return l.map(it=>{const t=it[0];
   if(t==='pv')return '<div class="pv" data-v="'+v+'" data-pv="'+it[1]+'" data-k="'+(it[2]||'')+'"></div>';
   return ctlHtml(v,it);}).join('');}
 // v15.6.6: Aktivitas TikTok tanpa kotak pembungkus: tiap jenis aktivitas (Penonton bergabung, Hadiah, dst.) jadi kotak sendiri seperti Total like
-const splitCards=(v,its)=>its.map(it=>it[0]==='dep'?'<div class="dep" data-dep="'+v+'_'+it[1]+'">'+it[3].map(b=>'<div class="card">'+dslHtml(v,b[1])+'</div>').join('')+'</div>':dslHtml(v,[it])).join('');
+const settingSection=(title,html,cls='')=>'<details class="clean-disclosure setting-section '+cls+'"><summary>'+title+'</summary><div class="disclosure-body">'+html+'</div></details>';
+const splitCards=(v,its,p)=>its.map(it=>it[0]==='dep'?'<div class="dep event-list" data-dep="'+v+'_'+it[1]+'">'+it[3].map((b,i)=>settingSection(TT_ACTS[i][1],dslHtml(v,b[1]),'event-section')).join('')+'</div>':dslHtml(v,[it])).join('');
+function platformSections(v,p){return PLAT[p].filter(g=>v==='dock'||!g[2]).map(([t,its,,sp])=>{
+  if(sp)return splitCards(v,its,p);
+  if((p==='tw'||p==='kk')&&its.some(x=>x[0]==='dep'&&x[1]===p+'Act')){
+    const list=p==='tw'?TW_ACTS:KK_ACTS;
+    const content=its.map(it=>it[0]==='dep'&&it[1]===p+'Act'?'<div class="dep event-list" data-dep="'+v+'_'+it[1]+'">'+it[3].map((box,i)=>settingSection(list[i][1],dslHtml(v,box[1]),'event-section')).join('')+'</div>':dslHtml(v,[it])).join('');
+    return '<div class="platform-master">'+content+'</div>';
+  }
+  return settingSection(t,dslHtml(v,its));
+}).join('');}
 if(isSet){for(const v in FIELDS){let h='';
   FIELDS[v].forEach(([t,its])=>{h+='<div class="card"><h3>'+t+'</h3>'+its.map(it=>ctlHtml(v,it)).join('')+'</div>';});
   $(BOX[v]).innerHTML=h;
-  ['yt','tt','tw','kk'].forEach(p=>{$('pgb_'+v+'_'+p).innerHTML=PLAT[p].filter(g=>v==='dock'||!g[2]).map(([t,its,,sp])=>sp?splitCards(v,its):'<div class="card"><h3>'+t+'</h3>'+dslHtml(v,its)+'</div>').join('');});}}
+  ['yt','tt','tw','kk'].forEach(p=>{$('pgb_'+v+'_'+p).innerHTML='<div class="card platform-detail"><h3>Pengaturan aktivitas</h3><p class="platformhint">Buka bagian yang ingin diatur.</p>'+platformSections(v,p)+'</div>';});}}
 // bagian yang tampil hanya kalau kotak pengaturannya dicentang / bernilai tertentu
 function syncDeps(v){document.querySelectorAll('[data-dep^="'+v+'_"]').forEach(d=>{const e=$(d.dataset.dep);if(!e)return;const val=e.type==='checkbox'?e.checked:e.value;
   d.style.display=d.dataset.val?(d.dataset.val.split(',').includes(val)?'':'none'):(val?'':'none');});}
@@ -782,7 +792,7 @@ if(publicChat){
   heading.hidden=false;
   heading.firstElementChild.textContent='Buka chat di browser';
   heading.querySelector('label').hidden=true;
-  const manual=card.querySelector('details');
+  const manual=card.querySelector('.sendmanual');
   manual.hidden=false;
   manual.open=true;
   manual.querySelector('summary').textContent='Halaman resmi platform';
@@ -791,8 +801,8 @@ if(publicChat){
   card.insertBefore(hint,manual);
   for(const id of ['autoConn','autoOpen','sendOn']) $(id).disabled=true;
   $('autoConn').closest('.row').hidden=true;
-  const title=$('conn').closest('.card').querySelector('h3');
-  title.textContent='Sambungkan live';
+  const title=$('pk').querySelector('.pageheading h1');
+  if(title)title.textContent='Sambungkan live';
   $('obsPass').placeholder='Kosongkan setelah mengedit untuk menghapus sandi tersimpan';
   $('obsPass').addEventListener('input',()=>{$('obsPass').dataset.edited='1';});
 }
@@ -909,15 +919,17 @@ function pvSend(){if(!isDash)return;const s=copy(S);s.global=s.global||{};s.dock
   [['pvD','p'],['pvO','o']].forEach(([i,t])=>{const f=$(i);if(f&&f.getAttribute('src')===PVSRC[i]&&f.contentWindow)f.contentWindow.postMessage({type:'cfg',settings:s,enabled:EN},'*');});pvAlert();}
 function dashRender(){const b=$('dst');if(!b)return;const on=PF4.filter(k=>EN[k]);
   b.textContent='';
+  const active=on.filter(k=>stView(status[k])[0]==='ok').length;
+  const summary=$('dashSummary');if(summary){summary.textContent=active?active+' platform aktif':'Offline';summary.classList.toggle('on',active>0);}
+  $('dashConnect').disabled=!on.length;
+  // Keep disconnect available during connection/retry, even before a stream connects.
+  $('dashDisconnect').disabled=!on.length || !on.some(k=>{const v=String(status[k]||'').trim();return v&&!/^(?:-|terputus|offline|tidak aktif|belum tersambung)$/i.test(v);});
   if(!on.length){b.innerHTML='<div class="hint">Belum ada platform yang menyala.</div>';return;}
-  const UI={youtube:'yt',tiktok:'tk',twitch:'twu',kick:'kku'}; // v1.1.0: username tujuan di bawah status + tombol Sambungkan (isi kolomnya sama dengan tab Koneksi)
-  on.forEach(k=>{const [c,t]=stView(status[k]),g=document.createElement('div'),r=document.createElement('div'),l=document.createElement('span'),i=document.createElement('img'),v=document.createElement('span'),u=document.createElement('div');
-    g.className='dsg';r.className='dsr';i.src=PL[k];i.alt='';l.append(i,PNAME[k]);
-    v.className='dsv'+(c?' '+c:'');v.textContent=t+(viewers[k]!=null?' \u00b7 '+fmt(viewers[k])+' penonton':'');
-    const un=String(($(UI[k])||{}).value||'').trim();u.className='dsu';u.textContent=un?un:'Username belum diisi (isi di tab Koneksi)';
-    r.append(l,v);g.append(r,u);b.appendChild(g);});
-  const bar=document.createElement('div'),bt=document.createElement('button');bar.className='dsb';bt.className='btn b1 sm';bt.textContent='Sambungkan';
-  bt.onclick=()=>post('/connect',{youtube:$('yt').value,tiktok:$('tk').value,twitch:$('twu').value,kick:$('kku').value,kickRoom:$('kkroom').value}).catch(()=>{});bar.appendChild(bt);b.appendChild(bar);}
+  const UI={youtube:'yt',tiktok:'tk',twitch:'twu',kick:'kku'};
+  on.forEach(k=>{const [c,t]=stView(status[k]),g=document.createElement('div'),i=document.createElement('img'),info=document.createElement('div'),l=document.createElement('b'),v=document.createElement('span'),u=document.createElement('small');
+    g.className='dsg';i.src=PL[k];i.alt='';info.className='dsinfo';l.textContent=PNAME[k];
+    v.className='dsv'+(c?' '+c:'');v.textContent=t+(viewers[k]!=null?' · '+fmt(viewers[k])+' penonton':'');
+    const un=String(($(UI[k])||{}).value||'').trim();u.className='dsu';u.textContent=un||'Username belum diisi';info.append(l,u);g.append(i,info,v);b.appendChild(g);});}
 let dashSt={chat:{},docks:{}};
 const SV_GEAR='<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>';
 // pengaturan Chat Dock (dialog di Dashboard): posisi tombol, sembunyikan dari OBS, chat bisa di-scroll saat terkunci. Disimpan langsung (tanpa tombol Terapkan) ke pengaturan global yang sama dengan kotak "Jendela" di tab Monitor.
@@ -937,7 +949,7 @@ function dashChat(){const box=$('dChatBtns'),s2=$('dChatSt');if(!box)return;cons
   box.textContent='';
   const mk=(t,cls,fn)=>{const b=document.createElement('button');b.className='btn sm '+cls;b.textContent=t;b.onclick=fn;box.appendChild(b);return b;};
   const mkI=(svg,t,cls,fn)=>{const b=mk('',cls+' ic',fn);b.innerHTML='<svg viewBox="0 0 24 24">'+svg+'</svg>';b.title=t;b.setAttribute('aria-label',t);return b;};
-  if(c.open){mkI(SV_RELOAD,'Muat ulang','b4',()=>{post('/win',{which:'main',act:'reload'});});mkI(SV_X,'Tutup','b2',()=>{post('/win',{which:'main',act:'close'});setTimeout(dashPoll,250);});}
+  if(c.open){mkI(SV_RELOAD,'Muat ulang','b4',()=>{post('/win',{which:'main',act:'reload'});});mk('Tutup','b4',()=>{post('/win',{which:'main',act:'close'});setTimeout(dashPoll,250);});}
   else mk('Buka','b1',()=>{openC('chat');setTimeout(dashPoll,250);});
   mkI(c.locked?SV_LK_SHUT:SV_LK_OPEN,c.locked?'Lepas pin':'Pin jendela','b4'+(c.locked?' on':''),async()=>{await post('/lock',{on:!c.locked});setTimeout(dashPoll,500);}).disabled=!c.open;
   mkI(SV_GEAR,'Pengaturan','b3',cdOpen);}
@@ -945,10 +957,10 @@ function dashChat(){const box=$('dChatBtns'),s2=$('dChatSt');if(!box)return;cons
 const DN_MAX=5;
 const dnList=()=>{const g=S.global||{};return Array.isArray(g.donateDocks)?g.donateDocks:[];};
 function dashDocks(){const box=$('dDocks');if(!box)return;const L=dnList(),full=L.length>=DN_MAX;
-  $('dDockHint').textContent=L.length?'':'Belum ada Browser Dock. Klik Tambah Browser Dock, lalu tempel URL widget, misalnya alert Saweria.';
+  $('dDockHint').hidden=!!L.length;
   $('dDockAdd').style.display=full?'none':'';
   box.textContent='';
-  L.forEach(d=>{const st=(dashSt.docks||{})[d.id]||{},c=document.createElement('div');c.className='card dkc';
+  L.forEach(d=>{const st=(dashSt.docks||{})[d.id]||{},c=document.createElement('div');c.className='dkc';
     const h=document.createElement('h3'),sm=document.createElement('small'),bt=document.createElement('div'),i=document.createElement('div');
     h.textContent=d.name||d.id;i.className='dki';sm.className=st.open?(st.locked?'lk':'on'):'';sm.textContent=!d.url?'URL belum diisi':st.open?(st.locked?'Terbuka, di-pin':'Terbuka'):'Tertutup';i.appendChild(sm);bt.className='dkb';
     const mk=(t,cls,fn)=>{const b=document.createElement('button');b.className='btn sm '+cls;b.textContent=t;b.onclick=fn;bt.appendChild(b);return b;};
@@ -957,7 +969,7 @@ function dashDocks(){const box=$('dDocks');if(!box)return;const L=dnList(),full=
     if(st.open){mkI(SV_RELOAD,'Muat ulang','b4',()=>act('reload'));mkI(SV_X,'Tutup','b2',()=>act('close'));}else mk('Buka','b1',()=>act('open')).disabled=!d.url;
     mkI(st.locked?SV_LK_SHUT:SV_LK_OPEN,st.locked?'Lepas pin':'Pin jendela','b4'+(st.locked?' on':''),async()=>{await post('/lock',{on:!st.locked,id:d.id});setTimeout(dashPoll,500);});
     mkI('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>','Pengaturan','b3',()=>dnOpen(d,false));
-    c.append(h,i,bt);box.appendChild(c);});}
+    const glyph=document.createElement('span');glyph.className='dockglyph';glyph.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18m0-18a15 15 0 0 0 0 18"/></svg>';c.append(glyph,h,i,bt);box.appendChild(c);});}
 let dnCur=null,dnDelArm=false;
 const dnOpLbl=()=>[['dnmOp','dnmOpV'],['dnmDop','dnmDopV']].forEach(([a,b])=>{const e=$(a);$(b).textContent=e.value+'%';e.style.setProperty('--pct',((e.value-e.min)/(e.max-e.min)*100)+'%');});
 function dnOpen(d,isNew){dnCur={d:copy(d),isNew};dnDelArm=false;
@@ -986,6 +998,7 @@ async function dashPoll(){if(!isDash||document.hidden)return;try{dashSt=await(aw
 let dashInit=false;
 function initDash(){if(dashInit)return;dashInit=true;
   document.querySelectorAll('.sbi[data-t]').forEach(b=>b.onclick=()=>goTab(b.dataset.t));
+  $('dashConnect').onclick=()=>$('conn').click();$('dashDisconnect').onclick=()=>$('disc').click();$('dashManage').onclick=()=>goTab('k');
   initDnModal();initCdModal();dashPoll();setInterval(()=>{if(!document.hidden)dashPoll();},2500);
   $('pvm_prev').onclick=pvAddOne;$('pvm_live').onclick=pvSendLive;
   // Dashboard disembunyikan (tray): pratinjau dibongkar supaya tidak memakan RAM/CPU, dimuat lagi saat dibuka
@@ -1156,7 +1169,7 @@ function evOpen(key,title){evKey=key;let m=$('evm');
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&evKey)evClose();});
 function drawRep(r){
   const box=$('rbody');lastRep=r;
-  if(!r){box.innerHTML='<div class="card"><h3>Belum ada data</h3><div class="hint">Laporan terisi begitu ada penonton atau chat masuk.</div></div>';return;}
+  if(!r){box.innerHTML='<div class="card reportempty"><span class="reportglyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v18h17M8 16v-4m5 4V8m5 8V5"/></svg></span><h3>Belum ada data</h3><div class="hint">Laporan terisi begitu ada penonton atau chat masuk.</div></div>';return;}
   const F=repF,T=r.total,Y=r.yt,K=r.tt,W=r.tw,KK=r.kk,last=r.series[r.series.length-1]||[0,null,null,null,null];
   const nY=r.now?r.now.yt:last[1],nK=r.now?r.now.tt:last[2],nW=r.now?r.now.tw:last[3],nKk=r.now?r.now.kk:last[4],nT=sumN(nY,nK,nW,nKk);
   const when=p=>p?hhmm(p.t)+' &middot; menit ke-'+p.min:'-';
@@ -1241,9 +1254,9 @@ function initReport(emb){
   addEventListener('mouseup',()=>{setTimeout(()=>{hold=false;},0);});addEventListener('blur',()=>{hold=false;});
   // ---- filter platform + klik baris aktivitas (buka rincian)
   const redraw=()=>{if(!lastRep)return;const ph=$('rbody').scrollTop;drawRep(lastRep);$('rbody').scrollTop=ph;};
-  const flSet=()=>fl.querySelectorAll('button[data-f]').forEach(x=>{const on=x.dataset.f===repF;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on?'true':'false');});
+  const flSet=()=>{fl.value=repF;const c=$('reportcaption');if(c)c.textContent=repF==='all'?'Semua platform':'Filter: '+(RF_NM[repF]||fl.options[fl.selectedIndex]?.textContent||'');};
   flSet();
-  fl.onclick=e=>{const x=e.target.closest&&e.target.closest('button[data-f]');if(!x)return;repF=RF_OK.includes(x.dataset.f)?x.dataset.f:'all';try{localStorage.setItem('rflt',repF)}catch{};flSet();redraw();};
+  fl.onchange=()=>{repF=RF_OK.includes(fl.value)?fl.value:'all';try{localStorage.setItem('rflt',repF)}catch{};flSet();redraw();};
   $('rbody').addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.clk');if(!t)return;const k=t.dataset.ev,sp=t.querySelector('span');evOpen(k,(RF_NM[k[0]]?RF_NM[k[0]]+' \u00b7 ':'')+(sp?sp.textContent.replace(/^\u25B8\s*/,''):''));});
   // ---- Mulai sesi baru
   bn.onclick=async()=>{

@@ -259,3 +259,6 @@ Menyembunyikan Chat Dock saat timer alert aktif sebelumnya membatalkan pelepasan
 
 ## Prototipe internal Slint
 Replay empat pesan tersedia di shell/proto/slint-chat. Chat Dock reguler dan Slint membaca data uji yang sama. Verifikasi mencakup render Windows Slint 1.19.1, emoji gabungan, badge, emote lokal dan pembungkusan teks. Gambar pembanding dan hasil inspeksi fitur tersedia bersama paket. Ini tahap uji renderer, belum konektor live atau pengganti UI aplikasi.
+
+## Redesign Dashboard berdasarkan preview V2.3.1
+Dashboard, Koneksi, Monitor, Overlay, Hotkey, dan Laporan memakai desain preview. Aksi dashboard meneruskan perintah ke konektor username. Mode publik membuka halaman resmi platform untuk kirim manual. Chat Dock tetap memakai renderer web reguler dan halaman live ringan. Build aset, tes ukuran Dock, tes halaman terkunci dan tes mode publik lulus. Enam halaman diperiksa pada server Rust lokal dengan profil sementara. Uji live dua kanal dan pengukuran RAM aplikasi desktop belum dilakukan untuk patch ini.
