@@ -89,6 +89,11 @@ async function verify(upgrade) {
       const page=dom.window.document;
       events.onmessage({data:JSON.stringify({type:'init',data})});
       assert.equal(dom.window.__ready,true);
+      for(const id of ['dock_preset','overlay_preset']){
+        assert.equal(page.getElementById(id).options.length,1);
+        assert.equal(page.getElementById(id).value,'polos');
+      }
+      assert.equal(page.querySelector('#tplMng,#tAdd,#addwin'),null);
       assert.equal(page.getElementById('conn').textContent,'Sambungkan');
       assert.ok(page.getElementById('sendOn').disabled);
       assert.equal(page.getElementById('disc').hidden,false);
@@ -172,6 +177,7 @@ async function verify(upgrade) {
       data.settings.global.senders.youtube={account:'Kanal uji',session:'1'};
       events.onmessage({data:JSON.stringify({type:'init',data})});
       await delay(5);
+      assert.equal(page.getElementById('ixOpen').hidden,false);
       page.getElementById('ixOpen').click();
       assert.equal(page.getElementById('ixPanel').hidden,false);
       assert.equal(page.querySelectorAll('.ixOption').length,2);
@@ -199,6 +205,9 @@ async function verify(upgrade) {
       assert.equal(sent[0].headers['X-CSL-Dock'],'a'.repeat(64));
       assert.deepEqual(JSON.parse(sent[0].body),{targets:['youtube'],text:'halo',sessions:{youtube:'2'}});
       await delay(5);
+      events.onmessage({data:JSON.stringify({type:'status',data:{youtube:'terputus'}})});
+      assert.equal(page.getElementById('ixOpen').hidden,true);
+      assert.equal(page.getElementById('ixPanel').hidden,true);
       assert.deepEqual(errors,[]);
     } finally {dock.window.close();}
 

@@ -37,7 +37,7 @@ test('fixed upstream, PKCE, no refresh token or secret in output',async t=>{
   const token={access_token:'simulated',expires_in:3600,token_type:'Bearer',scope};
   t.mock.method(globalThis,'fetch',async (url,init)=>{
     assert.equal(url,'https://oauth2.googleapis.com/token');
-    assert.equal(init.redirect,'error');
+    assert.equal(init.redirect,'manual');
     assert.deepEqual(Object.fromEntries(new URLSearchParams(init.body)),{...params,client_secret:env.CSL_GOOGLE_DESKTOP_SECRET});
     return Response.json({...token,refresh_token:'discard',other:'discard'});
   });
@@ -82,4 +82,23 @@ test('session and refresh accept only their dedicated grants',async t=>{
     const data=await r.json();
     assert.equal(data.refresh_token,'fixture-only');assert.equal(data.other,undefined);
   }
+});
+
+test('reject upstream redirects without forwarding the grant or reading a token',async t=>{
+  let status;
+  const upstream=t.mock.method(globalThis,'fetch',async (url,init)=>{
+    assert.equal(url,'https://oauth2.googleapis.com/token');
+    assert.equal(init.redirect,'manual');
+    return Response.json({scope,access_token:'discard',token_type:'Bearer',expires_in:3600},
+      {status,headers:{Location:'https://example.invalid/'}})
+  });
+  const refresh={client_id:id,grant_type:'refresh_token',refresh_token:'fixture-only'};
+  for(status of [301,302,303,307,308]){
+    for(const path of ['/token','/session','/refresh']){
+      const response=await call(path==='/refresh'?refresh:params,{},path);
+      assert.equal(response.status,502);
+      assert.deepEqual(await response.json(),{error:'upstream_redirect'});
+    }
+  }
+  assert.equal(upstream.mock.calls.length,15);
 });

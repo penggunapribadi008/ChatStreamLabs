@@ -1,6 +1,6 @@
-const Q=new URLSearchParams(location.search),V=Q.get('view'),view=V==='overlay'?'overlay':'dock',isDash=V==='dashboard',isSet=V==='settings'||isDash,isTpl=V==='tpl',isAdd=V==='tpladd',isCtl=V==='ctl',isRep=V==='report',isDB=V==='donatebar',isGA=V==='galert',isAdmin=isSet||isTpl||isAdd||isCtl||isRep||isDB||isGA,isPrev=!!Q.get('preview'),isStatic=!!Q.get('static'),isLocked=!!Q.get('locked'),forceId=Q.get('force');
+const Q=new URLSearchParams(location.search),V=Q.get('view'),view=V==='overlay'?'overlay':'dock',isDash=V==='dashboard',isSet=V==='settings'||isDash,isCtl=V==='ctl',isRep=V==='report',isDB=V==='donatebar',isGA=V==='galert',isAdmin=isSet||isCtl||isRep||isDB||isGA,isPrev=!!Q.get('preview'),isStatic=!!Q.get('static'),isLocked=!!Q.get('locked');
 let pinned=!!Q.get('pin'); // v15.6.1: keadaan pin jendela chat (hanya berarti kalau isLocked = jendela chat sungguhan). main.js memberi nilai awal lewat &pin=1 dan mengubahnya lewat window.__pin(on); jendela TIDAK dibuat ulang
-const COMMON={fsName:16,fsText:16,gap:12,bg:90,max:300,fade:0,time:false,viewers:true,botTag:true,hideBots:false,preset:'polos',anim:'slide',order:'bottom',chatBg:false,chatBgColor:'#000000',chatBgOp:60};
+const COMMON={fsName:17,fsText:17,gap:12,bg:90,max:300,fade:0,time:false,viewers:true,botTag:true,hideBots:false,preset:'polos',anim:'slide',order:'bottom',chatBg:false,chatBgColor:'#000000',chatBgOp:60};
 // registri platform: nama penuh -> huruf kelas (y/t/w/k), akhiran kelas (yt/tt/tw/kk), logo
 const PK={youtube:'y',tiktok:'t',twitch:'w',kick:'k'},PC={y:'yt',t:'tt',w:'tw',k:'kk'},PN={y:'youtube',t:'tiktok',w:'twitch',k:'kick'},PL={youtube:'/yt.png',tiktok:'/tt.png',twitch:'/tw.png',kick:'/kick.png'};
 const PNAME={youtube:'YouTube',tiktok:'TikTok',twitch:'Twitch',kick:'Kick'};
@@ -20,16 +20,16 @@ const platDef=dock=>{const o={ytSc:true,ytScBg:'auto',ytScBgC:'#ffca28',ytScBgOp
     list.forEach(([k,,,fc,on])=>{o[pre+k]=on==='b'||(on==='d'&&dock);o[pre+k+'Bg']=true;o[pre+k+'BgC']='#000000';o[pre+k+'BgOp']=60;o[pre+k+'Fc']=fc;});}
   if(dock){o.ttGiftAl=true;o.ttGiftAlSz=100;o.ttGiftAlOrder='bottom';o.ttGiftAlDur=6;o.ttGiftAlMax=3;o.ttJoinMax=1;o.ttLikeTot=true;o.ttLikeHeart=true;o.ytGiftAl=true;} // v15.3.4: alert Gift (khusus Dock) = pengaturan sendiri di dalam jenis aktivitasnya, terpisah dari tampil di chat. v15.5.5: alert Like DIHAPUS; ttJoinMax = jumlah notif bergabung sekaligus (1-3, bawaan 1)
   return o;};
-const DEF={dock:{...COMMON,...platDef(true),avatar:false,max:50},overlay:{...COMMON,...platDef(false),anim:'auto',align:'left',fsName:20,fsText:20,bg:0,max:8,fade:45,viewers:false,avatar:true}};
+const DEF={dock:{...COMMON,...platDef(true),avatar:false,max:50},overlay:{...COMMON,...platDef(false),anim:'auto',align:'left',fsName:17,fsText:17,bg:0,max:8,fade:45,viewers:false,avatar:true}};
 const PRE=[['polos','Default']];
-const BUILT=PRE.map(x=>x[0]);
+
 const ANI=[['none','Tanpa animasi'],['slide','Geser'],['fade','Muncul pelan'],['bounce','Memantul'],['zoom','Zoom'],['flip','Putar 3D'],['type','Mengetik'],['glitch','Glitch']];
 const ORD=[['bottom','Dari bawah (chat baru di bawah)'],['top','Dari atas (chat baru di atas)']];
 // platform yang dinyalakan di Koneksi: menentukan header, filter, kirim chat, pengaturan, dan pratinjau
 const PF4=['youtube','tiktok','twitch','kick'];
 let EN={youtube:true,tiktok:true,twitch:false,kick:false};
 const setEN=e=>{if(e)PF4.forEach(p=>{if(e[p]!=null)EN[p]=!!e[p];});};
-let S={dock:{},overlay:{},global:{}},saved=JSON.parse(JSON.stringify(S)),conf={},viewers={},status={},curTab='k',likes={},draftTpl=null,curStruct='std',curPid='polos',msgsData=[],accState={};
+let S={dock:{},overlay:{},global:{}},saved=JSON.parse(JSON.stringify(S)),conf={},viewers={},status={},curTab='k',likes={},accState={};
 let updateDestination=()=>{};
 let filt='all';try{filt=localStorage.getItem('flt')||'all';}catch{}
 const $=id=>document.getElementById(id),list=$('list');
@@ -38,7 +38,7 @@ function alMig(s,o){
   if(s.ttGiftAl==null&&s.ttGift!=null)o.ttGiftAl=!!s.ttGift;
   // v15.5.5: alert Like dihapus, jadi pindahan ttLike/ttLikeSide dari pengaturan lama tidak dilakukan lagi (kotak Like sekarang = notif di bawah total penonton)
   if(s.ttGiftAlDur==null&&s.ttGaDur!=null)o.ttGiftAlDur=s.ttGaDur;if(s.ttGiftAlMax==null&&s.ttGaMax!=null)o.ttGiftAlMax=s.ttGaMax;}
-const cur=v=>{const s=S[v]||{},o={...DEF[v],...s};if(v==='dock')alMig(s,o);if(s.fs!=null&&s.fsName==null&&s.fsText==null){o.fsName=s.fs;o.fsText=s.fs;}if(s.ttJoin==null&&s.joins!=null)o.ttJoin=!!s.joins;return o;};
+const cur=v=>{const s=S[v]||{},o={...DEF[v],...s,preset:'polos'};if(v==='dock')alMig(s,o);if(s.fs!=null&&s.fsName==null&&s.fsText==null){o.fsName=s.fs;o.fsText=s.fs;}if(s.ttJoin==null&&s.joins!=null)o.ttJoin=!!s.joins;return o;};
 const fmt=n=>n==null?'-':n.toLocaleString('id-ID');
 const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const hexA=(h,p)=>{const n=parseInt((h||'#000000').slice(1),16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+p/100+')';};
@@ -49,11 +49,19 @@ const controlHeaders=publicChat?{'X-CSL-Session':sessionMeta.content}:{};
 const post=(u,b)=>fetch(u,{method:'POST',headers:controlHeaders,body:JSON.stringify(b||{})});
 document.addEventListener('dragstart',e=>e.preventDefault());
 const wrap=$('msgs');
-const BASECLS=isDash?'settings dashboard':isSet?'settings':isTpl?'tplwin':isAdd?'addwin':isCtl?'ctlwin':isRep?'reportwin':isDB?'donatewin':isGA?'galertwin':'';
+const BASECLS=isDash?'settings dashboard':isSet?'settings':isCtl?'ctlwin':isRep?'reportwin':isDB?'donatewin':isGA?'galertwin':'';
 const BOOTTH=[...document.body.classList].find(c=>c.startsWith('th-'))||'';
 if(BASECLS)document.body.className=BASECLS+(BOOTTH?' '+BOOTTH:'');
 let booting=true;
-function bootDone(){window.__ready=true;const b=$('boot');if(b)b.style.display='none';setTimeout(()=>{booting=false;document.body.classList.remove('noanim');},900);if(!publicChat&&((!isAdmin&&!isPrev)||isSet))try{post('/ready');}catch{}}
+function bootDone(){window.__ready=true;
+  if(isDash){
+    let done=false;
+    const painted=()=>{if(done)return;done=true;document.title='CSL dashboard painted';
+      setTimeout(()=>{document.title='ChatStream Labs - Dashboard';},120);};
+    requestAnimationFrame(()=>requestAnimationFrame(painted));
+    setTimeout(painted,1200); // WebView2 may throttle occluded windows.
+  }
+  const b=$('boot');if(b)b.style.display='none';setTimeout(()=>{booting=false;document.body.classList.remove('noanim');},900);if(!publicChat&&((!isAdmin&&!isPrev)||isSet))try{post('/ready');}catch{}}
 function bootFail(m){const b=$('boot');if(b){b.style.display='flex';b.textContent='Terjadi kesalahan saat memuat tampilan:\n'+m+'\n\nTutup lalu buka aplikasi lagi. Kalau berulang, kirim pesan ini ke pengembang.';}try{post('/log',{msg:String(m)});}catch{}}
 addEventListener('error',e=>bootFail((e&&e.message)||'error'));addEventListener('unhandledrejection',e=>bootFail(String(e&&e.reason&&e.reason.message||e.reason||'promise')));
 // ---- tema aplikasi (bukan overlay) ----
@@ -78,9 +86,9 @@ function chatColors(s,pid){
   if(view==='dock'){st.setProperty('--yc',L<.55?'#ff8f8a':'#b3262c');st.setProperty('--tcl',L<.55?'#6fe3ee':'#0a7f88');st.setProperty('--wc',L<.55?'#b794ff':'#5b21b6');st.setProperty('--kc',L<.55?'#53fc18':'#2a8a0c');}
 }
 // ---- judul jendela tanpa bingkai ----
-const WHICH=isDash?'dash':isSet?'settings':isTpl?'tpl':isAdd?'tpladd':isRep?'report':isDB?'donate':'main';
-if(!isPrev&&!isCtl&&!isGA&&view==='dock'||isSet||isTpl||isAdd||isDB){
-  $('tbt').textContent=isDB?'Browser Dock':isRep?'Laporan penonton':isDash?'ChatStream Labs - Dashboard':isSet?'Pengaturan':isTpl?'Kelola gaya overlay':isAdd?'Gaya overlay':'ChatStream Labs';
+const WHICH=isDash?'dash':isSet?'settings':isRep?'report':isDB?'donate':'main';
+if(!isPrev&&!isCtl&&!isGA&&view==='dock'||isSet||isDB){
+  $('tbt').textContent=isDB?'Browser Dock':isRep?'Laporan penonton':isDash?'ChatStream Labs - Dashboard':isSet?'Pengaturan':'ChatStream Labs';
   $('wmin').onclick=()=>post('/win',{which:WHICH,act:'min'});$('wclose').onclick=()=>post('/win',{which:WHICH,act:'close'});
 }
 if(view==='dock'&&!isPrev&&!isAdmin){
@@ -90,37 +98,42 @@ if(view==='dock'&&!isPrev&&!isAdmin){
   rz.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-e]');if(!h||pinned)return;e.preventDefault();try{h.setPointerCapture(e.pointerId);}catch{}post('/resize',{on:true,edge:h.dataset.e});});
   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>rz.addEventListener(ev,()=>post('/resize',{on:false})));
 }
-const detectStruct=css=>/data-color\s*=|data-mode\s*=/.test(css||'')?'cozy':/\.p5-msg/.test(css||'')?'p5':(/\.badge\b/.test(css||'')&&/\.p-(yt|tt)\b/.test(css||''))?'rv':'std';
-const customs=()=>((S.global&&S.global.templates)||[]);
-function tplOf(id){
-  if(id==='__draft')return draftTpl?{custom:true,struct:detectStruct(draftTpl.css),css:draftTpl.css||''}:null;
-  if(BUILT.includes(id))return{builtin:true,struct:id==='persona'?'p5':'std'};
-  const t=customs().find(x=>x.id===id);return t?{custom:true,struct:detectStruct(t.css),css:t.css||''}:null;
-}
 function applyStyle(){
   const s=cur(view),b=document.body,r=document.documentElement.style;
   b.classList.toggle('nosend',!(S.global&&S.global.sendOn===true)); // v15.3.2: bawaan MATI
   r.setProperty('--fsn',s.fsName+'px');r.setProperty('--fst',s.fsText+'px');r.setProperty('--fs',s.fsText+'px');r.setProperty('--gap',s.gap+'px');r.setProperty('--bg',s.bg/100);
   r.setProperty('--cbg',s.chatBg?hexA(s.chatBgColor,s.chatBgOp):'transparent');r.setProperty('--p5-scale',(s.fsText/17.5).toFixed(3));r.setProperty('--nr',(s.fsName/s.fsText).toFixed(3));
-  let pid=view==='overlay'?(forceId||s.preset):'polos',tpl=tplOf(pid);if(!tpl){pid='polos';tpl=tplOf('polos');}
-  const oldStruct=curStruct;curStruct=tpl.struct;curPid=pid;
-  let an=s.anim;if(an==='auto'||!an)an=(view==='overlay'&&tpl.custom)?'tpl':'slide';
-  const usesVars=!!(tpl.custom&&/--fs[nt]\b|--p5-scale|--nr\b/.test(tpl.css||'')),zm=view==='overlay'&&tpl.custom&&!usesVars&&tpl.struct!=='p5'&&tpl.struct!=='cozy'&&/font(-size)?\s*:[^;}]*\d+(\.\d+)?px/.test(tpl.css||'');
-  r.setProperty('--zn',(s.fsName/20).toFixed(3));r.setProperty('--zt',(s.fsText/20).toFixed(3));
-  $('usercss').textContent=tpl.custom?tpl.css:'';
-  b.className=[view,isPrev?'preview':'',isLocked?('locked'+(pinned?' pinned':'')):'',s.chatBg?'cb':'',s.order==='top'?'ot':'',(view==='overlay'&&s.align==='right')?'al-right':'',(view==='overlay'&&tpl.struct==='rv')?'s-rv':'','p-'+(tpl.custom?'custom':pid),'an-'+an,zm?'zm':'',(view==='overlay'&&s.gap!==DEF.overlay.gap)?'gap-set':'',booting?'noanim':'',s.viewers?'sv':'',s.time?'st':'',s.avatar?'':'na',s.botTag?'':'nobt',s.hideBots?'hb':'',s.ttLikeTot===false?'nolt':'',(view==='dock'&&filt!=='all')?'f-'+filt:'',!(S.global&&S.global.sendOn===true)?'nosend':'',(isLocked&&S.global&&S.global.lockScroll!==false)?'lkscroll':''].filter(Boolean).join(' ');
+  const an=!s.anim||s.anim==='auto'||s.anim==='tpl'?'simple':s.anim;
+  b.className=[view,isPrev?'preview':'',isLocked?('locked'+(pinned?' pinned':'')):'',s.chatBg?'cb':'',s.order==='top'?'ot':'',(view==='overlay'&&s.align==='right')?'al-right':'','p-polos','an-'+an,(!s.anim||s.anim==='auto')?'an-auto-motion':'',booting?'noanim':'',s.viewers?'sv':'',s.time?'st':'',s.avatar?'':'na',s.botTag?'':'nobt',s.hideBots?'hb':'',s.ttLikeTot===false?'nolt':'',(view==='dock'&&filt!=='all')?'f-'+filt:'',!(S.global&&S.global.sendOn===true)?'nosend':'',(isLocked&&S.global&&S.global.lockScroll!==false)?'lkscroll':''].filter(Boolean).join(' ');
   if(view==='dock'&&!isLocked)applyUi(s);
-  chatColors(s,pid);
-  if(view==='overlay'){wrap.id=curStruct==='rv'?'log':curStruct==='cozy'?'chat':'msgs';if(curStruct==='cozy')wrap.dataset.mode='person';else delete wrap.dataset.mode;}
-  if(oldStruct!==curStruct&&view==='overlay')rebuild();
+  chatColors(s,'polos');
   trim();updBtn();
 }
 const isTop=()=>cur(view).order==='top';
 function trim(){const s=cur(view);while(wrap.children.length>s.max)(isTop()?wrap.lastChild:wrap.firstChild).remove();}
-function put(d){if(isTop())wrap.prepend(d);else wrap.appendChild(d);}
+let entering;
+wrap.addEventListener('animationend',e=>{
+  if(!entering||!entering.contains(e.target))return;
+  if(document.body.classList.contains('an-type')?e.animationName!=='aType':e.target!==entering)return;
+  entering.classList.remove('entering');
+  entering=null;
+});
+function put(d){
+  if(view==='dock'){
+    const visible=(filt==='all'||filt===d.dataset.platform)&&!(d.classList.contains('isbot')&&document.body.classList.contains('hb'));
+    if(visible){
+      entering?.classList.remove('entering');
+      entering=null;
+    }
+    if(!booting && !BQ.length && visible){
+      entering=d;
+      d.classList.add('entering');
+    }
+  }
+  if(isTop())wrap.prepend(d);else wrap.appendChild(d);}
 function atLatest(){return isTop()?list.scrollTop<70:list.scrollHeight-list.scrollTop-list.clientHeight<70;}
 function toLatest(){list.scrollTop=isTop()?0:list.scrollHeight;updBtn();}
-function updBtn(){const b=$('tobottom');b.textContent=isTop()?'↑ Chat terbaru':'↓ Chat terbaru';b.style.display=(view==='dock'&&!isAdmin&&(!isLocked||!pinned||document.body.classList.contains('lkscroll'))&&!atLatest())?'block':'none';}
+function updBtn(){const b=$('tobottom');b.style.display=(view==='dock'&&!isAdmin&&(!isLocked||!pinned||document.body.classList.contains('lkscroll'))&&!atLatest())?'block':'none';}
 list.addEventListener('scroll',updBtn);$('tobottom').onclick=toLatest;
 // kotak Twitch / Kick di header hanya muncul kalau platformnya dipakai (ada username / sedang tersambung)
 // kotak di header hanya untuk platform yang dinyalakan
@@ -142,7 +155,7 @@ function fltBuild(){const b=$('fltb'),pk=$('fltp');if(!b||!pk)return;const on=PF
   if(filt!=='all'&&!on.includes(filt)){filt='all';try{localStorage.setItem('flt',filt)}catch{}}
   b.innerHTML=fltIcon(filt);b.title='Filter chat: '+(filt==='all'?'Semua':PNAME[filt]);
   pk.innerHTML=['all',...on].map(p=>'<button type="button" class="cbb rnd fo'+(p===filt?' on':'')+'" data-f="'+p+'" title="'+(p==='all'?'Semua':PNAME[p])+'">'+fltIcon(p)+'</button>').join('');}
-function setFilt(v){filt=v;updateDestination();try{localStorage.setItem('flt',filt)}catch{};fltBuild();applyStyle();toLatest();} // v15.6.0: filter berupa ikon (bulatan di kolom ketik), bukan <select>
+function setFilt(v){filt=v;updateDestination();window.dispatchEvent(new Event('cslInteractionSync'));try{localStorage.setItem('flt',filt)}catch{};fltBuild();applyStyle();toLatest();} // v15.6.0: filter berupa ikon (bulatan di kolom ketik), bukan <select>
 let ytAutofill=null;
 function renderYouTube(sender,connected){
   const profile=sender.profile, handle=profile?.handle||'';
@@ -213,7 +226,7 @@ function applyEnabled(){
   if(isAdmin){if(isSet){syncPlats();if(isDash){dashRender();pvSend();}}return;}
   fltBuild();
   [...wrap.querySelectorAll('[data-platform]')].forEach(e=>{if(EN[e.dataset.platform]===false)e.remove();});
-  msgsData=msgsData.filter(m=>EN[m.p]!==false);
+  
   applyStyle();}
 const FLAGS=m=>(m.bot?' isbot':'')+(m.mod?' ismod':'')+(m.owner?' isown':'')+(m.vip?' isvip':'')+(m.me?' isme':'')+(m.sample?' sample':'')+(m.sc?' sc':'')+(m.member?' ismem':'');
 const memOn=(m,s)=>m.member&&s[(MEMK[m.p]||'ytMem')+'Badge'];
@@ -231,55 +244,19 @@ function fillText(el,m){const t=String(m.text==null?'':m.text);
     const im=document.createElement('img');im.className='cs-emo';im.alt=cp.slice(a,b).join('');im.referrerPolicy='no-referrer';im.onerror=()=>im.replaceWith(document.createTextNode(im.alt));im.src=u;el.appendChild(im);pos=b;});
   if(pos<cp.length)el.appendChild(document.createTextNode(cp.slice(pos).join('')));}
 const scColor=m=>(m.sc&&/^#[0-9a-f]{6}$/i.test(m.sc.color||''))?m.sc.color:'#ffca28';
-const BADGES='<span class="bd bot">BOT</span><span class="bd mod">MOD</span><span class="bd own">OWNER</span><span class="bd vip">VIP</span><span class="bd mem">MEMBER</span>';
+
 // v15.5.0: di dock (bukan overlay) lencana hanya dibuat kalau pesannya memang punya status itu. Dulu tiap pesan membawa 5 <span> tersembunyi; CSS-nya (.m.isbot .bd.bot dst.) memang hanya menampilkan yang berstatus.
 const badgesOf=m=>(m.bot?'<span class="bd bot">BOT</span>':'')+(m.mod?'<span class="bd mod">MOD</span>':'')+(m.owner?'<span class="bd own">OWNER</span>':'')+(m.vip?'<span class="bd vip">VIP</span>':'')+(m.member?'<span class="bd mem">MEMBER</span>':'');
+const platformMark={"youtube":"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M22 8a3 3 0 0 0-2-2.2C18.2 5.3 12 5.3 12 5.3s-6.2 0-8 .5A3 3 0 0 0 2 8a22 22 0 0 0 0 8 3 3 0 0 0 2 2.2c1.8.5 8 .5 8 .5s6.2 0 8-.5A3 3 0 0 0 22 16a22 22 0 0 0 0-8Z\"/><path d=\"m10 9 5 3-5 3z\" fill=\"#fff\"/></svg>","tiktok":"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M14 2h3c.2 2.5 1.6 4.1 4 4.4v3.2a8 8 0 0 1-4-1.3v7.4a6 6 0 1 1-6-6h1v3.3a2.9 2.9 0 1 0 2 2.7z\"/></svg>","twitch":"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M4 2h18v13l-5 5h-4l-3 3H7v-3H3V5z\"/><path d=\"M6 4v12h4v3l3-3h4l3-3V4z\" fill=\"#fff\"/><path d=\"M11 7h2v5h-2zm5 0h2v5h-2z\"/></svg>","kick":"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M3 3h7v6h2V6h3V3h6v6h-3v3h-3v3h3v3h3v3h-7v-3h-2v-3h-2v6H3z\"/></svg>"};
 function buildStd(m,src,pf){
   const d=document.createElement('div');d.className='m msg '+pf+' '+PC[pf]+FLAGS(m);d.dataset.platform=PN[pf];
-  d.innerHTML='<span class="pl logo"><img src="'+src+'" alt=""></span><div class="av avatar"></div><div class="body"><div class="hd head"><span class="tag"><img class="pi" src="'+src+'" alt=""><b class="nm name"></b></span><span class="tm time"></span><span class="amt"></span>'+(view==='overlay'?BADGES:badgesOf(m))+'</div><div class="tx text message"><span></span></div></div>';
+  d.innerHTML='<span class="pl logo" aria-hidden="true">'+platformMark[PN[pf]]+'</span><div class="av avatar"></div><div class="body"><div class="hd head"><span class="tag"><b class="nm name"></b></span><span class="tm time"></span><span class="amt"></span>'+badgesOf(m)+'</div><div class="tx text message"><span></span></div></div>';
   const nmEl=d.querySelector('.nm');
-  if(view!=='overlay')nmEl.textContent=(m.name||'').replace(/ /g,'\u00a0'); // v15.5.0: dock = satu teks (dulu satu <i> per huruf: 10-20 elemen tambahan per pesan). Spasi tetap non-breaking, jadi tampilan sama. Overlay tetap per huruf karena CSS gaya buatan pengguna bisa menyasar .nm i.
-  else for(const ch of [...(m.name||'')]){const i=document.createElement('i');i.textContent=ch===' '?'\u00a0':ch;if(ch===' ')i.className='sp';nmEl.appendChild(i);}
+  nmEl.textContent=m.name||'';
   fillText(d.querySelector('.tx>span'),m);d.querySelector('.tm').textContent=hhmm(m.t);
   if(m.sc){d.style.setProperty('--sc',scColor(m));d.querySelector('.amt').textContent=m.sc.amount;}
   const av=d.querySelector('.av');if(m.avatar)av.style.backgroundImage='url("'+m.avatar.replace(/"/g,'')+'")';else av.textContent=(m.name||'?')[0].toUpperCase();
   return d;}
-function buildP5(m,src,pf){
-  const d=document.createElement('div');d.className='m p5-msg '+pf+' p5-'+PC[pf]+FLAGS(m);d.dataset.platform=PN[pf];
-  d.innerHTML='<div class="p5-head"><span class="p5-logo"><span class="p5-logo-in"><img src="'+src+'" alt=""></span></span><span class="p5-name"></span><span class="tm"></span><span class="p5-amt"></span>'+BADGES+'</div><div class="p5-bub"><div class="p5-l1"><div class="p5-l2"><div class="p5-text"></div></div></div></div>';
-  const nm=d.querySelector('.p5-name');let nw=true;
-  for(const ch of [...(m.name||'')]){if(ch===' '){const s=document.createElement('span');s.className='sp';nm.appendChild(s);nw=true;continue;}const c=document.createElement('span');c.className='ch'+(nw?' i':'');c.textContent=ch;nm.appendChild(c);nw=false;}
-  fillText(d.querySelector('.p5-text'),m);d.querySelector('.tm').textContent=hhmm(m.t);
-  if(m.sc){d.style.setProperty('--sc',scColor(m));d.querySelector('.p5-amt').textContent=m.sc.amount;}
-  return d;}
-const SVG_YT='<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M21.6 7.2c-.2-.9-.9-1.6-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4c-.9.2-1.6.9-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8c.2.9.9 1.6 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4c.9-.2 1.6-.9 1.8-1.8.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15V9l5.2 3L10 15z"/></svg>';
-const SVG_TT='<svg viewBox="0 0 24 24"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>';
-const SVG_TW='<svg viewBox="0 0 24 24"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z"/></svg>';
-const SVG_KK='<svg viewBox="0 0 24 24"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>';
-const SVG_PF={y:SVG_YT,t:SVG_TT,w:SVG_TW,k:SVG_KK};
-function buildRV(m,src,pf){
-  const d=document.createElement('div');d.className='msg p-'+PC[pf]+FLAGS(m)+(m.sc?' hl':'');d.dataset.platform=PN[pf];
-  d.innerHTML='<div class="badge">'+SVG_PF[pf]+'</div><div class="body"><div class="name"><span class="n"></span></div><div class="text"></div></div>';
-  d.querySelector('.n').textContent=m.name;fillText(d.querySelector('.text'),m);
-  const nm=d.querySelector('.name'),tag=t=>{const s=document.createElement('span');s.className='tag';s.textContent=t;nm.appendChild(s);};
-  if(m.sc)tag(m.sc.amount);if(m.owner)tag('OWNER');else if(m.mod)tag('MOD');if(m.bot)tag('BOT');if(m.vip&&cur(view)[VIPK[m.p]||'x']!==false)tag('VIP');if(memOn(m,cur(view)))tag('MEMBER');
-  if(m.sc)d.style.setProperty('--sc',scColor(m));
-  return d;}
-const cozyN=()=>{const css=(tplOf(forceId||cur(view).preset)||{}).css||'';const n=[...css.matchAll(/data-color\s*=\s*["']?(\d+)/g)].map(x=>+x[1]);return Math.max(5,...n);};
-// foto cadangan = huruf inisial tanpa latar; warna latarnya ditentukan CSS gaya (mis. .avatar img{background:...})
-const avFallback=name=>{const ch=([...String(name||'?')][0]||'?').toUpperCase().replace(/[<>&"']/g,'?');
-  return 'data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><text x="32" y="43" font-size="30" font-family="Segoe UI,Arial,sans-serif" font-weight="700" text-anchor="middle" fill="#fff">'+ch+'</text></svg>');};
-function buildCozy(m,src,pf){
-  const d=document.createElement('div');d.className='msg'+FLAGS(m);d.dataset.platform=PN[pf];
-  let h=0;for(const ch of String(m.name||''))h=(h*31+ch.charCodeAt(0))>>>0;const col=h%cozyN()+1;d.dataset.color=String(col);
-  d.dataset.type=m.sc?'event':'chat';d.dataset.role=m.owner?'streamer':m.mod?'mod':m.vip?'vip':m.bot?'bot':'';
-  d.innerHTML='<div class="avatar"><img alt=""></div><div class="body"><div class="row"><span class="name"></span></div><span class="text"></span></div>';
-  const row=d.querySelector('.row'),tag=(t,k)=>{const s=document.createElement('span');s.className='tag';s.dataset.tag=k;s.textContent=t;row.appendChild(s);};
-  d.querySelector('.name').textContent=m.name||'';fillText(d.querySelector('.text'),m);
-  if(m.sc){tag(m.sc.amount,'superchat');d.style.setProperty('--sc',scColor(m));}if(m.owner)tag('streamer','streamer');else if(m.mod)tag('mod','mod');if(m.bot)tag('bot','bot');if(m.vip&&cur(view)[VIPK[m.p]||'x']!==false)tag('vip','vip');if(memOn(m,cur(view)))tag('member','member');
-  const img=d.querySelector('.avatar img'),fb=avFallback(m.name);img.referrerPolicy='no-referrer';img.onerror=()=>{img.onerror=null;img.src=fb;};img.src=m.avatar||fb;
-  return d;}
-function rebuild(){[...wrap.children].forEach(x=>x.remove());const s=cur(view);msgsData.slice(-s.max).forEach(m=>add(m,true));}
 const ICON={join:'\u{1F44B}',gift:'\u{1F381}',like:'\u2764\uFE0F',follow:'\u2795',share:'\u2197\uFE0F',repost:'\u{1F501}',sub:'\u2B50',raid:'\u{1F680}',announce:'\u{1F4E2}',first:'\u{1F44B}',reward:'\u{1F3C6}'};
 const cap=k=>k[0].toUpperCase()+k.slice(1);
 const PLAN={Prime:'Prime','1000':'Tier 1','2000':'Tier 2','3000':'Tier 3'},planTx=p=>PLAN[p]?' ('+PLAN[p]+')':'';
@@ -307,8 +284,9 @@ const gImgAlt=u=>{const r=/\.(image|heic|heif|webp|png|jpe?g)(?=$|\?)/i,m=r.exec
 function gImgLoad(im,u,fail){const q=[u,...gImgAlt(u)];let i=0;im.onerror=()=>{if(++i<q.length)im.src=q[i];else fail();};im.src=q[0];}
 // baris aktivitas (bergabung, hadiah, raid, dst.): latar dan warna font datang dari pengaturan platformnya
 function actEl(m,s){
-  const A=ACT[m.p]||ACT.tiktok,k=cap(m.kind),pre=A.pre,d=document.createElement('div'),[who,what]=actText(m);
+  const A=m.p==='youtube'?{pre:'yt',logo:PL.youtube}:ACT[m.p]||ACT.tiktok,k=cap(m.kind),pre=A.pre,d=document.createElement('div'),[who,what]=actText(m);
   d.className='cs-act cs-'+PC[PK[m.p]||'t']+' cs-'+m.kind+(m.sample?' sample':'');d.dataset.platform=m.p||'tiktok';
+  if(['gift','sub','reward'].includes(m.kind) && s[pre+k+'Bg']!==false)d.classList.add('support');
   d.style.color=s[pre+k+'Fc'];
   if(s[pre+k+'Bg'])d.style.background=hexA(s[pre+k+'BgC'],s[pre+k+'BgOp']);else if(view!=='dock')d.style.textShadow='0 1px 4px #000,0 0 2px #000'; // v15.6.3: Dock tanpa glow pada font (overlay OBS tetap, butuh kontras di atas video)
   d.innerHTML='<img class="lg" src="'+A.logo+'" alt=""><span class="ai"></span><span class="at"><b></b><span></span></span>';
@@ -323,7 +301,11 @@ function styleMsg(d,m,s){
   const pre=SCK[m.p]||'ytSc',mk=MEMK[m.p]||'ytMem';
   if(m.sc){
     if(s[pre+'Bg']==='none')d.classList.add('sc-nobg');
-    if(s[pre+'Bg']==='custom')d.style.setProperty('--sc',s[pre+'BgC']);
+    if(s[pre+'Bg']==='custom'){d.classList.add('custom-sc');d.style.setProperty('--sc',s[pre+'BgC']);}
+    if(s[pre+'BgOp']!=null&&s[pre+'BgOp']!==DEF[view][pre+'BgOp']){
+      d.style.setProperty('--accent-start',s[pre+'BgOp']/100);
+      d.style.setProperty('--accent-mid',s[pre+'BgOp']/220);
+    }
     d.style.setProperty('--sco',s[pre+'BgOp']+'%');d.style.setProperty('--sco2',Math.round(s[pre+'BgOp']*.21)+'%');
     if(s[pre+'FcOn']){d.classList.add('hasfc');d.style.setProperty('--scf',s[pre+'Fc']);d.style.color=s[pre+'Fc'];}
     if(!s[pre+'Amt'])d.classList.add('noamt');}
@@ -403,7 +385,7 @@ function addAct(m,re,s,stick){
   if(m.p==='youtube'&&m.kind==='gift'){ // v1.1.0: hadiah YouTube: alert di samping dock (ukuran / lama / jumlah ikut pengaturan alert TikTok) dan / atau baris chat, dicentang sendiri-sendiri
     if(view==='dock'&&!isPrev&&!re&&s.ytGiftAl!==false)galertSend(m,s);
     if(s.ytGift!==true)return;
-    if(!re&&view==='overlay'){msgsData.push(m);if(msgsData.length>80)msgsData.shift();}
+    
     const d=actEl(m,s),lg=d.querySelector('.lg');if(lg)lg.src='/yt.png';d.dataset.platform='youtube';put(d);trim();if(stick)toLatest();
     if(s.fade>0&&!isPrev&&!m.sample&&!re)setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),450);},s.fade*1000);return;}
   const A=ACT[m.p];if(!A||(!s[A.pre+'Act']&&!(view==='dock'&&A.pre==='tt')))return; // v1.1.8: Monitor > TikTok tidak punya kotak "Tampilkan aktivitas" lagi: aktivitas TikTok di Monitor selalu nyala (tiap jenis tetap bisa dimatikan sendiri)
@@ -411,7 +393,7 @@ function addAct(m,re,s,stick){
   if(view==='dock'&&!isPrev&&m.p==='tiktok'&&m.kind==='gift'&&!re&&!al){try{post('/log',{msg:'alert: hadiah TikTok masuk tapi alert tidak dikirim (ttGiftAl='+s.ttGiftAl+')'});}catch{}} // v1.1.19
   if(!inChat&&!al)return;
   if(m.kind==='gift'&&(m.p==='tiktok'?(m.coins||0):(m.n||1))<(s[A.pre+'GiftMin']||0))return;
-  if(!re&&view==='overlay'){msgsData.push(m);if(msgsData.length>80)msgsData.shift();}
+  
   if(al)galertSend(m,s);
   if(!inChat)return;
   if(view==='dock'&&m.p==='tiktok'&&(m.kind==='join'||m.kind==='like')){if(!re)ntNotify(m,s);return;} // v15.5.3: bergabung & like TikTok di Dock = notif di bawah "Total penonton", tidak lagi masuk daftar chat
@@ -423,14 +405,9 @@ function addAct(m,re,s,stick){
 //   jumlah chat tersimpan (setelan "max") dipotong dari yang tertua karena toh akan dibuang trim(). flushB(true) = gambar SEMUA sekarang (dipakai saat memuat riwayat sebelum halaman melapor siap).
 //   window.__pause(true) dipanggil main.js selama jendela digeser: tidak menggambar apa pun (pesan tetap ditampung), lalu menyusul begitu dilepas; pengaman otomatis 30 dtk.
 const BQ=[],FRAME_MAX=40;let bT=0,bR=0,bPause=false,bPauseT=0;
-// v15.5.6: chat ramai = animasi masuk dimatikan sementara. Di jendela transparan (mode gembok) tiap pesan baru yang meluncur masuk memaksa jendela digambar ulang tiap frame,
-//   dan saat chat mengalir terus-menerus itu berarti menggambar ulang tanpa henti (itu yang terasa sebagai lag). Mulai 8 pesan dalam 1 dtk, body diberi kelas noanim (sudah ada, dipakai saat boot)
-//   sampai 2 dtk sesudah ramai reda. Riwayat awal (booting) tidak dihitung.
-let bWin=0,bCnt=0,busyT=0;
-function busyAnim(n){if(view!=='dock'||booting||!n)return;const t=Date.now();if(t-bWin>1000){bWin=t;bCnt=0;}bCnt+=n;if(bCnt<8)return;const cl=document.body.classList;cl.add('noanim');clearTimeout(busyT);busyT=setTimeout(()=>{if(!booting)cl.remove('noanim');},2000);}
 function flushB(all){cancelAnimationFrame(bR);clearTimeout(bT);bT=bR=0;if(!BQ.length||(bPause&&all!==true))return;
   const mx=cur(view).max>0?cur(view).max:300;if(BQ.length>mx)BQ.splice(0,BQ.length-mx);
-  const q=all===true?BQ.splice(0):BQ.splice(0,FRAME_MAX),B={stick:atLatest()};busyAnim(q.length);
+  const q=all===true?BQ.splice(0):BQ.splice(0,FRAME_MAX),B={stick:atLatest()};
   for(const [m,re] of q)add(m,re,B);
   if(B.stick)toLatest();
   if(BQ.length&&!bPause){bR=requestAnimationFrame(flushB);bT=setTimeout(flushB,100);}}
@@ -441,9 +418,9 @@ function add(m,re,B){
   const s=cur(view),stick=B?B.stick:(view!=='dock'||atLatest());
   if(m.kind)return addAct(m,re,s,stick&&!B);
   if(m.sticker){if(!s.ytSticker)return;}else if(m.sc&&!s[SCK[m.p]||'ytSc'])return;
-  if(!re&&view==='overlay'){msgsData.push(m);if(msgsData.length>80)msgsData.shift();}
+  
   const pf=PK[m.p]||'t',src=PL[m.p]||'/tt.png';
-  const d=view!=='overlay'?buildStd(m,src,pf):curStruct==='p5'?buildP5(m,src,pf):curStruct==='rv'?buildRV(m,src,pf):curStruct==='cozy'?buildCozy(m,src,pf):buildStd(m,src,pf);
+  const d=buildStd(m,src,pf);
   styleMsg(d,m,s);if(memOn(m,s))mbdPut(d,m);put(d);trim();if(stick&&!B)toLatest();
   if(s.fade>0&&!isPrev&&!m.sample&&!re)setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),450);},s.fade*(m.sc?(s[(SCK[m.p]||'ytSc')+'Hold']||3):1)*1000);
 }
@@ -483,22 +460,21 @@ const nextScen=()=>{if(!deck.length){deck=SCEN.map((_,i)=>i);for(let i=deck.leng
 let feedT=null,feedOn=true; // feedOn=false: pratinjau dikosongkan karena chat contoh sedang dikirim ke Dock / Overlay
 const feedStop=()=>{clearTimeout(feedT);feedT=null;};
 const pickScen=()=>{for(let i=0;i<60;i++){const m=nextScen();if(EN[m.p]!==false)return m;}return null;};
-const feedOne=()=>{if(draftEmpty()||!feedOn)return;const m=pickScen();if(m)add({...m,t:Date.now(),sample:true});};
+const feedOne=()=>{if(!feedOn)return;const m=pickScen();if(m)add({...m,t:Date.now(),sample:true});};
 function feedLoop(){feedStop();const [a,b]=isStatic?[2200,3600]:[800,1500];const go=()=>{feedOne();feedT=setTimeout(go,rint(a,b));};feedT=setTimeout(go,rint(a,b));}
 // jendela "Gaya baru": CSS masih kosong = pratinjau dibiarkan kosong (tidak menampilkan tampilan bawaan aplikasi)
-const draftEmpty=()=>forceId==='__draft'&&!(draftTpl&&String(draftTpl.css||'').trim());
-function samples(clear){if(clear){wrap.innerHTML='';msgsData=[];applyStyle();}feedStop();if(draftEmpty()||!feedOn)return;
+function samples(clear){if(clear){wrap.innerHTML='';applyStyle();}feedStop();if(!feedOn)return;
   if(view==='overlay'&&isPrev){
     // beberapa contoh langsung (satu dari tiap jenis utama) supaya pratinjau tidak kosong, lalu dilanjutkan pesan acak terus-menerus
-    SHOW.slice().sort(()=>Math.random()-.5).slice(0,isStatic?4:7).forEach((i,k)=>setTimeout(()=>{if(!draftEmpty())add({...SCEN[i](),t:Date.now(),sample:true});},k*(isStatic?450:380)));
-    if(!isStatic||forceId)setTimeout(feedLoop,(isStatic?4:7)*(isStatic?450:380)+300);return;}
-  SAMP.forEach((x,i)=>setTimeout(()=>{if(!draftEmpty())add({p:x[0],name:x[1],text:x[2],t:Date.now(),sample:true,...(x[3]||{})});},i*450));}
+    SHOW.slice().sort(()=>Math.random()-.5).slice(0,isStatic?4:7).forEach((i,k)=>setTimeout(()=>{add({...SCEN[i](),t:Date.now(),sample:true});},k*(isStatic?450:380)));
+    if(!isStatic)setTimeout(feedLoop,(isStatic?4:7)*(isStatic?450:380)+300);return;}
+  SAMP.forEach((x,i)=>setTimeout(()=>{add({p:x[0],name:x[1],text:x[2],t:Date.now(),sample:true,...(x[3]||{})});},i*450));}
 let tmS=null;function resample(){clearTimeout(tmS);tmS=setTimeout(()=>samples(true),250);}
 const live=!isAdmin&&(view==='dock'||isPrev)&&!isStatic;
 function doCmd(n){
   if(n==='up')list.scrollBy({top:-list.clientHeight*.8,behavior:'smooth'});
   else if(n==='down')list.scrollBy({top:list.clientHeight*.8,behavior:'smooth'});
-  else if(n==='clear'){[...wrap.children].forEach(x=>x.remove());msgsData=[];updBtn();}
+  else if(n==='clear'){[...wrap.children].forEach(x=>x.remove());updBtn();}
   else if(n==='filter'){const o=['all',...PF4.filter(p=>EN[p])];setFilt(o[(o.indexOf(filt)+1)%o.length]);}
   else if(n==='alertgift'){ // v15.3.4: hotkey alert on/off; yang disimpan = pengaturan tersimpan (bukan draf yang sedang diedit di Dashboard)
     const k='ttGiftAl',keep=S;S=saved;let c;try{c=cur('dock');}finally{S=keep;}
@@ -509,9 +485,9 @@ if(isStatic){
   applyStyle();
   addEventListener('message',e=>{const d=e.data||{};
     if(d.type==='cfg'){S=copy(d.settings);S.global=S.global||{};setEN(d.enabled);if(d.feed!=null)feedOn=!!d.feed;applyStyle();resample();}
-    else if(d.type==='one'){if(!draftEmpty()){const m=pickScen();if(m)add({...m,t:Date.now(),sample:true});}}
-    else if(d.type==='add'&&d.m&&typeof d.m==='object'){if(!draftEmpty())add({...d.m,t:Date.now(),sample:true});}
-    else if(d.type==='tpldraft'){draftTpl={css:d.css};applyStyle();resample();}});
+    else if(d.type==='one'){{const m=pickScen();if(m)add({...m,t:Date.now(),sample:true});}}
+    else if(d.type==='add'&&d.m&&typeof d.m==='object'){add({...d.m,t:Date.now(),sample:true});}
+    });
   setTimeout(()=>{if(!wrap.children.length&&!feedT)resample();},1500);
   parent.postMessage({type:'ready'},'*');bootDone();
 }else if(isDB||isGA){
@@ -521,20 +497,22 @@ if(isStatic){
   const es=new EventSource('/events');
   es.onmessage=e=>{const {type,data}=JSON.parse(e.data);
     if(type==='init'){S=data.settings;S.global=S.global||{};saved=copy(S);conf=data.cfg;setEN(conf.enabled);viewers=data.viewers||{};likes=data.likes||{};showSt(data.status);
-      if(isSet){initSettings();bootDone();return;}if(isTpl){initTpl();bootDone();return;}if(isAdd){initAdd();bootDone();return;}
+      if(isSet){initSettings();bootDone();return;}
       fltBuild();applyStyle();showViewers();since=data.since==null?null:data.since;showSince();
       if(isPrev){samples(true);bootDone();return;}
       const s=cur(view),lim=Date.now()-(s.fade>0?s.fade*1000:1e12);
       data.history.filter(m=>m.t>lim).slice(-(view==='overlay'?s.max:Math.min(300,s.max>0?s.max:300))).forEach(m=>add(m));if(view==='dock'){flushB(true);toLatest();}bootDone();} // v15.5.5: riwayat digambar SEBELUM bootDone (jendela lama baru diganti kalau halaman baru melapor siap, jadi kerja berat tidak lagi jatuh tepat di momen pergantian) dan tidak lebih dari jumlah chat tersimpan
     else if(type==='settings'){const og=saved.global||{},od=saved.dock||{};saved=copy(data);S=copy(data);S.global=S.global||{};
-      if(isSet){if(publicChat) renderSenders();refreshPresets();syncHk(og,od);hkSyncDocks();if(isDash){pvSend();dashDocks();}}else if(isTpl)tplOnSettings();else if(isAdd){applyUi(cur('dock'));}else{applyStyle();if(isPrev)resample();}}
+      if(isSet){if(publicChat) renderSenders();syncHk(og,od);hkSyncDocks();if(isDash){pvSend();dashDocks();}}else{applyStyle();if(isPrev)resample();}}
     else if(type==='draft'){if(live&&data.view===view){S[view]=data.values;applyStyle();if(isPrev)resample();else if(isPrev&&!document.querySelector('.m'))samples(false);}
-      else if((isTpl||isAdd)&&data.view==='dock')applyUi({...cur('dock'),...data.values});}
-    else if(type==='draftclear'){if(live){S=copy(saved);document.querySelectorAll('.sample').forEach(x=>x.remove());applyStyle();if(isPrev)resample();}else if(isTpl||isAdd)applyUi(cur('dock'));}
+      }
+    else if(type==='draftclear'){if(live){S=copy(saved);document.querySelectorAll('.sample').forEach(x=>x.remove());applyStyle();if(isPrev)resample();}}
     else if(type==='cmd'){if(!isAdmin&&!isPrev){if(view==='dock')doCmd(data.name);else if(data.name==='clear')doCmd('clear');}}
     else if(type==='status')showSt(data);
-    else if(type==='cfg'){conf.enabled=data.enabled;setEN(data.enabled);applyEnabled();}
-    else if(type==='sampleclear'){if(!isAdmin&&!isPrev&&!isStatic){document.querySelectorAll('.sample').forEach(x=>x.remove());msgsData=msgsData.filter(m=>!m.sample);updBtn();}}
+    else if(type==='cfg'){
+      if(data.youtube&&isSet){conf.youtube=data.youtube;$('yt').value=data.youtube;renderSenders();}
+      conf.enabled=data.enabled;setEN(data.enabled);applyEnabled();}
+    else if(type==='sampleclear'){if(!isAdmin&&!isPrev&&!isStatic){document.querySelectorAll('.sample').forEach(x=>x.remove());updBtn();}}
     else if(type==='likes'){if(!isAdmin){const pv=likes.tiktok;likes=data||{};showLikes();likeFx(pv,likes.tiktok);}}
     else if(type==='since'){since=data&&data.since!=null?data.since:null;showSince();}
     else if(type==='viewers'){if(!isAdmin){viewers=data;showViewers();}else if(isDash){viewers=data;dashRender();}}
@@ -566,23 +544,22 @@ if(isLocked&&!isAdmin){
   window.__lkHook=on=>{document.body.classList.toggle('lkhook',!!on);q();}; // dipanggil main.js: hook roda mouse global aktif/mati
   window.__lkWheel=d=>{if(document.body.classList.contains('lkscroll'))list.scrollTop-=d/120*90;}; // roda mouse dari hook: positif = ke atas
   new MutationObserver(qs).observe($('msgs'),{childList:true}); // cukup anak langsung
-  new MutationObserver(()=>{upThumb();q();}).observe(document.body,{attributes:true,attributeFilter:['class']}); // pengaturan lockScroll / posisi bilah diganti saat halaman terbuka
+  new MutationObserver(q).observe(document.body,{attributes:true,attributeFilter:['class']}); // pengaturan lockScroll / posisi bilah diganti saat halaman terbuka
   // chat bisa di-scroll saat terkunci (pengaturan lockScroll): area klik ikut bergeser saat di-scroll; kalau didiamkan 10 dtk kembali ke chat terbaru
-  const stp=$('lkstrip'),thumb=stp.firstElementChild;
-  const upThumb=()=>{if(!document.body.classList.contains('lkscroll'))return;const H=stp.clientHeight,sh=list.scrollHeight,ch=list.clientHeight;if(!H||sh<=ch+1){thumb.style.display='none';return;}thumb.style.display='block';const th=Math.max(24,H*ch/sh);thumb.style.height=th+'px';thumb.style.top=((H-th)*list.scrollTop/(sh-ch))+'px';};
+  const stp=$('lkstrip');
   stp.addEventListener('wheel',e=>{e.preventDefault();list.scrollTop+=e.deltaY;},{passive:false});
   let dr=null;stp.addEventListener('pointerdown',e=>{dr={y:e.clientY,t:list.scrollTop};try{stp.setPointerCapture(e.pointerId);}catch{}});
   stp.addEventListener('pointermove',e=>{if(!dr)return;const H=stp.clientHeight,sh=list.scrollHeight,ch=list.clientHeight;list.scrollTop=dr.t+(e.clientY-dr.y)*(sh-ch)/Math.max(1,H-Math.max(24,H*ch/sh));});
   stp.addEventListener('pointerup',()=>{dr=null;});
-  new MutationObserver(upThumb).observe($('msgs'),{childList:true});addEventListener('resize',upThumb);setTimeout(upThumb,400);
-  let lkT=null;list.addEventListener('scroll',()=>{upThumb();qs();if(!document.body.classList.contains('lkscroll'))return;clearTimeout(lkT);if(!atLatest())lkT=setTimeout(toLatest,10000);});
+
+  let lkT=null;list.addEventListener('scroll',()=>{qs();if(!document.body.classList.contains('lkscroll'))return;clearTimeout(lkT);if(!atLatest())lkT=setTimeout(toLatest,10000);});
   addEventListener('resize',q);setInterval(()=>{if(!document.hidden)send();},4000);setTimeout(send,300);
 }
 // (jendela alert dan jendela tombol sudah pindah ke halaman mungil ctl.html / galert.html, v15.5.0)
 // ---- pengaturan ----
 const T=(k,l,o)=>['sel',k,l,o],C=(k,l)=>['chk',k,l],K=(k,l)=>['col',k,l],R=(k,l,a,b,u)=>['sl',k,l,a,b,u||''];
 const FIELDS={
- dock:[['Chat',[T('anim','Animasi chat masuk',ANI),T('order','Arah chat muncul',ORD)]],
+ dock:[['Chat',[T('preset','Gaya monitor',PRE),T('anim','Animasi chat masuk',ANI),T('order','Arah chat muncul',ORD)]],
   ['Ukuran & jarak',[R('fsName','Ukuran nama',10,48,'px'),R('fsText','Ukuran chat',10,48,'px'),R('gap','Jarak antar chat',0,48,'px'),R('max','Jumlah chat tersimpan',50,1000)]],
   ['Latar',[R('bg','Gelap latar jendela',0,100,'%'),C('chatBg','Beri latar di tiap chat'),K('chatBgColor','Warna latar chat'),R('chatBgOp','Transparansi latar chat',0,100,'%')]],
   ['Isi chat',[C('viewers','Tampilkan jumlah penonton'),C('time','Tampilkan jam'),C('botTag','Label BOT pada chat bot'),C('hideBots','Sembunyikan chat bot')]]],
@@ -641,7 +618,7 @@ const PKEYS={},PITEMS=[];['tt','tw','kk','yt'].forEach(p=>{PKEYS[p]=PLAT[p].flat
 const items=v=>[...FIELDS[v].flatMap(g=>g[1]),...PITEMS];
 function ctlHtml(v,it){const [ty,k,l,a,b,u]=it,id=v+'_'+k;
   if(ty==='sel'){const opts='<select id="'+id+'">'+a.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select>';
-    return '<label><span>'+l+'</span></label>'+(k==='preset'?'<div class="selrow">'+opts+'<button class="btn b3 sm" id="tplMng">Kelola</button></div>':opts);}
+    return '<label><span>'+l+'</span></label>'+opts;}
   if(ty==='chk')return '<div class="row"><label for="'+id+'">'+(v==='dock'&&a?a:l)+'</label><input type="checkbox" id="'+id+'"></div>';
   if(ty==='col')return '<div class="row"><span>'+l+'</span><input type="color" id="'+id+'" style="width:44px;height:28px;padding:0;border:0;background:none"></div>';
   return '<label><span>'+l+'</span><b id="'+v+'_v_'+k+'"></b></label><input type="range" id="'+id+'" min="'+a+'" max="'+b+'">';}
@@ -681,11 +658,7 @@ function pvAll(v){const s=collect(v);document.querySelectorAll('.pv[data-v="'+v+
     if(sc)m.sc=({youtube:{amount:'Rp50.000',color:'#ffca28'},twitch:{amount:'500 bits',color:'#9c3ee8',bits:500},kick:{amount:'100 Kicks',color:'#53fc18',kicks:100}})[p];else if(md)m.mod=true;else m.member=true;
     const d=buildStd(m,PL[p],PK[p]);d.classList.add(md?'ismod':'ismem');styleMsg(d,m,s);if(sc)d.classList.remove('ismem');box.appendChild(d);}});}
 function lbl(v,it){const e=$(v+'_'+it[1]),el=$(v+'_v_'+it[1]);if(!e)return;if(el)el.textContent=e.value+(it[5]?' '+it[5]:'');e.style.setProperty('--pct',((e.value-e.min)/(e.max-e.min)*100)+'%');}
-function refreshPresets(){const sel=$('overlay_preset');if(!sel)return;const keep=sel.value;
-  const all=[...PRE,...customs().map(t=>[t.id,t.name])];
-  sel.innerHTML=all.map(x=>'<option value="'+x[0]+'">'+x[1].replace(/</g,'&lt;')+'</option>').join('');
-  sel.value=all.some(x=>x[0]===keep)?keep:(all.some(x=>x[0]===cur('overlay').preset)?cur('overlay').preset:'polos');}
-function fill(v,src){const s=src||cur(v);if(v==='overlay')refreshPresets();
+function fill(v,src){const s=src||cur(v);
   items(v).forEach(it=>{const e=$(v+'_'+it[1]);if(!e)return;if(it[0]==='chk')e.checked=!!s[it[1]];else e.value=s[it[1]];if(it[0]==='sl')lbl(v,it);});syncDeps(v);pvAll(v);}
 function fillGlobal(){const g=S.global||{};$('sendOn').checked=g.sendOn===true;$('autoOpen').checked=g.autoOpen!==false;$('autoConn').checked=g.autoConn===true;$('obsW').value=g.obsW||500;$('obsH').value=g.obsH||900;$('obsPass').value=g.obsPass||'';$('botNames').value=g.botNames||'';}
 function collect(v){const o={};items(v).forEach(it=>{const e=$(v+'_'+it[1]);if(!e)return;o[it[1]]=it[0]==='chk'?e.checked:(it[0]==='sl'?+e.value:e.value);});return o;}
@@ -901,7 +874,7 @@ if(isDash){const ub=$('sbupd'),t0=ub.textContent;let ut=null;
     setU({none:'Sudah terbaru',error:'Gagal memeriksa',dev:'Mode pengembang',busy:'Sedang mengecek'}[st]||t0);};
 }
 $('sbot').onclick=applyBot;
-$('tplMng').onclick=()=>openC('templates');
+
 $('oe').onclick=()=>openC('ext');
 $('cx').onclick=()=>{copyText('chrome://extensions');$('cx').textContent='Disalin';setTimeout(()=>$('cx').textContent='Salin alamat chrome://extensions',1500);};
 PF4.forEach(p=>{$('op_'+p).onclick=()=>openC(p);
@@ -1089,77 +1062,6 @@ function initDash(){if(dashInit)return;dashInit=true;
   window.__goTab=t=>goTab(t);
   addEventListener('beforeunload',()=>{if(pvTarget)fetch('/sample-clear',{method:'POST',headers:controlHeaders,body:'{}',keepalive:true});});
   addEventListener('message',e=>{if(e.data&&e.data.type==='ready')pvSend();});repLoad=initReport(true);syncPlats();dashRender();}
-// ---- kelola gaya overlay (daftar kartu + pratinjau) ----
-let tplSig='';
-const saveTpls=l=>post('/settings',{view:'global',values:{templates:l}});
-const usingId=()=>cur('overlay').preset;
-function sendCfg(f){if(f&&f.contentWindow)f.contentWindow.postMessage({type:'cfg',settings:S},'*');}
-function tplOnSettings(){applyUi(cur('dock'));const sig=JSON.stringify(customs());if(sig!==tplSig)renderTpl();else document.querySelectorAll('.tcard iframe').forEach(sendCfg);}
-function renderTpl(){
-  tplSig=JSON.stringify(customs());const box=$('tplList');box.innerHTML='';
-  const all=[...PRE.map(([id,name])=>({id,name,builtin:true})),...customs()];
-  all.forEach(t=>{const c=document.createElement('div');c.className='tcard'+(t.builtin?'':' cu');c.dataset.id=t.id;
-    c.innerHTML='<div class="pv"><iframe loading="lazy"></iframe></div><div class="tf"><b></b></div>';
-    c.querySelector('b').textContent=t.name;
-    c.querySelector('iframe').src='/?view=overlay&preview=1&static=1&force='+encodeURIComponent(t.id);
-    const tf=c.querySelector('.tf');
-    if(t.builtin){const g=document.createElement('span');g.className='tag2';g.textContent='Bawaan';tf.appendChild(g);}
-    else{c.onclick=()=>openC('tpladd',t.id);
-      const d=document.createElement('button');d.className='del';d.textContent='Hapus';
-      d.onclick=async ev=>{ev.stopPropagation();if(!confirm('Hapus gaya "'+t.name+'"?\n\nGaya ini akan hilang. Gaya bawaan bisa dipulihkan lewat tombol "Pulihkan gaya bawaan".'))return;
-        if(usingId()===t.id)await post('/settings',{view:'overlay',values:{...(S.overlay||{}),preset:'polos'}});
-        await saveTpls(customs().filter(x=>x.id!==t.id));};
-      tf.appendChild(d);}
-    box.appendChild(c);});}
-function initTpl(){
-  applyUi(cur('dock'));
-  addEventListener('message',e=>{if(e.data&&e.data.type==='ready')sendCfg([...document.querySelectorAll('iframe')].find(f=>f.contentWindow===e.source));});
-  $('tAdd').onclick=()=>openC('tpladd');$('tRestore').onclick=()=>post('/templates-restore');renderTpl();}
-const GUIDE=`Buatkan CSS untuk overlay chat live streaming. CSS saja, tanpa JavaScript dan tanpa mengubah HTML.
-Struktur HTML tiap chat (sudah tetap, jangan diubah):
-
-<div class="m msg y yt" data-platform="youtube">   <!-- TikTok: class "t tt". Twitch: "w tw". Kick: "k kk". Bot: .isbot, moderator: .ismod, pemilik: .isown, VIP: .isvip, member/subscriber: .ismem, chat /me: .isme, Super Chat/Bits/Kicks: .sc (warna di variabel --sc) -->
-  <span class="pl logo"><img src="logo-platform.png"></span>   <!-- logo platform -->
-  <div class="av avatar"></div>                                  <!-- foto profil (background-image) -->
-  <div class="body">
-    <div class="hd head">
-      <span class="tag"><img class="pi" src="logo-platform.png"><b class="nm name"><i>R</i><i>I</i><i>O</i></b></span>  <!-- nama, tiap huruf dibungkus <i> -->
-      <span class="tm time">20:45</span>
-      <span class="bd bot">BOT</span><span class="bd mod">MOD</span><span class="bd own">OWNER</span><span class="bd vip">VIP</span><span class="bd mem">MEMBER</span>
-    </div>
-    <div class="tx text message"><span>isi chat (bisa berisi <img class="cs-emo"> untuk emote Twitch/Kick)</span></div>
-  </div>
-</div>
-
-Wadah semua chat: <div id="msgs"> di dalam <div id="list"> (list = area overlay penuh). Chat terbaru ada di bawah.
-Variabel yang boleh dipakai: --fsn (ukuran nama), --fst (ukuran chat), --gap (jarak antar chat).
-Platform: .y / .yt = YouTube (merah), .t / .tt = TikTok (cyan dan pink), .w / .tw = Twitch (ungu), .k / .kk = Kick (hijau). Beri tiap platform warnanya sendiri lewat --c, misalnya .w{--c:#b794ff} .k{--c:#53fc18}.
-Kalau chat dibuat rata kanan, <body> mendapat class "al-right" (tulis versi kanan: body.al-right .m {...}).
-Latar halaman transparan. Jangan beri background pada body.
-Gaya yang saya mau: [JELASKAN DESAINNYA DI SINI]`;
-// ---- jendela tambah / edit gaya (nama + CSS + pratinjau) ----
-let editId=null;
-function liveDraft(){const f=$('tlive');if(f.contentWindow)f.contentWindow.postMessage({type:'tpldraft',css:$('tc').value},'*');}
-function initAdd(){
-  applyUi(cur('dock'));editId=Q.get('id');const t=editId&&customs().find(x=>x.id===editId);
-  if(t){$('tn').value=t.name;$('tc').value=t.css||'';$('tbt').textContent='Edit gaya: '+t.name;}else $('tbt').textContent='Gaya baru';
-  $('tlive').src='/?view=overlay&preview=1&static=1&force=__draft';
-  addEventListener('message',e=>{if(e.data&&e.data.type==='ready'){sendCfg($('tlive'));liveDraft();}});
-  $('tc').addEventListener('input',liveDraft);
-  $('timp').onclick=()=>$('tf').click();
-  $('texp').onclick=async()=>{const css=$('tc').value;if(!css.trim())return alert('CSS masih kosong, belum ada yang bisa diekspor.');
-    const name=($('tn').value||'gaya-overlay').trim().replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,'-')||'gaya-overlay';
-    let r;try{r=await(await post('/export-css',{name,css})).json();}catch{r={error:'gagal'};}
-    if(r.canceled)return;if(r.ok){const b=$('texp');b.textContent='Tersimpan';setTimeout(()=>b.textContent='Ekspor file .css',1500);return;}
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([css],{type:'text/css'}));a.download=name+'.css';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);};
-  $('tf').onchange=()=>{const f=$('tf').files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('tc').value=String(r.result||'').slice(0,400000);if(!$('tn').value)$('tn').value=f.name.replace(/\.css$/i,'');liveDraft();};r.readAsText(f);$('tf').value='';};
-  $('tguide').onclick=async()=>{try{await navigator.clipboard.writeText(GUIDE);}catch{const ta=document.createElement('textarea');ta.value=GUIDE;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();}alert('Panduan struktur disalin.');};
-  $('tcancel').onclick=()=>post('/win',{which:'tpladd',act:'close'});
-  $('tsave').onclick=async()=>{const name=$('tn').value.trim(),css=$('tc').value;if(!name){alert('Isi nama gaya dulu.');return;}if(!css.trim()){alert('CSS-nya masih kosong.');return;}
-    const struct=detectStruct(css);let l=customs().slice();
-    if(editId&&t)l=l.map(x=>x.id===editId?{...x,name,css,struct}:x);else l.push({id:'c_'+Date.now().toString(36),name,css,struct});
-    await saveTpls(l);post('/win',{which:'tpladd',act:'close'});};
-}
 // ---- filter + kirim chat ----
 // v15.6.2: bulatan chat + bulatan filter ada di dalam jendela, kanan bawah (filter di sebelah kanan bulatan chat). Bulatan chat membuka kotak ketik + tombol kirim (ke kiri bulatan);
 //   bulatan filter membuka pilihan filter (ikon) KE ATAS. Saat jendela terkunci (pin) jendelanya tidak bisa menerima fokus, jadi membuka kotak ketik meminta main.js membuatnya bisa difokus (/chat-focus);

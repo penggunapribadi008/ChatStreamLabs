@@ -5,7 +5,7 @@ if(publicChat && view==='dock' && !isPrev && !isStatic){
   const cross=icon('M6 6l12 12M6 18 18 6'),refresh=icon('M20 10a8 8 0 1 0 0 5M20 4v6h-6');
   const safe=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const open=$('ixOpen'),mini=$('ixMini'),panel=$('ixPanel');
-  open.hidden=false;open.innerHTML=bars;
+  open.hidden=true;open.innerHTML=bars;
   panel.innerHTML='<header><img src="/yt.png" alt="YouTube"><strong>Interaksi</strong><button class="ixRight ixPlain" data-act="hide" aria-label="Tutup">'+cross+'</button></header>'+
     '<div class="ixBody"><nav aria-label="Jenis interaksi"><button data-act="poll">'+bars+'Polling</button><button data-act="levels">'+up+'Level CSL</button></nav><div id="ixContent"></div><div id="ixError" role="status" hidden class="ixError"></div></div>';
   let tab='poll',poll=null,round=null,end=0,timer,goal=10,busy=false,confirmEnd=false;
@@ -63,7 +63,7 @@ if(publicChat && view==='dock' && !isPrev && !isStatic){
   function setRound(value){
     clearInterval(timer);timer=null;
     round=value;end=Date.now()+(round?.remaining||0);
-    mini.hidden=!round;
+    mini.hidden=!round||open.hidden;
     if(round){
       mini.innerHTML=up+'Level '+round.level+'<span><i style="width:'+round.count*100/round.goal+'%"></i></span>'+round.count+'/'+round.goal+'<time id="ixClock"></time>';
       if(round.remaining>0)timer=setInterval(tick,1000);
@@ -142,7 +142,10 @@ if(publicChat && view==='dock' && !isPrev && !isStatic){
   window.addEventListener('cslLevel',e=>setRound(e.detail));
   let lastSession,lastConnected;
   window.addEventListener('cslInteractionSync',()=>{
-    const session=sender()?.session,online=connected();
+    const online=!!(dockProof&&S.global?.sendOn&&currentDestinations().includes('youtube'));
+    const session=online?sender()?.session:null;
+    open.hidden=!online;
+    if(!online&&!panel.hidden)show(false);
     if(lastSession===session&&online===lastConnected)return;
     lastSession=session;lastConnected=online;generation++;poll=null;confirmEnd=false;
     if(!online){setRound(null);question='';options=['',''];}

@@ -130,6 +130,7 @@ impl Platform {
 }
 
 struct Pending {
+    launch: Option<String>,
     target: Option<String>,
     state: String,
     verifier: String,
@@ -451,6 +452,7 @@ fn begin(s: &S, name: &str, write: bool, target: Option<String>) -> Result<()> {
     }
     reset(s, name);
     let state = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
+    let launch_key = URL_SAFE_NO_PAD.encode(Sha256::digest(state.as_bytes()));
     let verifier = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
     let port = s.st.lock().unwrap().port;
@@ -496,6 +498,7 @@ fn begin(s: &S, name: &str, write: bool, target: Option<String>) -> Result<()> {
             .abort_handle(),
         );
         v.pending = Some(Pending {
+            launch: (p == Platform::Youtube).then(|| url.to_string()),
             target,
             state,
             verifier,
@@ -506,9 +509,25 @@ fn begin(s: &S, name: &str, write: bool, target: Option<String>) -> Result<()> {
     }
 
     publish(s);
-    s.bridge.fire("open", vec![json!(url.as_str())]);
+    let browser = if p == Platform::Youtube {
+        format!("http://127.0.0.1:{port}/official/google#{launch_key}")
+    } else {
+        url.to_string()
+    };
+    s.bridge.fire("open", vec![json!(browser)]);
     Ok(())
 }
+pub fn take_launch(s: &S, key: &str) -> Option<String> {
+    let mut slots = s.official.slots.lock().unwrap();
+    let pending = slots.get_mut("youtube")?.pending.as_mut()?;
+    if pending.expires <= Instant::now()
+        || key != URL_SAFE_NO_PAD.encode(Sha256::digest(pending.state.as_bytes()))
+    {
+        return None;
+    }
+    pending.launch.take()
+}
+
 pub async fn callback(s: &S, name: &str, q: &HashMap<String, String>) -> Result<()> {
     let p = Platform::parse(name)?;
     let pending = {
@@ -1102,6 +1121,7 @@ mod tests {
 
     #[derive(Default)]
     struct MockApi {
+        checks: AtomicUsize,
         posts: AtomicUsize,
         validation: Mutex<Option<Value>>,
     }
@@ -1109,6 +1129,9 @@ mod tests {
     async fn mock(State(api): State<Arc<MockApi>>, req: Request) -> axum::response::Response {
         let route = req.uri().path().to_owned();
         let method = req.method().clone();
+        if route.ends_with("/transition") {
+            assert_eq!(req.headers().get("content-length").unwrap(), "0");
+        }
         let body = axum::body::to_bytes(req.into_body(), 8192).await.unwrap();
         let result = match route.as_str() {
             "/token" | "/session" | "/refresh" | "/oauth2/token" => {
@@ -1192,6 +1215,10 @@ mod tests {
                     json!({"data":[{"is_sent":false,"drop_reason":{"message":"Slow mode"}}]})
                 }
             }
+            "/@kanaluji/live" => {
+                api.checks.fetch_add(1, Ordering::SeqCst);
+                return "<html>offline</html>".into_response();
+            }
             "/revoke" | "/oauth2/revoke" => json!({}),
             _ => return axum::http::StatusCode::NOT_FOUND.into_response(),
         };
@@ -1234,6 +1261,10 @@ mod tests {
             .unwrap()
             .state
             .clone();
+        let key = URL_SAFE_NO_PAD.encode(Sha256::digest(state.as_bytes()));
+        assert!(take_launch(&s, "unknown").is_none());
+        assert!(take_launch(&s, &key).unwrap().starts_with("https://accounts.google.com/"));
+        assert!(take_launch(&s, &key).is_none());
         let rejected = HashMap::from([
             ("state".into(), state),
             ("code".into(), "fixture-rejected".into()),
@@ -1377,11 +1408,19 @@ mod tests {
         disconnect(&s, "youtube").await.unwrap();
         assert!(!dir.join("youtube-session-v2.dpapi").exists());
         s.st.lock().unwrap().yt_live.clear();
+        std::env::set_var("CSL_TEST_YT",format!("http://{addr}"));
         authorize_sender(&s,"youtube").unwrap();
         let state=s.official.slots.lock().unwrap()["youtube"].pending.as_ref().unwrap().state.clone();
         callback(&s,"youtube",&HashMap::from([("state".into(),state),("code".into(),"fixture-code".into())])).await.unwrap();
         assert!(!may_send(&s,"youtube"));
         assert_eq!(sender_status(&s)["youtube"]["profile"]["handle"],"@kanaluji");
+        assert_eq!(s.st.lock().unwrap().cfg["youtube"], "@kanaluji");
+        tokio::time::timeout(Duration::from_secs(6), async {
+            while api.checks.load(Ordering::SeqCst)<2 {
+                tokio::time::sleep(Duration::from_millis(30)).await;
+            }
+        }).await.unwrap();
+        crate::conn::stop_all(&s);
         assert!(!sender_status(&s).to_string().contains("refresh-fixture"));
         let path=dir.join("youtube-session-v2.dpapi");
         let bytes=std::fs::read(&path).unwrap();
@@ -1392,6 +1431,14 @@ mod tests {
         let restored=crate::server::Srv::new(dir.clone(),dir.clone(),crate::bridge::Bridge::new());
         *restored.official.mock_origin.lock().unwrap()=Some(addr.to_string());
         youtube::restore(&restored);
+        youtube::follow(&restored);
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while api.checks.load(Ordering::SeqCst)<3 {
+                tokio::time::sleep(Duration::from_millis(30)).await;
+            }
+        }).await.unwrap();
+        crate::conn::stop_all(&restored);
+        std::env::remove_var("CSL_TEST_YT");
         assert_eq!(sender_status(&restored)["youtube"]["profile"]["name"],"Kanal uji");
         {
             let mut st=restored.st.lock().unwrap();

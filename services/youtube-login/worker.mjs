@@ -63,10 +63,13 @@ export default {
     }
     try {
       const response=await fetch(tokenEndpoint,{
-        method:'POST', redirect:'error', signal:AbortSignal.timeout(10000),
+        // Older Workers compatibility dates reject redirect: 'error'.
+        // Never follow a redirect with OAuth credentials.
+        method:'POST', redirect:'manual', signal:AbortSignal.timeout(10000),
         headers:{'Content-Type':'application/x-www-form-urlencoded'},
         body:new URLSearchParams({...b,client_secret:secret}).toString()
       });
+      if (response.status>=300 && response.status<400) return error(502,'upstream_redirect');
       const data=await response.json();
       if (!response.ok) {
         const known=['invalid_request','invalid_client','invalid_grant','unauthorized_client','invalid_scope','redirect_uri_mismatch'];

@@ -66,6 +66,7 @@ async fn run(ready_fallback: bool) {
     let srv = server::Srv::new(base.clone(), appdir, bridge.clone());
 
     official::youtube::restore(&srv);
+    official::youtube::follow(&srv);
 
     // Folder ekstensi Chrome tetap di data pengguna disamakan dengan extension/ milik aplikasi.
     if PUBLIC_BUILD && std::env::var_os("CG_DATA").is_some() {

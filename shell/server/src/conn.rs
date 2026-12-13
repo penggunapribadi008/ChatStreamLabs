@@ -76,7 +76,10 @@ async fn run_yt(s: S, my: u64, t: YtTarget) {
         }
         let id = match f {
             Err(e) => {
-                retry_wait(&s, "youtube", &e.err, if e.hard { 60_000 } else { 15_000 }).await;
+                let linked = e.soft && crate::official::youtube::linked_handle(&s)
+                    .is_some_and(|handle| handle.eq_ignore_ascii_case(&cfg_s(&s, "youtube")));
+                let delay = if linked { 3_000 } else if e.hard { 60_000 } else { 15_000 };
+                retry_wait(&s, "youtube", &e.err, delay).await;
                 continue;
             }
             Ok(id) => id,
@@ -88,9 +91,11 @@ async fn run_yt(s: S, my: u64, t: YtTarget) {
             }
             Ok(o) => o,
         };
-        // 'start': tersambung
+        // Ignore late results after disconnect or a channel change.
         {
-            s.st.lock().unwrap().yt_live = opts.live_id.clone();
+            let mut st = s.st.lock().unwrap();
+            if st.gen[0] != my { return; }
+            st.yt_live = opts.live_id.clone();
         }
         poll_yt(&s, &opts.live_id, my);
         s.set_status("youtube", "terhubung");

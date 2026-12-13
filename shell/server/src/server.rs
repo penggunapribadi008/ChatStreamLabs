@@ -10,6 +10,8 @@ use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::AbortHandle;
 
 pub const PF4: [&str; 4] = ["youtube", "tiktok", "twitch", "kick"];
+
+#[cfg(feature = "legacy-fixtures")]
 pub const SEEDS_JSON: &str = include_str!("../../../src/seeds.json");
 const BOTS: [&str; 16] = ["nightbot", "streamelements", "streamlabs", "moobot", "fossabot", "wizebot", "soundalerts", "restreambot", "botrix", "sery_bot", "pretzelrocks", "coebot", "deepbot", "phantombot", "ankhbot", "vivbot"];
 pub const AVOID: [(u16, &str); 14] = [
@@ -173,6 +175,8 @@ pub fn display_settings(s: &Srv, settings: &Value) -> Value {
     if crate::PUBLIC_BUILD {
         if let Some(g) = copy["global"].as_object_mut() {
             g.remove("obsPass");
+            g.remove("templates");
+            g.remove("tplSeeded");
             g.insert("sendOn".into(), json!(crate::official::writing(s)));
             g.insert("senders".into(), crate::official::sender_status(s));
         }
@@ -184,7 +188,7 @@ impl Srv {
     pub fn new(base: PathBuf, appdir: PathBuf, bridge: Arc<Bridge>) -> S {
         let cf = base.join("config.json");
         let sf = base.join("settings.json");
-        let seeds: Vec<Value> = serde_json::from_str(SEEDS_JSON).unwrap_or_default();
+
         let mut cfg: Map<String, Value> = match read_json(&cf) {
             Some(Value::Object(m)) => m,
             _ => serde_json::from_value(json!({"port": 3000, "youtube": "", "tiktok": "", "twitch": "", "kick": "", "kickRoom": ""})).unwrap(),
@@ -215,6 +219,10 @@ impl Srv {
         let save = |s: &Value| {
             let _ = std::fs::write(&sf, s.to_string());
         };
+        // Keep historical template migration only in the legacy compatibility tests.
+        #[cfg(feature = "legacy-fixtures")]
+        {
+        let seeds: Vec<Value> = serde_json::from_str(SEEDS_JSON).unwrap_or_default();
         if !truthy(settings["global"].get("tplSeeded")) {
             let mine = settings["global"].get("templates").and_then(|x| x.as_array()).cloned().unwrap_or_default();
             let mut all = seeds.clone();
@@ -246,6 +254,7 @@ impl Srv {
             if ch {
                 save(&settings);
             }
+        }
         }
         // pindahan dari versi lama (satu URL) ke daftar dock
         if !settings["global"].get("donateDocks").map(|x| x.is_array()).unwrap_or(false) {

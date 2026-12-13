@@ -324,6 +324,18 @@ fn restore_bounds(app: &AppHandle, w: &WebviewWindow, key: &str) {
 // ---------------------------------------------------------------- Dashboard
 mod dashboard_resize;
 
+// Keep the first WebView2 surface off the desktop while it paints.
+#[link(name = "dwmapi")]
+extern "system" {
+    fn DwmSetWindowAttribute(hwnd: isize, attr: u32, data: *const i32, len: u32) -> i32;
+}
+fn cloak_dashboard(w: &WebviewWindow, cloak: bool) -> bool {
+    let flag = i32::from(cloak);
+    hwnd_of(w).is_some_and(|hwnd| unsafe {
+        DwmSetWindowAttribute(hwnd, 13 /* DWMWA_CLOAK */, &flag, 4) >= 0
+    })
+}
+
 fn make_dash(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let w = wb(app, "dash", WebviewUrl::External(page_url(app, "/?view=dashboard")))
         .title("ChatStream Labs - Dashboard")
@@ -334,12 +346,13 @@ fn make_dash(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .focused(false)
         .visible(false)
         .center()
-        .on_page_load(|webview, payload| {
-            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+        .on_document_title_changed(|webview, title| {
+            if title == "CSL dashboard painted" {
                 webview.app_handle().state::<Shell>().dash_loaded.store(true, Ordering::SeqCst);
             }
         })
         .build()?;
+    let cloaked = cloak_dashboard(&w, true);
     if sh(app).app_ready.load(Ordering::SeqCst) {
         restore_bounds(app, &w, "dash");
     } else {
@@ -353,6 +366,14 @@ fn make_dash(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             }
         }
         let _ = w.center();
+    }
+    if cloaked {
+        // Show without taking focus so WebView2 can render behind the splash.
+        #[link(name = "user32")]
+        extern "system" { fn ShowWindow(hwnd: isize, cmd: i32) -> i32; }
+        if let Some(hwnd) = hwnd_of(&w) {
+            unsafe { ShowWindow(hwnd, 4); }
+        }
     }
     // Tauri may recreate the Dashboard from a worker after suspension.
     if let Some(hwnd) = hwnd_of(&w) {
@@ -401,8 +422,9 @@ fn show_dash(app: &AppHandle) {
     }
     sh(app).dash_suspended.store(false, Ordering::SeqCst);
     if let Some(w) = app.get_webview_window("dash") {
-        let _ = w.unminimize();
+        if w.is_minimized().unwrap_or(false) { let _ = w.unminimize(); }
         let _ = w.show();
+        cloak_dashboard(&w, false);
         let _ = w.set_focus();
     }
 }
@@ -2647,6 +2669,7 @@ fn main() {
                     }
                 })
                 .title("ChatStream Labs")
+                .background_color(tauri::window::Color(17, 18, 20, 255))
                 .inner_size(640.0, 480.0)
                 .decorations(false)
                 .resizable(false)

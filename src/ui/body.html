@@ -4,7 +4,7 @@
 <div id="app">
   <div id="top"><div class="vchip" id="chy"><img src="/yt.png" alt=""><b id="vy">-</b></div><div class="vchip" id="cht"><img src="/tt.png" alt=""><b id="vt">-</b></div><div class="vchip off" id="cw"><img src="/tw.png" alt=""><b id="vw">-</b></div><div class="vchip off" id="ck"><img src="/kick.png" alt=""><b id="vk">-</b></div><div id="tot" class="vchip" title="Penonton yang menonton saat ini, dari semua platform yang tersambung. Bukan angka puncak."><small>Total penonton</small><b id="vs">-</b></div></div>
   <button id="ixMini" type="button" hidden title="Lihat Level CSL"></button>
-  <div id="lw"><div id="nt"><div id="ntj"></div><div id="ntl"></div></div><div id="list"><div id="msgs"></div></div><div id="lkstrip"><i></i></div><button id="tobottom">&#8595; Chat terbaru</button></div>
+  <div id="lw"><div id="nt"><div id="ntj"></div><div id="ntl"></div></div><div id="list"><div id="msgs"></div></div><div id="lkstrip"></div><button id="tobottom" type="button" aria-label="Ke chat terbaru"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
   <section id="ixPanel" hidden role="dialog" aria-label="Interaksi YouTube"></section>
   <div id="cbar">
     <div id="sendTo" role="status" hidden></div>
@@ -135,21 +135,6 @@
     <div class="reportcaption" id="reportcaption">Semua platform</div>
   </div>
   <div id="rbody"><div class="hint">Memuat laporan…</div></div>
-</div>
-<div id="tpl">
-  <h1>Kelola gaya overlay</h1>
-  <button class="addbtn" id="tAdd">Tambah gaya baru</button>
-  <div class="btns" style="margin:-6px 0 16px"><button class="btn b4 sm" id="tRestore">Pulihkan gaya bawaan</button></div>
-  <div id="tplList"></div>
-</div>
-<div id="addwin">
-  <div class="cols">
-    <div class="colL"><label><span>Nama gaya</span></label><input type="text" id="tn" placeholder="Contoh: Gaya Cyberpunk">
-      <label><span>CSS</span><span style="display:flex;gap:8px"><button class="btn b3 sm" id="timp">Impor file .css</button><button class="btn b3 sm" id="texp">Ekspor file .css</button></span></label>
-      <textarea id="tc" spellcheck="false" placeholder="/* tempel CSS di sini */"></textarea><input type="file" id="tf" accept=".css,text/css" hidden=""></div>
-    <div class="colR"><label><span>Pratinjau</span></label><div class="pvbox"><iframe id="tlive" src="about:blank"></iframe></div></div>
-  </div>
-  <div class="foot"><button class="btn b3" id="tguide" style="margin-right:auto">Salin panduan struktur untuk AI</button><button class="btn b4" id="tcancel">Batal</button><button class="btn b1" id="tsave">Simpan</button></div>
 </div>
 <div id="dnModal" class="avm" hidden=""><div class="avbox"><h3 id="dnmT">Atur Browser Dock</h3>
   <label><span>Nama</span></label><input type="text" id="dnmName" placeholder="Browser Dock 1" maxlength="40" spellcheck="false">

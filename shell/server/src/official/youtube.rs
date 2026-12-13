@@ -64,6 +64,27 @@ fn save(s: &S, epoch: u64, data: &Value) -> Result<()> {
     Ok(())
 }
 
+pub fn linked_handle(s: &S) -> Option<String> {
+    let slots = s.official.slots.lock().unwrap();
+    let profile = &slots.get(KEY)?.link.as_ref()?.profile;
+    Some(profile["handle"].as_str()?.to_owned())
+}
+
+pub fn follow(s: &S) {
+    let Some(handle) = linked_handle(s) else { return };
+    if !s.is_en(KEY) { return; }
+    let enabled = {
+        let mut st = s.st.lock().unwrap();
+        if st.cfg.get(KEY).and_then(Value::as_str) != Some(&handle) {
+            st.cfg.insert(KEY.into(), json!(handle));
+            s.save_cfg(&st);
+        }
+        st.cfg["enabled"].clone()
+    };
+    s.emit("cfg", json!({"enabled":enabled, "youtube":handle}));
+    crate::conn::start_yt(s);
+}
+
 pub fn restore(s: &S) {
     if !crate::PUBLIC_BUILD || !youtube_ready() || Platform::Youtube.client().is_err() {
         return;
@@ -102,6 +123,8 @@ pub fn restore(s: &S) {
                             let _ = remove(&owner);
                         }
                         v.notice = msg;
+                    } else if owner.st.lock().unwrap().gen[0] == 0 {
+                        follow(&owner);
                     }
                     publish(&owner);
                 });
@@ -197,6 +220,8 @@ pub(super) async fn bind(s: &S, epoch: u64, result: &Value, start: i64) -> Resul
     publish(s);
     if let Ok(video) = active_target(s, Platform::Youtube) {
         self::start(s, video, epoch).await;
+    } else if check(s, Platform::Youtube, epoch) {
+        follow(s);
     }
     Ok(())
 }

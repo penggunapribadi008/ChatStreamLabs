@@ -203,6 +203,7 @@ async fn perform(s: &S, b: &Value) -> Result<Value> {
             response(
                 client
                     .post(endpoint(s, format!("{url}/transition")))
+                    .header(reqwest::header::CONTENT_LENGTH, "0")
                     .bearer_auth(token)
                     .query(&[("part", "id,snippet"), ("id", id), ("status", "closed")]),
             )

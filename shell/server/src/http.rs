@@ -111,6 +111,13 @@ async fn handler(State(s): State<S>, req: Request<Body>) -> Response {
         if parts.method == Method::POST && parts.headers.get("x-csl-session").and_then(|v| v.to_str().ok()) != Some(s.control_token.as_str()) {
             return plain(StatusCode::FORBIDDEN, "Muat ulang halaman aplikasi");
         }
+        if parts.method == Method::GET && path == "/official/start-google" {
+            let Some(url) = q.get("key").and_then(|key| crate::official::take_launch(&s, key)) else {
+                return plain(StatusCode::GONE, "Login kedaluwarsa. Mulai lagi dari CSL.");
+            };
+            return (StatusCode::SEE_OTHER, [(header::LOCATION,url.as_str()),
+                (header::CACHE_CONTROL,"no-store"),(header::REFERRER_POLICY,"no-referrer")]).into_response();
+        }
         if parts.method == Method::GET && path.starts_with("/official/callback/") {
             let name=path.trim_start_matches("/official/callback/");
             let result=crate::official::callback(&s,name,&q).await;
@@ -119,8 +126,27 @@ async fn handler(State(s): State<S>, req: Request<Body>) -> Response {
             return (StatusCode::SEE_OTHER, [(header::LOCATION,location),
                 (header::CACHE_CONTROL,"no-store"),(header::REFERRER_POLICY,"no-referrer")]).into_response();
         }
-        if parts.method == Method::GET && matches!(path.as_str(), "/official/accepted" | "/official/rejected") {
-            let (title, hint, script) = if path == "/official/accepted" {
+        if parts.method == Method::GET && matches!(path.as_str(), "/official/google" | "/official/accepted" | "/official/rejected") {
+            let (title, hint, script) = if path == "/official/google" {
+                ("Hubungkan YouTube", r#"<button id="go">Lanjutkan dengan Google</button>"#,
+                 r#"<script>
+const key=location.hash.slice(1);
+history.replaceState(null,'',location.pathname);
+function launch(){
+  if(!/^[a-zA-Z0-9_-]{43}$/.test(key)){location.replace('/official/rejected');return true}
+  const tab=window.open('about:blank','_blank');
+  if(!tab)return false;
+  tab.opener=null;
+  tab.location.replace('/official/start-google?key='+key);
+  window.close();
+  return true;
+}
+document.getElementById('go').onclick=()=>{
+  if(!launch())location.replace('/official/start-google?key='+key);
+};
+launch();
+</script>"#)
+            } else if path == "/official/accepted" {
                 ("Izin diterima", "Kembali ke Chat Dock. Kalau tab masih terbuka, tekan <kbd>Ctrl + W</kbd>.",
                  "<script>window.close()</script>")
             } else {
@@ -131,6 +157,7 @@ async fn handler(State(s): State<S>, req: Request<Body>) -> Response {
 <title>{title} · ChatStream Labs</title><style>
 body{{background:#101113;color:#f5f6fa;display:grid;place-items:center;margin:0;min-height:100vh;font:16px system-ui}}
 main{{margin:24px;max-width:440px}}strong{{color:#ff686e}}h1{{margin:14px 0 8px}}p{{color:#c4c7cd;line-height:1.65}}kbd{{color:white;white-space:nowrap}}
+button{{background:#e6394a;color:white;font:600 15px system-ui;border:0;border-radius:8px;padding:12px 20px;cursor:pointer}}
 </style><main><strong>ChatStream Labs</strong><h1>{title}</h1><p>{hint}</p></main>{script}</html>"#);
             return ([(header::CACHE_CONTROL,"no-store"),(header::REFERRER_POLICY,"no-referrer"),
                 (header::CONTENT_SECURITY_POLICY,"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")],
@@ -468,6 +495,7 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
             s.emit("settings", snap);
             s.bridge.ask("setHotkeys", vec![if truthy(Some(&hk)) { hk } else { json!({}) }], json!({})).await
         }),
+        #[cfg(feature = "legacy-fixtures")]
         "/templates-restore" => body_h!(_b, {
             let seeds: Vec<Value> = serde_json::from_str(SEEDS_JSON).unwrap_or_default();
             let snap = {
@@ -540,6 +568,7 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
         "/settings-window" => body_h!(_b, { s.bridge.fire("openSettings", vec![]) }),
         "/open" => json_h!(b, {
             let what = vstr(g(&b, "what"));
+            #[cfg(feature = "legacy-fixtures")]
             let id = vstr(g(&b, "id"));
             match what.as_str() {
                 "chat" => {
@@ -550,11 +579,13 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
                     s.bridge.fire("open", vec![json!("ext")]);
                     json!({"ok": true})
                 }
+                #[cfg(feature = "legacy-fixtures")]
                 "tpladd" => {
                     let u = format!("/?view=tpladd{}", if id.is_empty() { String::new() } else { format!("&id={}", enc(&id)) });
                     s.bridge.fire("window", vec![json!(u), json!({"width": 980, "height": 600, "title": "Gaya baru"})]);
                     json!({"ok": true})
                 }
+                #[cfg(feature = "legacy-fixtures")]
                 "templates" => {
                     s.bridge.fire("window", vec![json!("/?view=tpl"), json!({"width": 980, "height": 820, "title": "Kelola gaya overlay"})]);
                     json!({"ok": true})
