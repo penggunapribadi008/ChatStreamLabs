@@ -4,22 +4,18 @@ name: Build Tauri (installer ChatStream Labs)
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md']
   pull_request:
     branches: [main]
   workflow_dispatch:
-
-concurrency:
-  group: rilis-chatstream
-  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  test:
+    if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
     runs-on: windows-latest
-    steps:
+    steps: &windows_steps
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
@@ -33,16 +29,20 @@ jobs:
       - name: Pasang dependensi
         run: npm ci --ignore-scripts
 
-      # Push ke main: cari nomor versi yang belum dipakai tag mana pun, lalu samakan di semua berkas (hanya di mesin build).
+      # Nomor run terus naik walau rilis dan tag dihapus. 1.2.21 pernah dibagikan manual.
       - name: Tentukan versi rilis
         shell: pwsh
         run: |
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ($env:GITHUB_REF -like 'refs/heads/*') {
-            while (git tag -l "v$v") {
-              $p = $v.Split('.'); $v = "{0}.{1}.{2}" -f $p[0], $p[1], ([int]$p[2] + 1)
-            }
+          if ($env:GITHUB_REF -eq 'refs/heads/main') {
+            $major, $minor, $patch = $v.Split('.')
+            $base = if ("$major.$minor" -eq '1.2') { 21 } else { 0 }
+            $next = $base + [int]$env:GITHUB_RUN_NUMBER
+            if ($next -lt [int]$patch -or $next -gt 65535) { throw 'Periksa seri versi Windows.' }
+            $v = "$major.$minor.$next"
+            if (git tag -l "v$v") { throw "Tag v$v sudah dipakai. Jalankan Run workflow baru." }
             node scripts/version.js set $v
+            if ($LASTEXITCODE) { throw 'Gagal menyamakan versi.' }
           }
           "VERSI_RILIS=$v" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           "Versi rilis: $v"
@@ -51,7 +51,7 @@ jobs:
         run: node scripts/version.js check
 
       - name: Periksa kunci rilis
-        if: github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main'
         env:
           PUBLIC_KEY: ${{ vars.CSL_UPDATE_PUBLIC_KEY }}
         shell: pwsh
@@ -64,11 +64,14 @@ jobs:
         run: node --test services/youtube-login/worker.test.mjs
 
       - name: Periksa konfigurasi login YouTube
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         env:
           CSL_GOOGLE_CLIENT_ID: ${{ vars.CSL_GOOGLE_CLIENT_ID }}
           CSL_YOUTUBE_OAUTH_HOST: ${{ vars.CSL_YOUTUBE_OAUTH_HOST }}
-        run: node services/youtube-login/check.mjs
+        shell: pwsh
+        run: |
+          if (!$env:CSL_YOUTUBE_OAUTH_HOST -or !$env:CSL_GOOGLE_CLIENT_ID) { throw 'Konfigurasi YouTube belum lengkap.' }
+          node services/youtube-login/check.mjs
 
       - name: Tes pengukur dock
         run: node test/dock-measure-test.js
@@ -142,34 +145,28 @@ jobs:
           "{0}: {1:N1} MB" -f $name, ((Get-Item "dist/$name").Length / 1MB)
           "{0:N1} MB (exe aplikasi saja)" -f ((Get-Item shell/src-tauri/target/release/chatstream-labs.exe).Length / 1MB)
 
-      - name: Simpan kandidat rilis untuk ditinjau
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ChatStream-Labs-${{ env.VERSI_RILIS }}
-          path: dist/*.exe
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Siapkan alat uji lokal khusus pengembang
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.CSL_YOUTUBE_OAUTH_HOST == ''
+      - name: Terbitkan installer EXE sebagai pra-rilis
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.run_attempt == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $install = Join-Path $env:RUNNER_TEMP ChatStreamSmoke
-          $dir = New-Item -ItemType Directory -Path uji-lokal -Force
-          $launcher = Get-Content scripts/uji-youtube/Uji.ps1 -Raw
-          foreach ($pair in @{APP='chatstream-labs.exe'; SERVER='csl-server.exe'; UI='app/index.html'}.GetEnumerator()) {
-            $hash = (Get-FileHash -LiteralPath (Join-Path $install $pair.Value) -Algorithm SHA256).Hash
-            $launcher = $launcher.Replace("@$($pair.Key)_HASH@", $hash)
-          }
-          Set-Content (Join-Path $dir Uji.ps1) -Value $launcher -Encoding ascii
-          Copy-Item scripts/uji-youtube/Uji-YouTube.cmd $dir
+          $tag = "v$env:VERSI_RILIS"
+          $file = "dist/ChatStream-Labs_$($env:VERSI_RILIS)_x64-setup.exe"
+          $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+          $notes = "Versi uji untuk Windows x64. Unduh installer .exe di Assets.`n`nCommit $env:GITHUB_SHA`n`nSHA-256: $hash"
+          gh release create $tag $file --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "ChatStream Labs $tag" --notes $notes --prerelease --latest=false
+          if ($LASTEXITCODE) { throw 'Pra-rilis gagal. Periksa Releases, lalu pilih Run workflow baru.' }
+          $url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/download/$tag/$(Split-Path $file -Leaf)"
+          "[Unduh installer $tag]($url)" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Simpan alat uji terpisah dari installer
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.CSL_YOUTUBE_OAUTH_HOST == ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: Uji-YouTube-Developer
-          path: uji-lokal/
-          if-no-files-found: error
-          retention-days: 7
+      - name: Informasi saat tes diulang
+        if: github.ref == 'refs/heads/main' && github.run_attempt != '1'
+        run: '"Tes ulang tidak menerbitkan versi lama. Gunakan Run workflow untuk versi baru." >> $env:GITHUB_STEP_SUMMARY'
+
+  build:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps: *windows_steps

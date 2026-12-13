@@ -146,6 +146,21 @@ async fn latest(c: &reqwest::Client, repo: &str) -> Result<Option<Rel>, String> 
             }
         }
     }
+    // Push rutin bisa memenuhi halaman pertama dengan pra-rilis.
+    if best.is_none() && j.as_array().is_some_and(|items| items.len() >= 15) {
+        let stable = c.get(format!("{}/repos/{}/releases/latest", api, repo))
+            .header("User-Agent", UA)
+            .header("Accept", "application/vnd.github+json")
+            .timeout(std::time::Duration::from_secs(15))
+            .send().await.map_err(|e| e.to_string())?;
+        if stable.status().as_u16() != 404 {
+            let release: Value = stable.error_for_status().map_err(|e| e.to_string())?
+                .json().await.map_err(|e| e.to_string())?;
+            if release["prerelease"] == false && release["draft"] == false {
+                best = pick(&release, test);
+            }
+        }
+    }
     Ok(best)
 }
 

@@ -82,11 +82,16 @@ fn events(s: &S) -> Response {
             let history: Vec<Value> = st.history.iter().filter(|m| is_en_st(&st, &vstr(m.get("p")))).cloned().collect();
             let c = |k: &str| st.cfg.get(k).cloned().unwrap_or(json!(""));
             let avoid: Vec<Value> = AVOID.iter().map(|(p, n)| json!({"port": p, "name": n})).collect();
-            json!({"type": "init", "data": {"history": history, "level": crate::official::interaction::snapshot(s, &st.yt_live), "settings": display_settings(s,&st.settings),
+            let mut event = json!({"type": "init", "data": {"history": history, "settings": display_settings(s,&st.settings),
                 "cfg": {"enabled": st.cfg.get("enabled").cloned().unwrap_or(json!({})), "youtube": c("youtube"), "tiktok": c("tiktok"), "twitch": if truthy(st.cfg.get("twitch")) { c("twitch") } else { json!("") },
                     "kick": if truthy(st.cfg.get("kick")) { c("kick") } else { json!("") }, "kickRoom": if truthy(st.cfg.get("kickRoom")) { c("kickRoom") } else { json!("") }, "port": st.port,
                     "wanted": num_or(st.cfg.get("port"), 3000.0) as i64, "avoid": avoid},
-                "status": st.status, "viewers": st.viewers, "likes": {"tiktok": st.likes_tt.map(num).unwrap_or(Value::Null)}, "since": st.stats.since()}})
+                "status": st.status, "viewers": st.viewers, "likes": {"tiktok": st.likes_tt.map(num).unwrap_or(Value::Null)}, "since": st.stats.since()}});
+            let level = crate::official::interaction::snapshot(s, &st.yt_live);
+            if !level.is_null() {
+                event["data"]["level"] = level;
+            }
+            event
         };
         let _ = tx.send(format!("data: {}\n\n", init));
         let mut h = s.hub.lock().unwrap();

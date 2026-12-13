@@ -16,7 +16,7 @@ Kedua perintah harus menghasilkan teks publik Base64 yang sama. Simpan hanya tek
 
 ## Buat dan uji kandidat
 
-1. Push ke main dan pull request menjalankan build dan tes. Untuk mengambil installer pilih Actions → Build Tauri → Run workflow → main. Build manual memerlukan kunci publik. Unduh artefak selama tujuh hari dan ekstrak file EXE.
+1. Push ke main atau Run workflow baru di main membuat pra-rilis setelah semua tes lulus. Unduh langsung installer EXE dari Releases. Pull request dan Re-run jobs hanya menguji. Nomor patch mengikuti nomor run ditambah 21 pada seri 1.2 sehingga nomor dapat melompat. Jangan reset urutan workflow dalam seri yang sama.
 2. Periksa commit, hasil tes, nama dan versi installer. Bandingkan SHA-256 dengan hasil build yang dipercaya. Uji installer di lingkungan terisolasi sebelum menyetujui. Tanda tangan hanya mengesahkan berkas yang dipilih pemilik. Tinjau kode dan hasil build terlebih dahulu.
 3. Pada komputer penandatangan, sesuaikan nama dan lokasi file contoh berikut. Isi kunci publik dari salinan tepercaya yang dipakai saat build.
 
@@ -28,7 +28,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath $installer
 Read-Host 'Frasa sandi' -MaskInput | node scripts/sign-release.js sign $keyFile $installer
 ```
 
-4. Buat GitHub Release secara manual dengan tag sesuai versi, misalnya `v1.2.45`, pada commit yang diuji. Unggah EXE asli dengan nama persis sama. Tempel keluaran lengkap perintah sign ke badan rilis sebagai teks biasa. Awali baris `SHA-256:` dan `CSL-Ed25519:` dari kolom pertama. Simpan draf hingga pemilik menyetujui. Updater hanya mengambil rilis biasa yang lebih baru.
+4. Edit pra-rilis yang diuji, pertahankan tag dan EXE asli. Ganti catatan dengan keluaran lengkap sign. Pastikan SHA-256 dan CSL-Ed25519 masing-masing mengawali baris sendiri. Setelah disetujui, hapus centang pra-rilis dan tandai rilis stabil terbaru. Updater melewati pra-rilis.
 5. Uji pembaruan dari versi lama yang sudah menyimpan kunci publik tersebut. Saat pengguna menyetujui, aplikasi memeriksa ulang versi, hash, tanda tangan dan isi berkas lalu menjalankan installer Windows secara langsung.
 
 ## Batas perlindungan

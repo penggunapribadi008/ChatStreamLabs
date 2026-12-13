@@ -14,6 +14,7 @@ const sha = crypto.createHash('sha256').update(data).digest('hex');
 const tag = 'v9998.1.0';
 const name = 'ChatStream-Labs_' + tag.slice(1) + '_x64-setup.exe';
 const signed = releaseNotes(name, sha, privateKey);
+let crowded = false;
 let body = signed;
 let payload = data;
 let base;
@@ -21,7 +22,9 @@ const server = http.createServer((req, res) => {
   if (req.url.startsWith('/repos/o/r/releases')) {
     const release = {tag_name:tag, body, assets:[{name,size:data.length,browser_download_url:base+'/setup.exe'}]};
     const newer = {...release,tag_name:'v9999.0.0',assets:[{...release.assets[0],name:'ChatStream-Labs_9999.0.0_x64-setup.exe'}]};
-    return res.end(JSON.stringify([{...newer,prerelease:true},{...newer,draft:true},release]));
+    if (!crowded) return res.end(JSON.stringify([{...newer,prerelease:true},{...newer,draft:true},release]));
+    if(req.url.endsWith('/latest')) return res.end(JSON.stringify({...release,prerelease:false,draft:false}));
+    return res.end(JSON.stringify([...Array(14).fill({...newer,prerelease:true}),{...newer,draft:true}]));
   }
   if (req.url === '/setup.exe') return res.end(payload);
   res.writeHead(404).end();
@@ -39,6 +42,8 @@ server.listen(0,'127.0.0.1', async () => {
     assert.equal(approved.status,'available');
     assert.equal(approved.tag,tag);
     assert.equal(approved.sha256,sha);
+    crowded = true;
+    assert.equal((await run('check','o/r','1.2.0')).tag,tag);
     assert.equal((await run('check','o/r',tag)).status,'none');
     assert.equal((await run('check','a b/c','1.0.0')).status,'error');
     const file = path.join(dir,'setup.exe');
