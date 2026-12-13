@@ -60,6 +60,16 @@ jobs:
           if ([Convert]::FromBase64String($env:PUBLIC_KEY).Length -ne 32) { throw 'Atur CSL_UPDATE_PUBLIC_KEY terlebih dahulu.' }
 
       # Migrasi Rust tahap 1-2: server, stats, platforms, updater, dan semua konektor (termasuk TikTok) sekarang Rust (shell/server); tesnya `cargo test` + tes tiruan di bawah. node.exe tidak dipakai lagi.
+      - name: Uji penukaran kode YouTube dengan Google simulasi
+        run: node --test services/youtube-login/worker.test.mjs
+
+      - name: Periksa konfigurasi login YouTube
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          CSL_GOOGLE_CLIENT_ID: ${{ vars.CSL_GOOGLE_CLIENT_ID }}
+          CSL_YOUTUBE_OAUTH_HOST: ${{ vars.CSL_YOUTUBE_OAUTH_HOST }}
+        run: node services/youtube-login/check.mjs
+
       - name: Tes pengukur dock
         run: node test/dock-measure-test.js
 
@@ -72,6 +82,7 @@ jobs:
         env:
           CSL_UPDATE_PUBLIC_KEY: ${{ vars.CSL_UPDATE_PUBLIC_KEY }}
           CSL_GOOGLE_CLIENT_ID: ${{ vars.CSL_GOOGLE_CLIENT_ID }}
+          CSL_YOUTUBE_OAUTH_HOST: ${{ vars.CSL_YOUTUBE_OAUTH_HOST }}
           CSL_TWITCH_CLIENT_ID: ${{ vars.CSL_TWITCH_CLIENT_ID }}
         shell: pwsh
         run: |
@@ -141,7 +152,7 @@ jobs:
           retention-days: 7
 
       - name: Siapkan alat uji lokal khusus pengembang
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.CSL_YOUTUBE_OAUTH_HOST == ''
         shell: pwsh
         run: |
           $install = Join-Path $env:RUNNER_TEMP ChatStreamSmoke
@@ -155,7 +166,7 @@ jobs:
           Copy-Item scripts/uji-youtube/Uji-YouTube.cmd $dir
 
       - name: Simpan alat uji terpisah dari installer
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.CSL_YOUTUBE_OAUTH_HOST == ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Uji-YouTube-Developer

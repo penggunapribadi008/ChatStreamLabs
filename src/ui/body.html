@@ -55,8 +55,9 @@
     <div class="card" id="senderCard" hidden>
       <h3>Kirim dari Chat Dock</h3>
       <p class="hint">Sambungkan live milikmu, lalu beri izin lewat browser. Di Chat Dock, Enter atau tombol Kirim langsung mengirim ke semua tujuan yang tertera di atas kolom pesan.</p>
-      <p class="hint" id="youtubePermission">Izin Google untuk kirim chat juga mencakup melihat, mengedit, dan menghapus video, rating, komentar, serta teks video. ChatStream Labs memakai izin ini untuk mengenali kanal dan siaran aktif milikmu serta mengirim pesan yang kamu kirim dari Chat Dock.</p>
-      <div class="manualrow" data-sender="youtube"><img src="/yt.png" alt="" width="20"><b>YouTube</b><span class="hint" role="status"></span><button aria-describedby="youtubePermission" class="btn b3 sm" type="button">Izinkan kirim</button></div>
+      <p class="hint" id="youtubePermission">Izin Google untuk kirim chat juga mencakup melihat, mengedit, dan menghapus video, rating, komentar, serta teks video. ChatStream Labs memakai izin ini untuk mengenali kanal dan siaran aktif milikmu, mengirim pesan, serta membuat dan mengakhiri polling yang kamu pilih.</p>
+      <p class="hint" id="youtubeLoginInfo" hidden></p>
+      <div class="manualrow" data-sender="youtube"><img src="/yt.png" alt="" width="20"><b>YouTube</b><span class="hint" role="status"></span><button aria-describedby="youtubePermission youtubeLoginInfo" class="btn b3 sm" type="button">Izinkan kirim</button></div>
       <div class="manualrow" data-sender="twitch"><img src="/tw.png" alt="" width="20"><b>Twitch</b><span class="hint" role="status"></span><button class="btn b3 sm" type="button">Izinkan kirim</button></div>
     </div>
     <div class="card sendcard"><h3 class="h3sw"><span>Kirim Chat <span class="exp">Eksperimental</span></span><label class="sw" title="Aktifkan kolom kirim chat di dock"><input type="checkbox" id="sendOn" aria-label="Aktifkan Kirim Chat"><span class="kn"></span></label></h3>

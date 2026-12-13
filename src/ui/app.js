@@ -147,6 +147,9 @@ function renderSenders(){
   const senders = S.global?.senders || {};
   $('senderCard').hidden = !EN.youtube && !EN.twitch;
   $('youtubePermission').hidden = !EN.youtube;
+  const info=$('youtubeLoginInfo'),host=senders.youtube?.loginHost;
+  info.hidden=!EN.youtube||!host;
+  info.textContent=info.hidden?'':'Saat login, layanan CSL di '+host+' memproses kode dan token sementara lewat Cloudflare. Pesan dan polling dikirim langsung ke YouTube. Izin sesi perlu diperbarui setelah kedaluwarsa.';
   for(const row of document.querySelectorAll('[data-sender]')){
     const platform = row.dataset.sender;
     const sender = senders[platform] || {};
@@ -157,7 +160,7 @@ function renderSenders(){
     button.disabled = !linked && (!sender.configured || !connected);
     button.textContent = sender.account ? 'Cabut izin' : sender.pending ? 'Batalkan' : 'Izinkan kirim';
     let message = sender.notice || (connected ? 'Siap diberi izin' : 'Sambungkan live dulu');
-    if(!sender.configured) message = 'Client ID belum disetel di build ini';
+    if(!sender.configured) message = sender.needsSetup?'Layanan login belum disiapkan':'Client ID belum disetel di build ini';
     if(sender.pending) message = 'Menunggu izin di browser';
     if(sender.account) message = 'Pengirim · ' + sender.account;
     row.querySelector('[role=status]').textContent = message;

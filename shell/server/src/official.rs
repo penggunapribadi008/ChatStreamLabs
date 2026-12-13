@@ -14,6 +14,31 @@ type Result<T> = std::result::Result<T, String>;
 const YT: &str = "https://www.googleapis.com/youtube/v3";
 const TW: &str = "https://api.twitch.tv/helix";
 
+// A production route is selected only when building the installer. Never take a
+// relay destination from localhost, a runtime variable or the OAuth callback.
+fn relay_url(host: &str) -> Result<String> {
+    let labels: Vec<_> = host.split('.').collect();
+    if labels.len() != 4 || labels[2..] != ["workers", "dev"]
+        || labels[..2].iter().any(|s| s.is_empty() || s.len()>63
+            || s.starts_with('-') || s.ends_with('-')
+            || !s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')) {
+        return Err("Alamat layanan login YouTube tidak valid.".into());
+    }
+    Ok(format!("https://{host}/token"))
+}
+
+fn relay_host() -> &'static str {
+    option_env!("CSL_YOUTUBE_OAUTH_HOST").unwrap_or("").trim()
+}
+
+fn local_test() -> bool {
+    cfg!(test) || std::env::var_os("CSL_GOOGLE_DESKTOP_SECRET").is_some_and(|v| !v.is_empty())
+}
+
+fn youtube_ready() -> bool {
+    if relay_host().is_empty() {local_test()} else {relay_url(relay_host()).is_ok()}
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Platform {
     Youtube,
@@ -45,9 +70,14 @@ impl Platform {
         } else {
             option_env!("CSL_TWITCH_CLIENT_ID")
         };
-        std::env::var(key)
-            .ok()
-            .or_else(|| bundled.map(str::to_owned))
+        let runtime = std::env::var(key).ok();
+        let selected = if self == Self::Youtube && !cfg!(test) && !relay_host().is_empty() {
+            // Explicitly empty runtime config disables login in installer smoke tests.
+            if runtime.as_deref()==Some("") {None} else {bundled.map(str::to_owned)}
+        } else {
+            runtime.or_else(|| bundled.map(str::to_owned))
+        };
+        selected
             .filter(|s| !s.trim().is_empty())
             .ok_or_else(|| {
                 format!(
@@ -193,6 +223,8 @@ async fn response(request: reqwest::RequestBuilder) -> Result<Value> {
 
 // Never forward platform descriptions, URLs, codes or other arbitrary fields to the UI.
 fn token_error(status: u16, body: &Value) -> String {
+    if status==429 {return "Terlalu banyak permintaan login. Coba lagi nanti.".into();}
+    if status>=500 {return "Layanan login belum siap atau tidak tersedia. Coba lagi nanti.".into();}
     let detail = match (body["error"].as_str(), body["error_description"].as_str()) {
         (
             Some("invalid_request"),
@@ -372,7 +404,9 @@ pub fn sender_status(s: &crate::server::Srv) -> Value {
             .and_then(|v| v.account.as_ref())
             .filter(|a| a.expires > Instant::now());
         result[p.name()] = json!({
-            "configured": p.client().is_ok(),
+            "configured": p.client().is_ok() && (p!=Platform::Youtube || youtube_ready()),
+            "loginHost": if p==Platform::Youtube {relay_host()} else {""},
+            "needsSetup": p==Platform::Youtube && p.client().is_ok() && !youtube_ready(),
             "pending": pending,
             "account": account.map(|a| &a.name),
             "session": account.map(|a| a.epoch.to_string()),
@@ -391,6 +425,9 @@ pub fn authorize_sender(s: &S, name: &str) -> Result<()> {
 fn begin(s: &S, name: &str, write: bool, target: Option<String>) -> Result<()> {
     let p = Platform::parse(name)?;
     let client = p.client()?;
+    if p==Platform::Youtube && !youtube_ready() {
+        return Err("Layanan login YouTube belum disiapkan di build ini.".into());
+    }
     if !s.is_en(name) {
         return Err("Aktifkan platform di Koneksi terlebih dahulu.".into());
     }
@@ -493,14 +530,23 @@ async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String
         ("redirect_uri", &redirect),
         ("code_verifier", &pending.verifier),
     ];
-    let secret = std::env::var("CSL_GOOGLE_DESKTOP_SECRET").ok();
+    let mut token_url = p.token_url().to_string();
+    let secret;
     if p == Platform::Youtube {
-        if let Some(v) = secret.as_deref() {
-            form.push(("client_secret", v));
+        if !relay_host().is_empty() {
+            token_url = relay_url(relay_host())?;
+        } else if local_test() {
+            // Developer builds only. Never forward this value to a relay.
+            secret = std::env::var("CSL_GOOGLE_DESKTOP_SECRET").ok();
+            if let Some(v) = secret.as_deref() {
+                form.push(("client_secret", v));
+            }
+        } else {
+            return Err("Layanan login YouTube belum disiapkan.".into());
         }
     }
     let requested_at = Instant::now();
-    let result = request_result(http.post(endpoint(s, p.token_url())).form(&form), true)
+    let result = request_result(http.post(endpoint(s, token_url)).form(&form), true)
         .await
         .map_err(|e| format!("Penukaran kode login gagal. {e}"))?;
     let token = field(&result, "/access_token")?;
@@ -1004,6 +1050,13 @@ mod tests {
     };
 
     #[test]
+    fn relay_only_accepts_worker_hostnames() {
+        assert_eq!(relay_url("csl-login.demo.workers.dev").unwrap(),"https://csl-login.demo.workers.dev/token");
+        for bad in ["","localhost","evil.workers.dev","a.b.workers.dev.evil","a.b.workers.dev@evil","a.b.workers.dev:90","a.b.workers.dev/x","a.b.workers.dev?x","a.b.workers.dev#x","https://a.b.workers.dev","a.-b.workers.dev"] {
+            assert!(relay_url(bad).is_err());
+        }
+    }
+    #[test]
     fn token_errors_expose_only_known_reasons() {
         for error in [
             "invalid_grant",
@@ -1040,6 +1093,9 @@ mod tests {
                 let form: HashMap<String, String> =
                     url::form_urlencoded::parse(&body).into_owned().collect();
                 assert!(form["code_verifier"].len() >= 43);
+                if !relay_host().is_empty() || route=="/oauth2/token" {
+                    assert!(!form.contains_key("client_secret"));
+                }
                 if form["code"] == "fixture-rejected" {
                     return (
                         axum::http::StatusCode::BAD_REQUEST,
