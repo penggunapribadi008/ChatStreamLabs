@@ -251,6 +251,7 @@ pub fn parse_action(a: &Value) -> Option<Value> {
     }
     let mut ret = Map::new();
     ret.insert("author".into(), author);
+    if let Some(id) = r.get("id") { ret.insert("messageId".into(), id.clone()); }
     ret.insert("message".into(), Value::Array(message));
     ret.insert("isMembership".into(), json!(mem));
     ret.insert("isOwner".into(), json!(owner));

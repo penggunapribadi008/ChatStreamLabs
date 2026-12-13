@@ -290,6 +290,7 @@ async fn request_result(request: reqwest::RequestBuilder, token_exchange: bool) 
             r.status().as_u16()
         ));
     }
+    if r.status().as_u16()==204 && !token_exchange { return Ok(Value::Null); }
     r.json()
         .await
         .map_err(|_| "Respons platform tidak dapat dibaca.".into())
@@ -1172,6 +1173,17 @@ mod tests {
             "/youtube/v3/liveBroadcasts" => {
                 json!({"items":[{"id":"video-test1","snippet":{"channelId":"owner","liveChatId":"room"},"status":{"lifeCycleStatus":"live"}}]})
             }
+            "/youtube/v3/liveChat/messages" | "/youtube/v3/liveChat/moderators" if method=="DELETE" => return axum::http::StatusCode::NO_CONTENT.into_response(),
+            "/youtube/v3/liveChat/moderators" if method=="GET"=>json!({"items":[{"id":"mod-id","snippet":{"moderatorDetails":{"channelId":"viewer"}}}]}),
+            "/youtube/v3/liveChat/moderators" | "/youtube/v3/liveChat/bans"=>{
+                let data:Value=serde_json::from_slice(&body).unwrap();
+                assert_eq!(data["snippet"]["liveChatId"],"room");
+                if route.ends_with("bans"){
+                    assert_eq!(data["snippet"]["bannedUserDetails"]["channelId"],"viewer");
+                    if data["snippet"]["type"]=="temporary"{assert_eq!(data["snippet"]["banDurationSeconds"],300);}
+                }else{assert_eq!(data["snippet"]["moderatorDetails"]["channelId"],"viewer");}
+                json!({"id":"ok"})
+            }
             "/youtube/v3/liveChat/messages" if method == "GET" => {
                 let msg = json!({"id":"1","authorDetails":{"displayName":"Penonton"},"snippet":{"displayMessage":"Pesan YouTube"}});
                 json!({"items":[msg.clone(),msg],"nextPageToken":"next","pollingIntervalMillis":60000})
@@ -1351,7 +1363,18 @@ mod tests {
         assert_eq!(interaction::run(&s,&request).await["poll"]["options"][0]["tally"],"2");
         request["action"]=json!("refresh");
         assert_eq!(interaction::run(&s,&request).await,json!({"poll":null}));
-        assert!(interaction::run(&s,&request).await["error"].is_string());
+        assert!(interaction::run(&s,&request).await["wait"].is_number());
+        let mut m=json!({});
+        interaction::remember(&s,"video-test1",&json!({"author":{"channelId":"viewer"},"messageId":"abc"}),&mut m);
+        let mut cmd=json!({"session":session,"action":"delete","ref":"fake"});
+        assert!(interaction::run(&s,&cmd).await["error"].is_string());
+        cmd["ref"]=m["ytRef"].clone();
+        cmd["seconds"]=json!(300);
+        for action in ["timeout","hide","promote","demote","delete"] {
+            cmd["action"]=json!(action);
+            assert_eq!(interaction::run(&s,&cmd).await,json!({"ok":true}));
+        }
+        assert!(interaction::run(&s,&cmd).await["error"].is_string());
         s.st.lock().unwrap().yt_live = "other-video".into();
         let result = send(&s,&b).await;
         assert_ne!(result["youtube"], "ok");

@@ -176,6 +176,7 @@ pub fn display_settings(s: &Srv, settings: &Value) -> Value {
         if let Some(g) = copy["global"].as_object_mut() {
             g.remove("obsPass");
             g.remove("templates");
+            g.remove("botNames");
             g.remove("tplSeeded");
             g.insert("sendOn".into(), json!(crate::official::writing(s)));
             g.insert("senders".into(), crate::official::sender_status(s));
@@ -383,9 +384,12 @@ impl Srv {
         self.st.lock().unwrap().settings["global"].clone()
     }
     pub fn is_bot(&self, n: &str) -> bool {
-        let st = self.st.lock().unwrap();
         let n = n.to_lowercase();
         let n = n.trim();
+        if crate::PUBLIC_BUILD {
+            return BOTS.contains(&n.trim_start_matches('@'));
+        }
+        let st = self.st.lock().unwrap();
         let custom = vstr(st.settings["global"].get("botNames")).to_lowercase();
         BOTS.contains(&n) || custom.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).any(|s| s == n)
     }

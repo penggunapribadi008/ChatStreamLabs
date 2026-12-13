@@ -111,7 +111,9 @@ async fn run_yt(s: S, my: u64, t: YtTarget) {
                 Ok((items, cont)) => {
                     for c in items {
                         crate::official::interaction::on_chat(&s,&opts.live_id,&c);
-                        s.push(yt::chat_to_msg(&c));
+                        let mut msg = yt::chat_to_msg(&c);
+                        crate::official::interaction::remember(&s, &opts.live_id, &c, &mut msg);
+                        s.push(msg);
                     }
                     opts.continuation = cont;
                 }

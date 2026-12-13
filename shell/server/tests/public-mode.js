@@ -90,10 +90,11 @@ async function verify(upgrade) {
       events.onmessage({data:JSON.stringify({type:'init',data})});
       assert.equal(dom.window.__ready,true);
       for(const id of ['dock_preset','overlay_preset']){
-        assert.equal(page.getElementById(id).options.length,1);
+        assert.equal(page.getElementById(id).options.length,2);
         assert.equal(page.getElementById(id).value,'polos');
       }
-      assert.equal(page.querySelector('#tplMng,#tAdd,#addwin'),null);
+      assert.ok(page.getElementById('tplMng'));
+      assert.equal(page.querySelector('#tAdd,#addwin,#sbot,#botNames,.sendcard'),null);
       assert.equal(page.getElementById('conn').textContent,'Sambungkan');
       assert.ok(page.getElementById('sendOn').disabled);
       assert.equal(page.getElementById('disc').hidden,false);
@@ -110,11 +111,11 @@ async function verify(upgrade) {
       settings.global.senders.youtube={configured:true,pending:false,account:null};
       events.onmessage({data:JSON.stringify({type:'settings',data:settings})});
       assert.equal(sender.querySelector('button').disabled,false);
-      assert.match(sender.querySelector('button').textContent,/Login dengan Google/);
+      assert.match(sender.querySelector('button').textContent,/Connect/);
       settings.global.senders.youtube.profile={name:'Kanal uji',handle:'@kanaluji'};
       events.onmessage({data:JSON.stringify({type:'settings',data:settings})});
       assert.equal(page.getElementById('yt').value,'@kanaluji');
-      assert.equal(page.getElementById('ytPrivacy').open,false);
+      assert.ok(page.getElementById('youtubePermission').hidden);
       page.getElementById('yt').value='@manual';
       events.onmessage({data:JSON.stringify({type:'settings',data:settings})});
       assert.equal(page.getElementById('yt').value,'@manual');
@@ -131,7 +132,7 @@ async function verify(upgrade) {
       settings.global.senders.youtube.account = 'Kanal uji';
       events.onmessage({data:JSON.stringify({type:'settings',data:settings})});
       assert.match(sender.textContent, /Kanal uji/);
-      assert.equal(sender.querySelector('button').textContent, 'Cabut izin');
+      assert.equal(sender.querySelector('button').textContent, 'Lepas');
       events.onmessage({data:JSON.stringify({type:'settings',data:data.settings})});
       const gameInput = page.getElementById('cdmGame');
       for (const enabled of [true, false]) {
@@ -144,7 +145,7 @@ async function verify(upgrade) {
       }
       page.getElementById('yt').value='@kanaluji';
       await page.getElementById('conn').onclick();
-      await page.getElementById('op_youtube').onclick();
+      assert.equal(page.getElementById('op_youtube'),null);
       assert.equal((await (await fetch(base+'/urls')).json()).youtube,'https://www.youtube.com/@kanaluji/live');
       assert.deepEqual(errors,[]);
     } finally {

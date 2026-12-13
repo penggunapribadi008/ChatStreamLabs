@@ -53,27 +53,18 @@
       <div class="row"><span>Sambung otomatis saat aplikasi dibuka</span><input type="checkbox" id="autoConn"></div>
       <div class="btns"><button class="btn b1" id="conn">Sambungkan</button><button class="btn b2" id="disc">Putuskan</button></div></div>
     <div class="card" id="senderCard" hidden>
-      <h3>Kirim dari Chat Dock</h3>
-      <p class="hint" id="senderHelp">Untuk membaca chat saja, cukup isi username. Kamu bisa login YouTube sebelum live.</p>
-      <details open id="ytPrivacy" class="clean-disclosure"><summary>Izin Google dan penyimpanan akun</summary>
-      <p class="hint" id="youtubePermission">Izin Google untuk kirim chat juga mencakup melihat, mengedit, dan menghapus video, rating, komentar, serta teks video. CSL memakai izin ini untuk mengenali kanal dan siaranmu, mengirim chat, serta mengelola polling yang kamu pilih.</p>
-      <p class="hint" id="youtubeLoginInfo" hidden></p></details>
+      <h3>Interaksi Melalui Chat Dock</h3>
+      <span hidden id="youtubePermission">Izin Google mencakup mengedit dan menghapus video, rating, komentar serta teks video. CSL menggunakan izin ini untuk chat, polling dan moderasi.</span>
+      <span hidden id="youtubeLoginInfo"></span>
       <div class="manualrow ytIdentity" data-sender="youtube">
         <div class="ytFace"><img id="ytPhoto" alt="" referrerpolicy="no-referrer" hidden><img src="/yt.png" alt="" width="20"></div>
         <div class="ytDetails"><b id="ytName">YouTube</b><span id="ytHandle" class="hint" hidden></span></div>
         <span class="hint" role="status" aria-live="polite"></span>
-        <button aria-describedby="youtubePermission youtubeLoginInfo" class="btn b3 sm" type="button">Login dengan Google</button>
+        <button aria-describedby="youtubePermission youtubeLoginInfo" class="btn b3 sm" type="button">Connect</button>
       </div>
       <div class="manualrow" data-sender="twitch"><img src="/tw.png" alt="" width="20"><b>Twitch</b><span class="hint" role="status"></span><button class="btn b3 sm" type="button">Izinkan kirim</button></div>
     </div>
-    <div class="card sendcard"><h3 class="h3sw"><span>Kirim Chat <span class="exp">Eksperimental</span></span><label class="sw" title="Aktifkan kolom kirim chat di dock"><input type="checkbox" id="sendOn" aria-label="Aktifkan Kirim Chat"><span class="kn"></span></label></h3>
-      <p class="sendintro">Kirim pesan dari Chat Dock melalui akun platform yang terhubung di Chrome.</p>
-      <div class="row sendauto"><label for="autoOpen">Buka halaman chat otomatis di Chrome</label><input type="checkbox" id="autoOpen" checked=""></div>
-      <div class="sendaccounts"><h4>Status akun Chrome</h4><div class="stat sendstatuslist"><div class="chip2 sendstatus" data-pf="youtube"><img src="/yt.png" alt=""><span>YouTube</span><b id="ay">-</b></div><div class="chip2 sendstatus" data-pf="tiktok"><img src="/tt.png" alt=""><span>TikTok</span><b id="at">-</b></div><div class="chip2 sendstatus" data-pf="twitch"><img src="/tw.png" alt=""><span>Twitch</span><b id="aw">-</b></div><div class="chip2 sendstatus" data-pf="kick"><img src="/kick.png" alt=""><span>Kick</span><b id="ak">-</b></div><div class="hint nop" style="display:none">Aktifkan platform di atas terlebih dahulu.</div></div></div>
-      <details class="clean-disclosure sendsetup"><summary>Siapkan ekstensi Chrome</summary><div class="disclosure-body"><div class="sendstep"><div><b>1. Siapkan ekstensi</b><small>Buka folder ekstensi ChatStream Labs.</small></div><button class="btn b3 sm" id="oe">Buka folder ekstensi</button></div><div class="sendstep"><div><b>2. Pasang di Chrome</b><small>Buka chrome://extensions untuk memasang ekstensi.</small></div><button class="btn b3 sm" id="cx">Salin alamat chrome://extensions</button></div></div></details>
-      <details class="clean-disclosure sendmanual"><summary>Buka halaman chat manual</summary><div class="disclosure-body"><div class="manualrow" data-pf="youtube"><img src="/yt.png" alt=""><b>YouTube</b><div class="manualactions"><button class="btn b3 sm" id="op_youtube" title="Buka halaman YouTube">Buka</button><button class="btn b4 sm" id="cp_youtube" title="Salin alamat YouTube">Salin alamat</button></div></div><div class="manualrow" data-pf="tiktok"><img src="/tt.png" alt=""><b>TikTok</b><div class="manualactions"><button class="btn b3 sm" id="op_tiktok" title="Buka halaman TikTok">Buka</button><button class="btn b4 sm" id="cp_tiktok" title="Salin alamat TikTok">Salin alamat</button></div></div><div class="manualrow" data-pf="twitch"><img src="/tw.png" alt=""><b>Twitch</b><div class="manualactions"><button class="btn b3 sm" id="op_twitch" title="Buka halaman Twitch">Buka</button><button class="btn b4 sm" id="cp_twitch" title="Salin alamat Twitch">Salin alamat</button></div></div><div class="manualrow" data-pf="kick"><img src="/kick.png" alt=""><b>Kick</b><div class="manualactions"><button class="btn b3 sm" id="op_kick" title="Buka halaman Kick">Buka</button><button class="btn b4 sm" id="cp_kick" title="Salin alamat Kick">Salin alamat</button></div></div><div class="hint nop" style="display:none">Belum ada platform aktif.</div></div></details></div>
-    <div class="card"><h3>Nama bot tambahan</h3><input type="text" id="botNames" placeholder="Pisahkan dengan koma, mis. moobot, fossabot">
-      <div class="btns"><button class="btn b1" id="sbot">Terapkan</button></div></div>
+    <input hidden disabled type="checkbox" id="sendOn"><input hidden disabled type="checkbox" id="autoOpen">
   </div>
   <div class="pane" id="pp"><div class="pageheading"><h1>Monitor</h1></div><div class="card platform-settings"><h3>Aktivitas per platform</h3><p class="platformhint">Pilih platform untuk mengatur aktivitas chat.</p><div class="hint nop" style="display:none">Belum ada platform yang menyala.</div>
       <button class="plat" data-pf="youtube" data-pg="dock_yt"><img src="/yt.png" alt=""><span><b>YouTube</b></span><i aria-hidden="true"></i></button>
@@ -136,6 +127,11 @@
   </div>
   <div id="rbody"><div class="hint">Memuat laporan…</div></div>
 </div>
+<dialog id="stylesDialog" aria-labelledby="stylesTitle">
+  <header><h3 id="stylesTitle">Kelola gaya overlay</h3><button class="btn b4 sm" type="button" aria-label="Tutup" id="stylesClose">×</button></header>
+  <div id="styleChoices"></div>
+  <footer><button type="button" class="btn b3" id="stylesCancel">Batal</button><button type="button" class="btn b1" id="stylesChoose">Pilih gaya</button></footer>
+</dialog>
 <div id="dnModal" class="avm" hidden=""><div class="avbox"><h3 id="dnmT">Atur Browser Dock</h3>
   <label><span>Nama</span></label><input type="text" id="dnmName" placeholder="Browser Dock 1" maxlength="40" spellcheck="false">
   <label><span>URL</span></label><input type="text" id="dnmUrl" placeholder="https://..." spellcheck="false">

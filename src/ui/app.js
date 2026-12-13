@@ -21,7 +21,7 @@ const platDef=dock=>{const o={ytSc:true,ytScBg:'auto',ytScBgC:'#ffca28',ytScBgOp
   if(dock){o.ttGiftAl=true;o.ttGiftAlSz=100;o.ttGiftAlOrder='bottom';o.ttGiftAlDur=6;o.ttGiftAlMax=3;o.ttJoinMax=1;o.ttLikeTot=true;o.ttLikeHeart=true;o.ytGiftAl=true;} // v15.3.4: alert Gift (khusus Dock) = pengaturan sendiri di dalam jenis aktivitasnya, terpisah dari tampil di chat. v15.5.5: alert Like DIHAPUS; ttJoinMax = jumlah notif bergabung sekaligus (1-3, bawaan 1)
   return o;};
 const DEF={dock:{...COMMON,...platDef(true),avatar:false,max:50},overlay:{...COMMON,...platDef(false),anim:'auto',align:'left',fsName:17,fsText:17,bg:0,max:8,fade:45,viewers:false,avatar:true}};
-const PRE=[['polos','Default']];
+const PRE=[['polos','Default 1'],['classic','Default 2']];
 
 const ANI=[['none','Tanpa animasi'],['slide','Geser'],['fade','Muncul pelan'],['bounce','Memantul'],['zoom','Zoom'],['flip','Putar 3D'],['type','Mengetik'],['glitch','Glitch']];
 const ORD=[['bottom','Dari bawah (chat baru di bawah)'],['top','Dari atas (chat baru di atas)']];
@@ -38,7 +38,7 @@ function alMig(s,o){
   if(s.ttGiftAl==null&&s.ttGift!=null)o.ttGiftAl=!!s.ttGift;
   // v15.5.5: alert Like dihapus, jadi pindahan ttLike/ttLikeSide dari pengaturan lama tidak dilakukan lagi (kotak Like sekarang = notif di bawah total penonton)
   if(s.ttGiftAlDur==null&&s.ttGaDur!=null)o.ttGiftAlDur=s.ttGaDur;if(s.ttGiftAlMax==null&&s.ttGaMax!=null)o.ttGiftAlMax=s.ttGaMax;}
-const cur=v=>{const s=S[v]||{},o={...DEF[v],...s,preset:'polos'};if(v==='dock')alMig(s,o);if(s.fs!=null&&s.fsName==null&&s.fsText==null){o.fsName=s.fs;o.fsText=s.fs;}if(s.ttJoin==null&&s.joins!=null)o.ttJoin=!!s.joins;return o;};
+const cur=v=>{const s=S[v]||{},o={...DEF[v],...s,preset:s.preset==='classic'?'classic':'polos'};if(v==='dock')alMig(s,o);if(s.fs!=null&&s.fsName==null&&s.fsText==null){o.fsName=s.fs;o.fsText=s.fs;}if(s.ttJoin==null&&s.joins!=null)o.ttJoin=!!s.joins;return o;};
 const fmt=n=>n==null?'-':n.toLocaleString('id-ID');
 const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const hexA=(h,p)=>{const n=parseInt((h||'#000000').slice(1),16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+p/100+')';};
@@ -78,7 +78,7 @@ function applyUi(s){
 // warna chat yang terbaca di atas latar chat pilihan pengguna
 function chatColors(s,pid){
   const st=document.body.style;['--ctext'].forEach(k=>st.removeProperty(k));
-  if(!s.chatBg||(view==='overlay'&&pid!=='polos'))return;
+  if(!s.chatBg)return;
   const c=rgbOf(s.chatBgColor),a=s.chatBgOp/100;
   const base=(view==='dock'&&!isLocked)?(getComputedStyle(document.body).getPropertyValue('--base')||'14,18,20').split(',').map(Number):[20,20,26];
   const e=c.map((v,i)=>v*a+(base[i]||0)*(1-a)),L=(0.299*e[0]+0.587*e[1]+0.114*e[2])/255;
@@ -104,9 +104,9 @@ function applyStyle(){
   r.setProperty('--fsn',s.fsName+'px');r.setProperty('--fst',s.fsText+'px');r.setProperty('--fs',s.fsText+'px');r.setProperty('--gap',s.gap+'px');r.setProperty('--bg',s.bg/100);
   r.setProperty('--cbg',s.chatBg?hexA(s.chatBgColor,s.chatBgOp):'transparent');r.setProperty('--p5-scale',(s.fsText/17.5).toFixed(3));r.setProperty('--nr',(s.fsName/s.fsText).toFixed(3));
   const an=!s.anim||s.anim==='auto'||s.anim==='tpl'?'simple':s.anim;
-  b.className=[view,isPrev?'preview':'',isLocked?('locked'+(pinned?' pinned':'')):'',s.chatBg?'cb':'',s.order==='top'?'ot':'',(view==='overlay'&&s.align==='right')?'al-right':'','p-polos','an-'+an,(!s.anim||s.anim==='auto')?'an-auto-motion':'',booting?'noanim':'',s.viewers?'sv':'',s.time?'st':'',s.avatar?'':'na',s.botTag?'':'nobt',s.hideBots?'hb':'',s.ttLikeTot===false?'nolt':'',(view==='dock'&&filt!=='all')?'f-'+filt:'',!(S.global&&S.global.sendOn===true)?'nosend':'',(isLocked&&S.global&&S.global.lockScroll!==false)?'lkscroll':''].filter(Boolean).join(' ');
+  b.className=[view,isPrev?'preview':'',isLocked?('locked'+(pinned?' pinned':'')):'',s.chatBg?'cb':'',s.order==='top'?'ot':'',(view==='overlay'&&s.align==='right')?'al-right':'','p-'+s.preset,'an-'+an,(!s.anim||s.anim==='auto')?'an-auto-motion':'',booting?'noanim':'',s.viewers?'sv':'',s.time?'st':'',s.avatar?'':'na',s.botTag?'':'nobt',s.hideBots?'hb':'',s.ttLikeTot===false?'nolt':'',(view==='dock'&&filt!=='all')?'f-'+filt:'',!(S.global&&S.global.sendOn===true)?'nosend':'',(isLocked&&S.global&&S.global.lockScroll!==false)?'lkscroll':''].filter(Boolean).join(' ');
   if(view==='dock'&&!isLocked)applyUi(s);
-  chatColors(s,'polos');
+  chatColors(s,s.preset);
   trim();updBtn();
 }
 const isTop=()=>cur(view).order==='top';
@@ -125,9 +125,10 @@ function put(d){
       entering?.classList.remove('entering');
       entering=null;
     }
-    if(!booting && !BQ.length && visible){
+    if(!booting && visible){
       entering=d;
       d.classList.add('entering');
+      if(BQ.length)d.style.setProperty('--pace',(chatDelay(BQ.length+1)-10)+'ms');
     }
   }
   if(isTop())wrap.prepend(d);else wrap.appendChild(d);}
@@ -160,13 +161,6 @@ let ytAutofill=null;
 function renderYouTube(sender,connected){
   const profile=sender.profile, handle=profile?.handle||'';
   const input=$('yt'),photo=$('ytPhoto'),face=photo.parentElement;
-  const details=$('ytPrivacy');
-  if(details.dataset.linked!==String(!!profile)){
-    details.open=!profile;
-    details.dataset.linked=String(!!profile);
-  }
-  details.hidden=!EN.youtube&&!profile;
-  $('senderHelp').textContent=profile||!EN.youtube?'Enter di Chat Dock langsung mengirim ke semua tujuan yang tertera.':'Untuk membaca chat saja, cukup isi username. Kamu bisa login YouTube sebelum live.';
   $('ytName').title=$('ytName').textContent=profile?.name||'YouTube';
   $('ytHandle').textContent=handle;
   $('ytHandle').hidden=!handle;
@@ -191,10 +185,10 @@ function renderYouTube(sender,connected){
 function renderSenders(){
   const senders = S.global?.senders || {};
   $('senderCard').hidden = !EN.youtube && !EN.twitch && !senders.youtube?.profile;
-  $('youtubePermission').hidden = !EN.youtube&&!senders.youtube?.profile;
+
   const info=$('youtubeLoginInfo'),host=senders.youtube?.loginHost;
-  info.hidden=(!EN.youtube&&!senders.youtube?.profile)||!host;
-  info.textContent=info.hidden?'':'Token disimpan terenkripsi di Windows. Saat login dan perpanjangan akses, '+host+' memproses token melalui Cloudflare. Cabut izin untuk menghapus sesi.';
+  info.hidden=true;
+  info.textContent=!host?'':'Token disimpan terenkripsi di Windows. Saat login dan perpanjangan akses, '+host+' memproses token melalui Cloudflare. Cabut izin untuk menghapus sesi.';
   for(const row of document.querySelectorAll('[data-sender]')){
     const platform = row.dataset.sender;
     const sender = senders[platform] || {};
@@ -205,7 +199,7 @@ function renderSenders(){
     const linked = profile || sender.account || sender.pending;
     row.hidden = !EN[platform] && !linked;
     button.disabled = !linked && (!sender.configured || (!youtube && !connected));
-    button.textContent = profile || sender.account ? 'Cabut izin' : sender.pending ? 'Batalkan' : youtube ? 'Login dengan Google' : 'Izinkan kirim';
+    button.textContent = profile || sender.account ? 'Lepas' : sender.pending ? 'Batalkan' : 'Connect';
     let message = sender.notice || (connected ? 'Siap diberi izin' : 'Sambungkan live dulu');
     if(youtube && !sender.notice)message=profile ? (connected?'Memeriksa siaran…':'Akun tertaut') : 'Belum login';
     if(!sender.configured) message = sender.needsSetup?'Login Google belum disiapkan di versi ini.':'Client ID belum disetel di build ini';
@@ -247,12 +241,16 @@ const scColor=m=>(m.sc&&/^#[0-9a-f]{6}$/i.test(m.sc.color||''))?m.sc.color:'#ffc
 
 // v15.5.0: di dock (bukan overlay) lencana hanya dibuat kalau pesannya memang punya status itu. Dulu tiap pesan membawa 5 <span> tersembunyi; CSS-nya (.m.isbot .bd.bot dst.) memang hanya menampilkan yang berstatus.
 const badgesOf=m=>(m.bot?'<span class="bd bot">BOT</span>':'')+(m.mod?'<span class="bd mod">MOD</span>':'')+(m.owner?'<span class="bd own">OWNER</span>':'')+(m.vip?'<span class="bd vip">VIP</span>':'')+(m.member?'<span class="bd mem">MEMBER</span>':'');
-const platformMark={"youtube":"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M22 8a3 3 0 0 0-2-2.2C18.2 5.3 12 5.3 12 5.3s-6.2 0-8 .5A3 3 0 0 0 2 8a22 22 0 0 0 0 8 3 3 0 0 0 2 2.2c1.8.5 8 .5 8 .5s6.2 0 8-.5A3 3 0 0 0 22 16a22 22 0 0 0 0-8Z\"/><path d=\"m10 9 5 3-5 3z\" fill=\"#fff\"/></svg>","tiktok":"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M14 2h3c.2 2.5 1.6 4.1 4 4.4v3.2a8 8 0 0 1-4-1.3v7.4a6 6 0 1 1-6-6h1v3.3a2.9 2.9 0 1 0 2 2.7z\"/></svg>","twitch":"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M4 2h18v13l-5 5h-4l-3 3H7v-3H3V5z\"/><path d=\"M6 4v12h4v3l3-3h4l3-3V4z\" fill=\"#fff\"/><path d=\"M11 7h2v5h-2zm5 0h2v5h-2z\"/></svg>","kick":"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M3 3h7v6h2V6h3V3h6v6h-3v3h-3v3h3v3h3v3h-7v-3h-2v-3h-2v6H3z\"/></svg>"};
+const platformMark={"youtube":'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="1" y="4.5" width="22" height="15" rx="4"/><path d="M10 8.5v7l6-3.5z" fill="#ff0033"/></svg>',"tiktok":"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M14 2h3c.2 2.5 1.6 4.1 4 4.4v3.2a8 8 0 0 1-4-1.3v7.4a6 6 0 1 1-6-6h1v3.3a2.9 2.9 0 1 0 2 2.7z\"/></svg>","twitch":"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M4 2h18v13l-5 5h-4l-3 3H7v-3H3V5z\"/><path d=\"M6 4v12h4v3l3-3h4l3-3V4z\" fill=\"#fff\"/><path d=\"M11 7h2v5h-2zm5 0h2v5h-2z\"/></svg>","kick":"<svg viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M3 3h7v6h2V6h3V3h6v6h-3v3h-3v3h3v3h3v3h-7v-3h-2v-3h-2v6H3z\"/></svg>"};
 function buildStd(m,src,pf){
   const d=document.createElement('div');d.className='m msg '+pf+' '+PC[pf]+FLAGS(m);d.dataset.platform=PN[pf];
   d.innerHTML='<span class="pl logo" aria-hidden="true">'+platformMark[PN[pf]]+'</span><div class="av avatar"></div><div class="body"><div class="hd head"><span class="tag"><b class="nm name"></b></span><span class="tm time"></span><span class="amt"></span>'+badgesOf(m)+'</div><div class="tx text message"><span></span></div></div>';
   const nmEl=d.querySelector('.nm');
-  nmEl.textContent=m.name||'';
+  nmEl.textContent=view==='dock'?(m.name||'').replace(/^@/,''):m.name||'';
+  if(m.ytRef&&m.p==='youtube'){
+    d.dataset.ytRef=m.ytRef;
+    if(view==='dock'){d._chat=m;nmEl.title='Klik kanan untuk tindakan chat';}
+  }
   fillText(d.querySelector('.tx>span'),m);d.querySelector('.tm').textContent=hhmm(m.t);
   if(m.sc){d.style.setProperty('--sc',scColor(m));d.querySelector('.amt').textContent=m.sc.amount;}
   const av=d.querySelector('.av');if(m.avatar)av.style.backgroundImage='url("'+m.avatar.replace(/"/g,'')+'")';else av.textContent=(m.name||'?')[0].toUpperCase();
@@ -294,7 +292,7 @@ function actEl(m,s){
   if(m.kind==='gift'&&m.img&&/^https?:\/\//i.test(m.img)){const im=document.createElement('img');im.alt='';im.referrerPolicy='no-referrer'; // v15.3.3: ikon = gambar gift yang dikirim penonton (bukan kado umum); gambar gagal dimuat -> kado cadangan
     gImgLoad(im,m.img,()=>im.replaceWith(document.createTextNode(ICON.gift))); // v1.0.4: format lain (webp / png) dicoba dulu sebelum kado cadangan
     ai.appendChild(im);}else if(m.kind==='share')ai.innerHTML=PLANE;else ai.textContent=ICON[m.kind]||'\u2022';
-  d.querySelector('b').textContent=who;d.querySelector('.at>span').textContent=what;
+  d.querySelector('b').textContent=view==='dock'?who.replace(/^@/,''):who;d.querySelector('.at>span').textContent=what;
   return d;}
 // gaya Super Chat / Bits / Kicks & member (berlaku penuh di gaya Default; gaya buatan sendiri mengikuti variabel --sc)
 function styleMsg(d,m,s){
@@ -401,20 +399,37 @@ function addAct(m,re,s,stick){
   if(s.fade>0&&!isPrev&&!m.sample&&!re)setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),450);},s.fade*1000);}
 // v15.5.0: pesan dock yang datang berdekatan ditampung lalu digambar sekali per frame (requestAnimationFrame; cadangan timer 100 ms kalau halaman tidak digambar).
 //   Dulu tiap pesan memaksa 2 kali hitung ulang tata letak (atLatest + toLatest); riwayat 300 pesan saat dibuka = 600 kali. Sekarang satu kali per frame.
-// v15.5.5 (chat ramai + gembok / geser jangan ngelag): satu frame menggambar paling banyak FRAME_MAX pesan (sisanya frame berikutnya, urutan tetap); antrean yang lebih panjang dari
-//   jumlah chat tersimpan (setelan "max") dipotong dari yang tertua karena toh akan dibuang trim(). flushB(true) = gambar SEMUA sekarang (dipakai saat memuat riwayat sebelum halaman melapor siap).
-//   window.__pause(true) dipanggil main.js selama jendela digeser: tidak menggambar apa pun (pesan tetap ditampung), lalu menyusul begitu dilepas; pengaman otomatis 30 dtk.
-const BQ=[],FRAME_MAX=40;let bT=0,bR=0,bPause=false,bPauseT=0;
-function flushB(all){cancelAnimationFrame(bR);clearTimeout(bT);bT=bR=0;if(!BQ.length||(bPause&&all!==true))return;
-  const mx=cur(view).max>0?cur(view).max:300;if(BQ.length>mx)BQ.splice(0,BQ.length-mx);
-  const q=all===true?BQ.splice(0):BQ.splice(0,FRAME_MAX),B={stick:atLatest()};
-  for(const [m,re] of q)add(m,re,B);
-  if(B.stick)toLatest();
-  if(BQ.length&&!bPause){bR=requestAnimationFrame(flushB);bT=setTimeout(flushB,100);}}
+// Render history immediately. Pace live messages independently of transport batches.
+const BQ=[];let bT=0,bR=0,bPause=false,bPauseT=0,flow=null;
+function chatDelay(count){return Math.max(95,Math.round(440/(1+count/10)));}
+function flushB(all){
+  cancelAnimationFrame(bR);clearTimeout(bT);bT=bR=0;
+  if(!BQ.length||(bPause&&all!==true))return;
+  const instant=all===true, B={stick:atLatest()},top=isTop();
+  const anchor=!instant&&B.stick&&(top?wrap.firstElementChild:wrap.lastElementChild);
+  const old=anchor?(top?anchor.offsetTop:anchor.offsetTop+anchor.offsetHeight)-list.scrollTop:0;
+  const s=cur(view);
+  const delay=chatDelay(BQ.length);
+  do{
+    const [m,re]=BQ.shift();add(m,re,B);
+  }while(instant&&BQ.length);
+  if(B.stick){
+    toLatest();
+    if(anchor&&anchor.isConnected&&s.anim!=='none'&&typeof wrap.animate==='function'){
+      const next=(top?anchor.offsetTop:anchor.offsetTop+anchor.offsetHeight)-list.scrollTop;
+      const dy=old-next;
+      if(dy&&Math.abs(dy)<list.clientHeight){
+        flow?.cancel();
+        flow=wrap.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:Math.min(170,delay-12),easing:'ease-out'});
+      }
+    }
+  }
+  if(!instant||BQ.length)bT=setTimeout(flushB,delay);
+}
 window.__pause=on=>{bPause=!!on;clearTimeout(bPauseT);if(bPause)bPauseT=setTimeout(()=>window.__pause(false),30000);else flushB();};
 function add(m,re,B){
   if(EN[m.p]===false)return;
-  if(!B&&view==='dock'&&!isPrev){BQ.push([m,re]);if(!bT&&!bPause){bR=requestAnimationFrame(flushB);bT=setTimeout(flushB,100);}return;}
+  if(!B&&view==='dock'&&!isPrev){if(BQ.length>=300)BQ.shift();BQ.push([m,re]);if(!bT&&!bPause){bR=requestAnimationFrame(flushB);bT=setTimeout(flushB,100);}return;}
   const s=cur(view),stick=B?B.stick:(view!=='dock'||atLatest());
   if(m.kind)return addAct(m,re,s,stick&&!B);
   if(m.sticker){if(!s.ytSticker)return;}else if(m.sc&&!s[SCK[m.p]||'ytSc'])return;
@@ -474,7 +489,7 @@ const live=!isAdmin&&(view==='dock'||isPrev)&&!isStatic;
 function doCmd(n){
   if(n==='up')list.scrollBy({top:-list.clientHeight*.8,behavior:'smooth'});
   else if(n==='down')list.scrollBy({top:list.clientHeight*.8,behavior:'smooth'});
-  else if(n==='clear'){[...wrap.children].forEach(x=>x.remove());updBtn();}
+  else if(n==='clear'){BQ.length=0;flow?.cancel();window.dispatchEvent(new Event('clearDock'));[...wrap.children].forEach(x=>x.remove());updBtn();}
   else if(n==='filter'){const o=['all',...PF4.filter(p=>EN[p])];setFilt(o[(o.indexOf(filt)+1)%o.length]);}
   else if(n==='alertgift'){ // v15.3.4: hotkey alert on/off; yang disimpan = pengaturan tersimpan (bukan draf yang sedang diedit di Dashboard)
     const k='ttGiftAl',keep=S;S=saved;let c;try{c=cur('dock');}finally{S=keep;}
@@ -496,9 +511,9 @@ if(isStatic){
   if(isPrev)applyStyle();
   const es=new EventSource('/events');
   es.onmessage=e=>{const {type,data}=JSON.parse(e.data);
-    if(type==='init'){S=data.settings;S.global=S.global||{};saved=copy(S);conf=data.cfg;setEN(conf.enabled);viewers=data.viewers||{};likes=data.likes||{};showSt(data.status);
+    if(type==='init'){BQ.length=0;wrap.replaceChildren();S=data.settings;S.global=S.global||{};saved=copy(S);conf=data.cfg;setEN(conf.enabled);viewers=data.viewers||{};likes=data.likes||{};showSt(data.status);
       if(isSet){initSettings();bootDone();return;}
-      fltBuild();applyStyle();showViewers();since=data.since==null?null:data.since;showSince();
+      fltBuild();applyStyle();showViewers();window.dispatchEvent(new CustomEvent('cslLevel',{detail:data.level}));since=data.since==null?null:data.since;showSince();
       if(isPrev){samples(true);bootDone();return;}
       const s=cur(view),lim=Date.now()-(s.fade>0?s.fade*1000:1e12);
       data.history.filter(m=>m.t>lim).slice(-(view==='overlay'?s.max:Math.min(300,s.max>0?s.max:300))).forEach(m=>add(m));if(view==='dock'){flushB(true);toLatest();}bootDone();} // v15.5.5: riwayat digambar SEBELUM bootDone (jendela lama baru diganti kalau halaman baru melapor siap, jadi kerja berat tidak lagi jatuh tepat di momen pergantian) dan tidak lebih dari jumlah chat tersimpan
@@ -508,7 +523,7 @@ if(isStatic){
       }
     else if(type==='draftclear'){if(live){S=copy(saved);document.querySelectorAll('.sample').forEach(x=>x.remove());applyStyle();if(isPrev)resample();}}
     else if(type==='cmd'){if(!isAdmin&&!isPrev){if(view==='dock')doCmd(data.name);else if(data.name==='clear')doCmd('clear');}}
-    else if(type==='status')showSt(data);
+    else if(type==='status'){showSt(data);if(data.youtube!=='terhubung')window.dispatchEvent(new Event('youtubeOffline'));}
     else if(type==='cfg'){
       if(data.youtube&&isSet){conf.youtube=data.youtube;$('yt').value=data.youtube;renderSenders();}
       conf.enabled=data.enabled;setEN(data.enabled);applyEnabled();}
@@ -516,6 +531,20 @@ if(isStatic){
     else if(type==='likes'){if(!isAdmin){const pv=likes.tiktok;likes=data||{};showLikes();likeFx(pv,likes.tiktok);}}
     else if(type==='since'){since=data&&data.since!=null?data.since:null;showSince();}
     else if(type==='viewers'){if(!isAdmin){viewers=data;showViewers();}else if(isDash){viewers=data;dashRender();}}
+    else if(type==='ytDeleted'){
+      for(let i=BQ.length-1;i>=0;i--)if(BQ[i][0].ytRef===data.key)BQ.splice(i,1);
+      for(const el of wrap.querySelectorAll('[data-yt-ref]'))if(el.dataset.ytRef===data.key)el.remove();
+      window.dispatchEvent(new CustomEvent('ytDeleted',{detail:data.key}));
+    }
+    else if(type==='ytRole'){
+      const refs=new Set(data.refs);
+      for(const [m] of BQ)if(refs.has(m.ytRef))m.mod=data.moderator;
+      for(const el of wrap.querySelectorAll('[data-yt-ref]'))if(refs.has(el.dataset.ytRef)){
+        if(el._chat)el._chat.mod=data.moderator;
+        el.classList.toggle('ismod',data.moderator);
+        if(data.moderator&&!el.querySelector('.bd.mod')&&cur(view).ytModBadge!==false)el.querySelector('.hd').insertAdjacentHTML('beforeend',badgesOf({mod:true}));
+      }
+    }
     else if(type==='cslLevel')window.dispatchEvent(new CustomEvent('cslLevel',{detail:data}));
     else if(type==='msg'){if(!isAdmin&&!isPrev&&(!data.target||data.target===view))add(data);}
     if(view==='dock'&&(type==='init'||type==='settings'||type==='status'||type==='cfg'))window.dispatchEvent(new Event('cslInteractionSync'));
@@ -529,9 +558,16 @@ if(isLocked&&!isAdmin){
   let st=null,lastSg='';
   const add=(rs,e,pad)=>{const r=e.getBoundingClientRect();if(r.width>0&&r.height>0)rs.push({x:r.left-pad,y:r.top-pad,width:r.width+pad*2,height:r.height+pad*2});};
   const send=()=>{const rs=[],cl=document.body.classList,ks=cl.contains('lkscroll'),hk=cl.contains('lkhook');
-    document.querySelectorAll('#cbar .cbb,#cbar #msg,#ixMini,#ixPanel').forEach(e=>add(rs,e,3)); // elemen yang disembunyikan (display:none) berukuran 0 dan dilewati
+    document.querySelectorAll('#cbar .cbb,#cbar #msg,#ixMini,#ixPanel,#ytMenu,#dockPin button').forEach(e=>add(rs,e,3)); // elemen yang disembunyikan (display:none) berukuran 0 dan dilewati
+    if(pinned&&$('ixPanel').hidden){
+      const bounds=list.getBoundingClientRect();
+      for(const e of wrap.querySelectorAll('.y .nm')){
+        const a=e.getBoundingClientRect();
+        if(a.bottom>bounds.top&&a.top<bounds.bottom)add(rs,e,1);
+      }
+    }
     let ls=null;
-    if(ks&&$('ixPanel').hidden){
+    if(ks&&$('ixPanel').hidden&&$('ytMenu')?.hidden!==false){
       const tb=$('tobottom');if(tb.style.display!=='none')add(rs,tb,4);
       if(!hk)add(rs,$('lkstrip'),0);
       if(list.scrollHeight>list.clientHeight+1){const r=list.getBoundingClientRect();if(r.width>0&&r.height>0)ls={x:r.left,y:r.top,width:r.width,height:r.height};} // area yang ditelan hook roda: hanya kalau chat memang bisa di-scroll
@@ -540,7 +576,7 @@ if(isLocked&&!isAdmin){
   const q=()=>{if(st)return;st=setTimeout(()=>{st=null;send();},120);};
   window.__rqf=()=>{lastSg='';q();}; // v15.6.1: paksa kirim ulang area klik (dipanggil __pin; main.js butuh daftar yang segar begitu jendela di-pin lagi)
   window.__rq=q; // dipanggil saat bilah kontrol berubah (kolom ketik / filter dibuka atau ditutup)
-  const qs=()=>{if(document.body.classList.contains('lkscroll'))q();}; // perubahan isi chat hanya memengaruhi area klik di mode scroll
+  const qs=()=>{if(pinned||document.body.classList.contains('lkscroll'))q();}; // perubahan isi chat hanya memengaruhi area klik di mode scroll
   window.__lkHook=on=>{document.body.classList.toggle('lkhook',!!on);q();}; // dipanggil main.js: hook roda mouse global aktif/mati
   window.__lkWheel=d=>{if(document.body.classList.contains('lkscroll'))list.scrollTop-=d/120*90;}; // roda mouse dari hook: positif = ke atas
   new MutationObserver(qs).observe($('msgs'),{childList:true}); // cukup anak langsung
@@ -618,7 +654,7 @@ const PKEYS={},PITEMS=[];['tt','tw','kk','yt'].forEach(p=>{PKEYS[p]=PLAT[p].flat
 const items=v=>[...FIELDS[v].flatMap(g=>g[1]),...PITEMS];
 function ctlHtml(v,it){const [ty,k,l,a,b,u]=it,id=v+'_'+k;
   if(ty==='sel'){const opts='<select id="'+id+'">'+a.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select>';
-    return '<label><span>'+l+'</span></label>'+opts;}
+    return '<label><span>'+l+'</span></label>'+(id==='overlay_preset'?'<div class="selrow">'+opts+'<button type="button" class="btn b3 sm" id="tplMng">Kelola</button></div>':opts);}
   if(ty==='chk')return '<div class="row"><label for="'+id+'">'+(v==='dock'&&a?a:l)+'</label><input type="checkbox" id="'+id+'"></div>';
   if(ty==='col')return '<div class="row"><span>'+l+'</span><input type="color" id="'+id+'" style="width:44px;height:28px;padding:0;border:0;background:none"></div>';
   return '<label><span>'+l+'</span><b id="'+v+'_v_'+k+'"></b></label><input type="range" id="'+id+'" min="'+a+'" max="'+b+'">';}
@@ -660,7 +696,7 @@ function pvAll(v){const s=collect(v);document.querySelectorAll('.pv[data-v="'+v+
 function lbl(v,it){const e=$(v+'_'+it[1]),el=$(v+'_v_'+it[1]);if(!e)return;if(el)el.textContent=e.value+(it[5]?' '+it[5]:'');e.style.setProperty('--pct',((e.value-e.min)/(e.max-e.min)*100)+'%');}
 function fill(v,src){const s=src||cur(v);
   items(v).forEach(it=>{const e=$(v+'_'+it[1]);if(!e)return;if(it[0]==='chk')e.checked=!!s[it[1]];else e.value=s[it[1]];if(it[0]==='sl')lbl(v,it);});syncDeps(v);pvAll(v);}
-function fillGlobal(){const g=S.global||{};$('sendOn').checked=g.sendOn===true;$('autoOpen').checked=g.autoOpen!==false;$('autoConn').checked=g.autoConn===true;$('obsW').value=g.obsW||500;$('obsH').value=g.obsH||900;$('obsPass').value=g.obsPass||'';$('botNames').value=g.botNames||'';}
+function fillGlobal(){const g=S.global||{};$('sendOn').checked=g.sendOn===true;$('autoOpen').checked=g.autoOpen!==false;$('autoConn').checked=g.autoConn===true;$('obsW').value=g.obsW||500;$('obsH').value=g.obsH||900;$('obsPass').value=g.obsPass||'';}
 function collect(v){const o={};items(v).forEach(it=>{const e=$(v+'_'+it[1]);if(!e)return;o[it[1]]=it[0]==='chk'?e.checked:(it[0]==='sl'?+e.value:e.value);});return o;}
 let dt=null;
 function draftChange(v){items(v).filter(i=>i[0]==='sl').forEach(i=>lbl(v,i));syncDeps(v);pvAll(v);if(v==='dock')applyUi(collect('dock'));if(isDash)pvSend();clearTimeout(dt);dt=setTimeout(()=>post('/draft',{view:v,values:collect(v)}),40);}
@@ -689,7 +725,7 @@ const GKEYS={p:[], // v1.1.8: kotak "Jendela" di Monitor dihapus (pengaturannya 
 const GGRP={o:'Sambungkan ke OBS'},SEC_NAME={k:'Koneksi',p:'Monitor',o:'Overlay',h:'Hotkey'},PP={tt:'TikTok',tw:'Twitch',kk:'Kick',yt:'YouTube'};
 const gval=k=>{const e=$(k);return e?(e.type==='checkbox'?e.checked:e.value):'';};
 function snap(v){BASE[v]=collect(v);BASE.g=BASE.g||{};GKEYS[v==='dock'?'p':'o'].forEach(([k])=>{BASE.g[k]=gval(k);});}
-function snapAll(){snap('dock');snap('overlay');BASE.g.botNames=gval('botNames');BASE.hk={...hk};}
+function snapAll(){snap('dock');snap('overlay');BASE.hk={...hk};}
 // nama + jalur label tiap pengaturan, dibaca dari DSL yang sama dengan yang membangun halamannya (jadi pengaturan baru otomatis ikut)
 const plain=x=>String(x==null?'':x).replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();
 const chkText=(v,it)=>plain(v==='dock'&&it[3]?it[3]:it[2]);
@@ -724,7 +760,6 @@ function pendingChanges(sec){
   if(sec==='p')return viewDiffs('dock');
   if(sec==='o')return viewDiffs('overlay');
   if(sec==='h')return hkKeys().filter(a=>(hk[a]||'')!==((BASE.hk||{})[a]||'')).map(a=>({g:'Hotkey',trail:[],label:hkLabel(a),from:{t:BASE.hk[a]?showHk(BASE.hk[a]):'Kosong'},to:{t:hk[a]?showHk(hk[a]):'Kosong'}}));
-  if(sec==='k'){const n=gval('botNames'),was=String(BASE.g.botNames||''),sh=x=>x.trim()?(x.length>40?x.slice(0,40)+'\u2026':x):'Kosong';return n.trim()!==was.trim()?[{g:'Nama bot tambahan',trail:[],label:'Nama bot tambahan',from:{t:sh(was)},to:{t:sh(n)}}]:[];}
   return [];}
 // Terapkan (dipakai tombol Terapkan di tiap halaman DAN dialog konfirmasi)
 async function applyView(v){await post('/settings',{view:v,values:collect(v)});
@@ -735,8 +770,7 @@ async function applyHk(){hkPrune();const dups=Object.keys(hk).filter(a=>hk[a]&&O
   if(dups.length){dups.forEach(a=>hkErr[a]='Kombinasi ini dipakai lebih dari satu aksi');hkRender();return false;}
   const r=await(await post('/hotkeys',{hotkeys:hk})).json();hkErr={};Object.keys(r).forEach(a=>{if(r[a]===false)hkErr[a]='Tidak bisa dipakai (sudah dipakai program lain)';});hkRender();
   BASE.hk={...hk};return !Object.keys(r).some(a=>r[a]===false);}
-async function applyBot(){await post('/settings',{view:'global',values:{botNames:$('botNames').value}});BASE.g.botNames=$('botNames').value;return true;}
-const applySec=sec=>sec==='p'?applyView('dock'):sec==='o'?applyView('overlay'):sec==='h'?applyHk():sec==='k'?applyBot():Promise.resolve(true);
+const applySec=sec=>sec==='p'?applyView('dock'):sec==='o'?applyView('overlay'):sec==='h'?applyHk():Promise.resolve(true);
 // Buang: kotak dikembalikan ke patokan, draf di dock/overlay yang sedang tampil dibatalkan
 function discardSec(sec){
   if(sec==='p'||sec==='o'){const v=sec==='p'?'dock':'overlay';fill(v,BASE[v]);
@@ -746,7 +780,7 @@ function discardSec(sec){
     ['dock','overlay'].filter(w=>w!==v&&viewDiffs(w).length).forEach(w=>post('/draft',{view:w,values:collect(w)}).catch(()=>{}));
     if(isDash)pvSend();}
   else if(sec==='h'){hk={...BASE.hk};hkErr={};hkRender();}
-  else if(sec==='k'){$('botNames').value=BASE.g.botNames||'';}}
+}
 let cfNext=null,cfSec='',cfBusy=false;
 function goTab(t){if(t===curTab){setTab(t);return;}const ch=pendingChanges(curTab);if(!ch.length){setTab(t);return;}cfOpen(curTab,t,ch);}
 function cfOpen(sec,next,ch){cfSec=sec;cfNext=next;cfBusy=false;
@@ -820,6 +854,31 @@ function hkRender(){const box=$('hkl');box.innerHTML='';hkSig=hkSigOf();
   L.forEach(d=>card(d.name||d.id,HK_DOCK.map(([a,t])=>[hkDockKey(d.id,a),t])));}
 const openC=async(w,id)=>{const r=await(await post('/open',{what:w,id})).json();if(r.error)alert(r.error);};
 if(isSet){
+const styles=$('stylesDialog'),choices=$('styleChoices');
+let chosenStyle;
+$('tplMng').onclick=()=>{
+  const val=$('overlay_preset').value;
+  choices.replaceChildren();
+  const select=id=>{
+    chosenStyle=id;
+    for(const btn of choices.children)btn.setAttribute('aria-pressed',String(btn.dataset.id===id));
+  };
+  for(const [id,name] of PRE){
+    const b=document.createElement('button');b.type='button';b.dataset.id=id;
+    b.innerHTML='<strong>'+name+'</strong><span class="styleDemo p-'+id+'"></span>';
+    const box=b.lastChild;
+    for(const [p,n,t] of [['youtube','Dian','Halo semuanya!'],['tiktok','Rizky','Semangat terus!']]){
+      box.appendChild(buildStd({p,name:n,text:t,t:Date.now()},PL[p],PK[p]));
+    }
+    b.onclick=()=>select(id);
+    choices.appendChild(b);
+  }
+  select(val);styles.showModal();
+};
+$('stylesCancel').onclick=$('stylesClose').onclick=()=>styles.close();
+$('stylesChoose').onclick=()=>{
+  const sel=$('overlay_preset');sel.value=chosenStyle;sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));styles.close();
+};
 $('hkdef').onclick=()=>{hk={...HK_DEF};hkErr={};hkRender();};
 $('hkapply').onclick=applyHk;
 if(publicChat){
@@ -842,19 +901,6 @@ if(publicChat){
       }
     };
   }
-  const card=$('sendOn').closest('.card');
-  for(const item of card.children) item.hidden=true;
-  const heading=card.querySelector('h3');
-  heading.hidden=false;
-  heading.firstElementChild.textContent='Buka chat di browser';
-  heading.querySelector('label').hidden=true;
-  const manual=card.querySelector('.sendmanual');
-  manual.hidden=false;
-  manual.open=true;
-  manual.querySelector('summary').textContent='Halaman resmi platform';
-  const hint=document.createElement('p');
-  hint.textContent='Baca dan kirim langsung di halaman platform. Jika ekstensi pengirim lama masih terpasang, nonaktifkan di Chrome lalu muat ulang tab live.';
-  card.insertBefore(hint,manual);
   for(const id of ['autoConn','autoOpen','sendOn']) $(id).disabled=true;
   $('autoConn').closest('.row').hidden=true;
   const title=$('pk').querySelector('.pageheading h1');
@@ -873,13 +919,6 @@ if(isDash){const ub=$('sbupd'),t0=ub.textContent;let ut=null;
     ub.disabled=false;if(st==='installing')return;
     setU({none:'Sudah terbaru',error:'Gagal memeriksa',dev:'Mode pengembang',busy:'Sedang mengecek'}[st]||t0);};
 }
-$('sbot').onclick=applyBot;
-
-$('oe').onclick=()=>openC('ext');
-$('cx').onclick=()=>{copyText('chrome://extensions');$('cx').textContent='Disalin';setTimeout(()=>$('cx').textContent='Salin alamat chrome://extensions',1500);};
-PF4.forEach(p=>{$('op_'+p).onclick=()=>openC(p);
-  const b=$('cp_'+p),t0=b.textContent;
-  b.onclick=async()=>{const u=(await(await fetch('/urls')).json())[p];if(!u)return alert('Isi username '+PNAME[p]+' dulu di bagian Sambungkan live.');copyText(u);b.textContent='Disalin';setTimeout(()=>b.textContent=t0,1500);};});
 // switch platform: nyala = tersambung + muncul di pengaturan/pratinjau/header/kirim chat; mati = putus dan disembunyikan
 const UINP={youtube:'yt',tiktok:'tk',twitch:'twu',kick:'kku'};
 PF4.forEach(p=>{const sw=$('en_'+p);sw.onchange=async()=>{const on=sw.checked;sw.disabled=true;EN[p]=on;syncPlats();

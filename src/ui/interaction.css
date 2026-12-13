@@ -69,3 +69,44 @@
  #ixPanel .ixQuestion{margin:8px 0}
  #ixPanel .ixResult{margin:8px 0}
 }
+
+/* Dock moderation, pinned chat and live challenge */
+#ytMenu,#dockPin,#levelOverlay,#stylesDialog{color:#f3f4f7;background:#191a1f;border:1px solid #393a44;font:13px/1.45 var(--font-ui);border-radius:12px}
+#ytMenu[hidden],#dockPin[hidden],#levelOverlay[hidden]{display:none!important}
+#ytMenu{position:fixed;z-index:190;width:min(254px,calc(100vw - 14px));padding:6px;max-height:calc(100vh - 14px);overflow:auto;box-shadow:0 10px 32px #0007;overflow-wrap:anywhere}
+#ytMenu strong{display:block;padding:8px 10px;color:#ff858c;font-weight:650}
+#ytMenu hr{border:0;border-top:1px solid #34353b;margin:4px}
+#ytMenu button,#dockPin button{background:none;cursor:pointer;color:inherit;font:inherit;padding:8px 10px;border-radius:7px;display:block;text-align:left;width:100%;border:0}
+#ytMenu button:hover,#dockPin button:hover{background:#303138}
+#ytMenu [data-op=hide],#ytMenu [data-op=delete]{color:#ff9199}
+#ytMenu p,#ytMenu blockquote{margin:6px 10px 12px;color:#ced0d7}
+#ytMenu blockquote{border-left:2px solid #ff626a;padding-left:8px;max-height:64px;overflow:auto}
+#ytMenu select{margin:0 8px 8px;padding:7px;width:calc(100% - 16px);background:#101113;color:#fff;border:1px solid #393a44;border-radius:6px}
+#ytMenu footer,#stylesDialog footer{display:flex;justify-content:flex-end;gap:8px}
+#ytMenu footer button{width:auto;text-align:center;font-weight:600}
+#ytMenu button[data-op=confirm]{background:#df3348;color:white}
+#dockPin,#levelOverlay{display:flex;gap:10px;align-items:center;flex:none;margin:6px 12px;padding:9px 12px;border-left:3px solid #ff606b}
+#dockPin div{flex:1;min-width:0;overflow-wrap:anywhere}
+#dockPin span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#dockPin b,#levelOverlay strong{color:#ff858c}
+#dockPin button{width:auto;padding:3px 9px;font-size:18px}
+#levelOverlay{flex-wrap:wrap;gap:4px 10px;margin:10px 16px;max-width:420px;background:#191a1ff5}
+#levelOverlay span{color:#c7c8d0}#levelOverlay b{margin-left:auto}
+#levelOverlay progress{width:100%;height:5px;appearance:none}
+#levelOverlay progress::-webkit-progress-bar{background:#383940;border-radius:6px;overflow:hidden}
+#levelOverlay progress::-webkit-progress-value{background:#f35d60;transition:width .25s}
+#stylesDialog{padding:20px;width:min(610px,93vw);margin:auto;box-shadow:0 16px 60px #0007}
+#stylesDialog::backdrop{background:#060709a8}
+#stylesDialog header{display:flex;align-items:center;justify-content:space-between}
+#stylesDialog h3{font-size:17px;margin:0}
+#stylesClose{font-size:19px}
+#styleChoices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 20px}
+#styleChoices button{color:#edeef1;border:1px solid #383940;background:#24252a;overflow:hidden;border-radius:9px;text-align:left;padding:0;cursor:pointer;font:inherit}
+#styleChoices button:hover{border-color:#85868c}
+#styleChoices button[aria-pressed=true]{border-color:#f35d60;box-shadow:0 0 0 1px #f35d60}
+#styleChoices strong{display:block;padding:10px 12px}
+#styleChoices [aria-pressed=true] strong::after{content:"✓";float:right;color:#ff737b}
+.styleDemo{display:flex;flex-direction:column;justify-content:center;gap:12px;background:#101114;height:148px;padding:14px;--fsn:14px;--fst:14px;--yc:#ff8f8a;--tcl:#6fe3ee}
+.styleDemo .m{font-size:14px;color:#fff}
+.styleDemo .tm,.styleDemo .av{display:none}
+#pk #senderCard .ytIdentity{margin-top:0;padding-top:0;border-top:0}
