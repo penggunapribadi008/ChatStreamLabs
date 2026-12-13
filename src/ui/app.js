@@ -160,7 +160,7 @@ function renderSenders(){
     button.disabled = !linked && (!sender.configured || !connected);
     button.textContent = sender.account ? 'Cabut izin' : sender.pending ? 'Batalkan' : 'Izinkan kirim';
     let message = sender.notice || (connected ? 'Siap diberi izin' : 'Sambungkan live dulu');
-    if(!sender.configured) message = sender.needsSetup?'Login Google belum disiapkan di build ini. Untuk uji lokal, buka CSL lewat Uji-YouTube.cmd.':'Client ID belum disetel di build ini';
+    if(!sender.configured) message = sender.needsSetup?'Login Google belum disiapkan. Untuk uji lokal, atur ChatStreamLabs.YouTube di Credential Manager lalu buka ulang CSL.':'Client ID belum disetel di build ini';
     if(sender.pending) message = 'Menunggu izin di browser';
     if(sender.account) message = 'Pengirim · ' + sender.account;
     row.querySelector('[role=status]').textContent = message;

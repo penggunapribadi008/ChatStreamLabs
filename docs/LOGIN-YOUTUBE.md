@@ -4,7 +4,18 @@
 
 Uji dengan akun cadangan di Google Auth Platform, Audience, Testing. Siapkan YouTube Data API v3, klien OAuth Desktop dan akun di Test users. Gunakan klien yang berhasil saat pengujian lokal dan secret aktif yang belum pernah dibagikan. Verifikasi Google dan audit keamanan layanan masih diperlukan sebelum distribusi umum.
 
-## Persiapan satu kali oleh pemilik aplikasi
+## Uji pribadi di Windows tanpa CMD
+
+Untuk pemilik aplikasi saja, gunakan build dengan CSL_GOOGLE_CLIENT_ID terisi dan CSL_YOUTUBE_OAUTH_HOST kosong. Tidak ada secret yang perlu dimasukkan ke GitHub.
+
+1. Tutup CSL termasuk dari tray. Buka Control Panel → Credential Manager → Windows Credentials → Add a generic credential.
+2. Isi Internet or network address dengan ChatStreamLabs.YouTube. Isi User name dengan Client ID lengkap dari Google Auth Platform → Clients → ChatStream Labs Desktop. Isi Password dengan Client Secret aktif milik klien yang sama. Jangan masukkan sandi akun Google.
+3. Simpan, buka CSL dari ikon biasa, sambungkan live milikmu dan klik Izinkan kirim. Jika tombol masih mati, periksa nama entri, kecocokan Client ID dengan build, dan secret. Tutup aplikasi sepenuhnya setelah mengubah entri.
+4. Untuk berhenti menggunakan konfigurasi ini, cabut izin di CSL, keluar dari tray dan hapus entri di Credential Manager.
+
+Hanya gunakan pada akun Windows tepercaya. Aplikasi lain yang berjalan sebagai pengguna Windows yang sama dapat mengakses kredensial generik. Peluncur uji lama tetap didukung dan didahulukan jika dipakai. Build dengan host Cloudflare mengabaikan kedua sumber lokal. Login Google tetap diperlukan per sesi. Jangan bagikan secret kepada pengguna umum.
+
+## Persiapan satu kali oleh pemilik aplikasi untuk build publik
 
 1. Masuk ke [Cloudflare](https://dash.cloudflare.com/), aktifkan autentikasi dua langkah dan buka Workers & Pages. Buat Worker bernama csl-youtube-login. Gunakan contoh Hello World bila diminta. Buka Edit code, ganti seluruh contoh dengan isi services/youtube-login/worker.mjs dan pilih Deploy. Jangan menempelkan secret ke editor.
 2. Di Worker tersebut buka Settings, Variables and Secrets. Tambahkan CSL_GOOGLE_CLIENT_ID sebagai Text dengan nilai yang sama persis seperti di GitHub. Tambahkan CSL_GOOGLE_DESKTOP_SECRET sebagai Secret dengan nilai Client Secret aktif untuk klien Desktop yang sama. Simpan dan deploy. Jangan kirimkan kedua nilai dalam screenshot. Jangan masukkan secret ke GitHub, file rilis, atau URL.

@@ -31,12 +31,23 @@ fn relay_host() -> &'static str {
     option_env!("CSL_YOUTUBE_OAUTH_HOST").unwrap_or("").trim()
 }
 
-fn local_test() -> bool {
-    cfg!(test) || std::env::var_os("CSL_GOOGLE_DESKTOP_SECRET").is_some_and(|v| !v.is_empty())
+mod desktop_secret;
+
+fn local_secret(client: &str) -> Option<String> {
+    if !relay_host().is_empty() { return None; }
+    if cfg!(test) { return Some("fixture-only".into()); }
+    if let Ok(value) = std::env::var("CSL_GOOGLE_DESKTOP_SECRET") {
+        if !value.is_empty() { return Some(value); }
+    }
+    if option_env!("CSL_GOOGLE_CLIENT_ID") != Some(client) { return None; }
+    desktop_secret::read(client)
 }
 
 fn youtube_ready() -> bool {
-    if relay_host().is_empty() {local_test()} else {relay_url(relay_host()).is_ok()}
+    if !relay_host().is_empty() { return relay_url(relay_host()).is_ok(); }
+    // Cache only readiness. Re-read the credential at exchange, never cache its value.
+    static READY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *READY.get_or_init(|| Platform::Youtube.client().is_ok_and(|id| local_secret(&id).is_some()))
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -535,14 +546,9 @@ async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String
     if p == Platform::Youtube {
         if !relay_host().is_empty() {
             token_url = relay_url(relay_host())?;
-        } else if local_test() {
-            // Developer builds only. Never forward this value to a relay.
-            secret = std::env::var("CSL_GOOGLE_DESKTOP_SECRET").ok();
-            if let Some(v) = secret.as_deref() {
-                form.push(("client_secret", v));
-            }
         } else {
-            return Err("Layanan login YouTube belum disiapkan.".into());
+            secret = local_secret(&client).ok_or("Konfigurasi Google lokal tidak tersedia. Periksa Credential Manager lalu buka ulang CSL.")?;
+            form.push(("client_secret", secret.as_str()));
         }
     }
     let requested_at = Instant::now();
@@ -1095,6 +1101,8 @@ mod tests {
                 assert!(form["code_verifier"].len() >= 43);
                 if !relay_host().is_empty() || route=="/oauth2/token" {
                     assert!(!form.contains_key("client_secret"));
+                } else {
+                    assert_eq!(form.get("client_secret").map(String::as_str), Some("fixture-only"));
                 }
                 if form["code"] == "fixture-rejected" {
                     return (

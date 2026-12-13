@@ -102,6 +102,8 @@ async function verify(upgrade) {
       settings.global.senders.youtube = {configured:false, needsSetup:true, pending:false, account:null};
       events.onmessage({data:JSON.stringify({type:'settings',data:settings})});
       assert.match(sender.textContent,/belum disiapkan/);
+      assert.match(sender.textContent,/ChatStreamLabs\.YouTube/);
+      assert.ok(sender.querySelector('button').disabled);
       settings.global.senders.youtube = {configured:true, pending:false, account:null, loginHost:'csl-login.demo.workers.dev'};
       events.onmessage({data:JSON.stringify({type:'settings',data:settings})});
       events.onmessage({data:JSON.stringify({type:'status',data:{youtube:'terhubung'}})});
