@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kebijakan Privasi · ChatStream Labs</title>
+<meta name="description" content="Cara ChatStream Labs menggunakan data siaran, menyimpan sesi YouTube di Windows, dan menghapus data lokal.">
+<link rel="icon" href="assets/favicon.png">
+<link rel="stylesheet" href="style.css">
+<style>
+.wrap{max-width:48rem}
+main{padding-block:clamp(2rem,6vw,5rem);line-height:1.75;overflow-wrap:anywhere}
+h1{font-size:clamp(2rem,6vw,3.5rem);margin:.6rem 0 1.25rem}
+h2{font-size:1.35rem;margin:2.2rem 0 .8rem;border-top:1px solid var(--line);padding-top:1.6rem}
+main p,main li{color:var(--muted);margin:.75rem 0}
+main strong,main a{color:var(--text)}
+main a{text-underline-offset:.22em;text-decoration-color:var(--signal)}
+main ol{padding-left:1.4rem}
+time{color:#ff7777;font-weight:700;font-size:.9rem}
+.summary{border-left:3px solid var(--signal);padding:.4rem 1.2rem;background:var(--bg-raise);border-radius:0 .8rem .8rem 0}
+.foot a{margin:0}
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap"><a class="brand" href="./"><img src="assets/icon.png" alt="" width="36" height="36">ChatStream Labs</a></div></header>
+<main class="wrap">
+<time datetime="2026-12-14">Diperbarui 14 Desember 2026</time>
+<h1>Kebijakan Privasi</h1>
+<div class="summary"><p>Kamu bisa membaca chat publik tanpa menautkan akun Google. Jika memilih <strong>Connect</strong>, kamu memberi ChatStream Labs (CSL) akses ke kanal YouTube yang kamu pilih. Kamu bisa mencabutnya kapan saja lewat <a href="#hapus">Lepas</a>.</p></div>
+<h2>Data siaran yang ditampilkan</h2>
+<p>CSL adalah aplikasi Windows yang menggabungkan chat YouTube, TikTok, Twitch dan Kick. Untuk menemukan siaran dan menampilkan chat, CSL memproses nama dan ID kanal, ID siaran, nama dan foto penonton, isi dan waktu pesan, emoji, lencana, peran, jumlah penonton serta aktivitas seperti hadiah dan Super Chat. Data yang tersedia bergantung pada platform.</p>
+<p>Monitor menampilkan data di komputer kamu. Jika kamu memasang Overlay di OBS, nama, pesan dan aktivitas penonton yang tampil di sana bisa ikut disiarkan atau direkam. Periksa pratinjau sebelum mulai siaran.</p>
+<h2>Akses Google dan YouTube</h2>
+<p>CSL menggunakan Layanan API YouTube. Versi saat ini juga membaca chat publik melalui halaman dan layanan web YouTube di luar API resmi. Saat kamu menautkan akun, CSL menggunakan identitas kanal, nama pengguna dan data siaran aktif untuk mengisi kanal, memeriksa kepemilikan siaran, dan menentukan tujuan pesan.</p>
+<p>Izin Google <code>youtube.force-ssl</code> mencakup akses luas untuk melihat, mengedit dan menghapus video, rating, komentar dan teks video. CSL menggunakannya untuk fitur siaran, termasuk mengirim pesan, membaca hasil polling, membuat atau mengakhiri polling, menghapus pesan, membatasi penonton serta mengelola moderator sesuai tindakanmu. Tindakan tersebut diteruskan ke YouTube dan bisa terlihat oleh penonton atau mengubah akses kanal.</p>
+<h2>Siapa yang memproses data</h2>
+<p>Google menangani proses masuk dan persetujuan. Layanan login CSL yang berjalan di Cloudflare Workers memproses kode otorisasi, bukti verifikasi login, alamat pengembalian lokal serta token saat masuk atau memperpanjang sesi. Kode layanan ini tidak menyimpan token di basis data atau menuliskannya ke log. Cloudflare dapat memproses alamat IP dan metadata koneksi. Aplikasi desktop menghubungi YouTube langsung untuk tindakan di kanal.</p>
+<p>Platform siaran dan penyedia gambar menerima permintaan jaringan untuk memuat chat dan media. Koneksi TikTok juga dapat memakai layanan penandatanganan Euler Stream. Situs ini menggunakan GitHub Pages, GitHub untuk unduhan dan pemeriksaan rilis, serta Google Fonts di beranda. Penyedia tersebut dapat menerima alamat IP dan informasi teknis browser. CSL tidak menjual data Google atau menggunakannya untuk iklan.</p>
+<h2>Penyimpanan di Windows</h2>
+<p>CSL menyimpan profil dan token sesi YouTube dengan perlindungan DPAPI Windows untuk menyambung kembali saat aplikasi dibuka. Sesi dapat dipakai sampai kamu melepas akun atau Google meminta otorisasi ulang. Riwayat chat di memori server lokal dibatasi hingga 300 pesan.</p>
+<p>Folder <code>%APPDATA%\ChatStream Labs</code> menyimpan pengaturan, nama kanal, log teknis dan laporan lokal. Laporan dapat memuat nama, aktivitas penonton dan statistik hingga 20 sesi selesai serta sesi berjalan. Pengaturan dan log dapat tetap ada setelah akun dilepas. Jangan membagikan isi folder itu secara publik.</p>
+<h2 id="hapus">Cara mencabut akses dan menghapus data</h2>
+<ol>
+<li>Di <strong>Dashboard → Koneksi</strong>, pilih <strong>Lepas</strong> pada akun YouTube untuk menghapus sesi lokal dan meminta pencabutan akses.</li>
+<li>Periksa <a href="https://myaccount.google.com/connections">koneksi Akun Google</a>. Pilih ChatStream Labs dan hapus akses jika masih tercantum. Kamu juga bisa mencabut izin langsung di <a href="https://security.google.com/settings/security/permissions">pengaturan keamanan Google</a>.</li>
+<li>Untuk menghapus laporan, tutup CSL sepenuhnya termasuk dari tray Windows, lalu hapus <code>analytics.json</code> di folder data tadi. Menghapus seluruh folder data juga akan mereset pengaturan, kanal, sesi dan log lokal.</li>
+</ol>
+<p>Menghapus data lokal tidak menghapus pesan yang sudah dikirim ke platform atau salinan dalam rekaman siaran.</p>
+<h2>Ketentuan dan kontak</h2>
+<p>Dengan menggunakan fitur YouTube di CSL, kamu terikat oleh <a href="https://www.youtube.com/t/terms">Ketentuan Layanan YouTube</a>. Baca juga <a href="https://policies.google.com/privacy?hl=id">Kebijakan Privasi Google</a>, <a href="https://www.cloudflare.com/privacypolicy/">Kebijakan Privasi Cloudflare</a> dan <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">Kebijakan Privasi GitHub</a>.</p>
+<p>Untuk pertanyaan privasi atau bantuan penghapusan data, hubungi pengelola CSL melalui <a href="https://github.com/penggunapribadi008/ChatStreamLabs/issues">GitHub Issues</a>. Laporan ini terlihat publik. Jangan sertakan email, token, tautan login, log mentah atau informasi pribadi penonton.</p>
+</main>
+<footer class="foot"><div class="wrap"><a href="./">← Kembali ke ChatStream Labs</a></div></footer>
+</body>
+</html>

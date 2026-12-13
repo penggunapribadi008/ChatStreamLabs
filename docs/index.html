@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="id">
 <head>
+<meta name="google-site-verification" content="Ypj6rS6L4dO8fErgNKkZTfQfTkRiAgdCYOlxQOh34V8" />
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ChatStream Labs</title>
@@ -22,6 +23,7 @@
     <nav class="nav-links" aria-label="Utama">
       <a href="#fitur">Fitur</a>
       <a href="#overlay">Overlay</a>
+      <a href="privasi.html">Privasi</a>
       <a href="#mulai">Mulai</a>
       <a class="btn btn-primary btn-sm" href="https://github.com/penggunapribadi008/ChatStreamLabs/releases/latest">Unduh</a>
     </nav>
@@ -79,7 +81,7 @@
         <p>Dukungan penonton tidak tenggelam di tengah chat.</p>
       </div>
       <div class="streams reveal">
-        <div class="stream"><img src="assets/yt.png" alt="" width="44" height="44"><div><h3>YouTube</h3><p>Super Chat dan Super Sticker tampil besar dengan nominal dan warnanya. Member baru ikut disorot.</p></div></div>
+        <div class="stream"><img src="assets/yt.png" alt="" width="44" height="44"><div><h3>YouTube</h3><p>Super Chat dan Super Sticker tampil besar dengan nominal dan warnanya. Kenali anggota kanal dari lencana di samping nama.</p></div></div>
         <div class="stream"><img src="assets/tt.png" alt="" width="44" height="44"><div><h3>TikTok</h3><p>Hadiah, penonton bergabung, suka, ikuti, bagikan, dan langganan. Tiap jenis punya warna sendiri.</p></div></div>
         <div class="stream"><img src="assets/tw.png" alt="" width="44" height="44"><div><h3>Twitch <span class="tag">eksperimental</span></h3><p>Bits, subscribe, gift sub, raid, follow, dan hadiah poin.</p></div></div>
         <div class="stream"><img src="assets/kick.png" alt="" width="44" height="44"><div><h3>Kick <span class="tag">eksperimental</span></h3><p>Subscribe, gift sub, raid, follow, dan hadiah poin.</p></div></div>
@@ -87,15 +89,27 @@
     </div>
   </section>
 
+  <section id="youtube" class="band">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Kelola live YouTube dari Chat Dock</h2>
+        <p>Untuk membaca chat publik, cukup masukkan nama kanal. Kamu bisa menautkan akun Google jika ingin berinteraksi sebagai pemilik kanal.</p>
+      </div>
+      <ul class="facts" style="max-width:46rem">
+        <li><strong>Hubungkan kanalmu</strong>Di Dashboard → Koneksi, pilih Connect. CSL menggunakan identitas kanal dan data siaran aktif untuk menemukan live milikmu dan memilih akun pengirim.</li>
+        <li><strong>Kirim pesan dan kelola polling</strong>Ketik balasan, buat polling, lihat perolehan suara dan akhiri polling dari Dock. Klik kanan nama penonton untuk menghapus pesan, memberi waktu tunggu atau mengatur moderator.</li>
+        <li><strong>Kendalikan akses Google</strong>Layanan login CSL di Cloudflare memproses penukaran dan pembaruan token. Windows melindungi sesi di komputer kamu. Pilih Lepas untuk memutuskan akses.</li>
+      </ul>
+      <div class="actions"><a class="btn btn-ghost" href="privasi.html">Kebijakan Privasi</a><a href="https://www.youtube.com/t/terms">Ketentuan Layanan YouTube</a></div>
+    </div>
+  </section>
+
   <section id="overlay">
     <div class="wrap">
       <div class="sec-head reveal">
         <h2>Overlay OBS dengan gayamu sendiri</h2>
-        <p>Pilih dari lima gaya bawaan, atau tulis CSS sendiri dengan pratinjau langsung.</p>
+        <p>Pilih Default 1 atau Default 2 untuk Monitor dan Overlay, lalu sesuaikan ukuran teks dan animasi chat.</p>
       </div>
-      <figure class="shot reveal" style="margin:var(--s4) 0 0">
-        <img src="assets/gaya.webp" alt="Lima gaya overlay bawaan: Kartu, Persona 5, Neon, Retro, dan Cozy Tanah" width="2000" height="668" loading="lazy">
-      </figure>
       <div class="pair reveal">
         <figure>
           <div class="shot"><img src="assets/monitor.webp" alt="Pengaturan tampilan Monitor dengan pratinjau langsung" width="1500" height="1110" loading="lazy"></div>
@@ -147,7 +161,7 @@
       </div>
       <ul class="notes reveal">
         <li><strong>Cara ambil chat tidak resmi.</strong> YouTube dan TikTok bisa berhenti bekerja sewaktu-waktu dan bisa melanggar ketentuan layanan. Risiko ditanggung sendiri.</li>
-        <li><strong>Belum bertanda tangan digital.</strong> Windows SmartScreen bisa memberi peringatan. Pilih Run anyway kalau kamu percaya sumbernya.</li>
+        <li><strong>Belum bertanda tangan digital.</strong> Windows SmartScreen bisa memberi peringatan. Periksa sumber unduhan dan cocokkan SHA-256 installer dengan catatan rilis.</li>
         <li><strong>Twitch dan Kick eksperimental.</strong> Belum diuji dengan live sungguhan.</li>
       </ul>
     </div>
@@ -159,6 +173,7 @@
   <div class="wrap">
     <span>Dibuat untuk streamer yang ingin fokus ke konten.</span>
     <nav aria-label="Tautan">
+      <a href="privasi.html">Kebijakan Privasi</a>
       <a href="https://github.com/penggunapribadi008/ChatStreamLabs">GitHub</a>
       <a href="https://github.com/penggunapribadi008/ChatStreamLabs/releases">Releases</a>
       <a href="https://github.com/penggunapribadi008/ChatStreamLabs/issues">Laporkan masalah</a>
