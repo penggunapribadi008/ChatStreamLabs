@@ -27,8 +27,22 @@ window.updProgress=n=>{document.body.classList.add('s2');tx.style.opacity=1;tx.t
 window.updInstall=()=>{document.body.classList.add('s2');tx.textContent='Memasang pembaruan…';fill.style.width='100%';};
 window.toConnect=()=>{
   tx.style.opacity=0;
-  setTimeout(()=>{tx.textContent='Menyambungkan chat…';tx.style.opacity=1;document.body.classList.add('s2');p=0;fill.style.width='0%';
+  setTimeout(()=>{if(done)return;tx.textContent='Menyambungkan chat…';tx.style.opacity=1;document.body.classList.add('s2');p=0;fill.style.width='0%';
     if(!tick)tick=setInterval(()=>{if(done)return;p+=(0.9-p)*0.025;fill.style.width=(p*100).toFixed(1)+'%';},60);},350);
 };
-window.finish=()=>{done=true;document.body.classList.add('s2');tx.style.opacity=1;fill.style.width='100%';};
+window.finish=async()=>{
+  if(done)return;
+  done=true;
+  clearInterval(tick);
+  document.body.classList.add('s2');
+  tx.textContent='Siap';
+  tx.style.opacity=1;
+  fill.style.width='100%';
+  const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  await frame();
+  await Promise.allSettled([fill,tx].flatMap(el=>el.getAnimations().map(a=>a.finished)));
+  await frame();
+  await new Promise(resolve=>setTimeout(resolve,300));
+  document.title='ChatStream Labs siap';
+};
 </script></body></html>

@@ -331,6 +331,7 @@ fn make_dash(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .inner_size(1100.0, 700.0)
         .min_inner_size(860.0, 540.0)
         .decorations(false)
+        .focused(false)
         .visible(false)
         .center()
         .on_page_load(|webview, payload| {
@@ -339,7 +340,20 @@ fn make_dash(app: &AppHandle) -> tauri::Result<WebviewWindow> {
             }
         })
         .build()?;
-    restore_bounds(app, &w, "dash");
+    if sh(app).app_ready.load(Ordering::SeqCst) {
+        restore_bounds(app, &w, "dash");
+    } else {
+        // Saat mulai, ingat ukuran saja. Posisi lama hanya untuk buka ulang dari tray.
+        if let Some((_, _, width, height)) = load_bounds(app, "dash") {
+            if width >= 200 && height >= 150 {
+                if let Ok(Some(monitor)) = w.current_monitor() {
+                    let area = monitor.work_area().size;
+                    let _ = w.set_size(PhysicalSize::new(width.min(area.width), height.min(area.height)));
+                }
+            }
+        }
+        let _ = w.center();
+    }
     // Tauri may recreate the Dashboard from a worker after suspension.
     if let Some(hwnd) = hwnd_of(&w) {
         let handle = app.clone();
@@ -2463,7 +2477,7 @@ fn spawn_sidecar(app: &AppHandle) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------- start-up (di balik splash)
-fn startup(app: AppHandle) {
+fn startup(app: AppHandle, finished: std::sync::mpsc::Receiver<()>) {
     let t0 = Instant::now();
     if let Err(e) = spawn_sidecar(&app) {
         log(&app, &format!("[server] gagal dijalankan: {}", e));
@@ -2518,12 +2532,21 @@ fn startup(app: AppHandle) {
         }
         std::thread::sleep(Duration::from_millis(250));
     }
-    if let Some(s) = &splash {
-        let _ = s.eval("window.finish&&window.finish()");
-    }
-    std::thread::sleep(Duration::from_millis(700));
     if let Some(s) = splash {
-        let _ = s.destroy();
+        // Tunggu bingkai terakhir. Batasi waktu jika WebView2 tidak merespons.
+        if s.eval("window.finish&&window.finish()").is_ok() {
+            let _ = finished.recv_timeout(Duration::from_secs(3));
+        }
+        let (closed, destroyed) = std::sync::mpsc::channel();
+        s.on_window_event(move |event| {
+            if matches!(event, WindowEvent::Destroyed) {
+                let _ = closed.send(());
+            }
+        });
+        let _ = s.hide();
+        if s.destroy().is_ok() {
+            let _ = destroyed.recv_timeout(Duration::from_secs(2));
+        }
     }
     sh(&app).app_ready.store(true, Ordering::SeqCst);
     show_dash(&app);
@@ -2616,7 +2639,13 @@ fn main() {
                 }
             }
             // splash: halaman splash.html lama (ditanam di exe), tidak bisa ditutup pengguna
+            let (painted, finished) = std::sync::mpsc::channel();
             wb(&h, "splash", WebviewUrl::App("splash.html".into()))
+                .on_document_title_changed(move |_, title| {
+                    if title == "ChatStream Labs siap" {
+                        let _ = painted.send(());
+                    }
+                })
                 .title("ChatStream Labs")
                 .inner_size(640.0, 480.0)
                 .decorations(false)
@@ -2628,7 +2657,7 @@ fn main() {
                 .build()?;
             build_tray(app)?;
             let h2 = h.clone();
-            std::thread::spawn(move || startup(h2));
+            std::thread::spawn(move || startup(h2, finished));
             Ok(())
         })
         .build(tauri::generate_context!())
