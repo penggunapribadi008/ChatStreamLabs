@@ -126,6 +126,51 @@ async function verify(upgrade) {
       dom.window.close();
     }
 
+    const accepted=await fetch(base+'/official/accepted');
+    assert.equal(accepted.headers.get('cache-control'),'no-store');
+    assert.match(await accepted.text(),/window\.close\(\)/);
+    assert.doesNotMatch(await (await fetch(base+'/official/rejected')).text(),/window\.close/);
+    const sent=[];
+    const dockHtml=await (await fetch(base+'/?view=dock&locked=1')).text();
+    const dock=new JSDOM(dockHtml,{url:base+'/?view=dock&locked=1',runScripts:'dangerously',
+      pretendToBeVisual:true,virtualConsole,beforeParse(window){
+        window.__cslDockProof='a'.repeat(64);
+        window.EventSource=class {constructor(){events=this;}};
+        window.ResizeObserver=class {observe(){} disconnect(){}};
+        window.fetch=async (url,options)=>{
+          if(url==='/send') sent.push(options);
+          return {status:200,json:async()=>({youtube:'ok'})};
+        };
+      }});
+    try {
+      const page=dock.window.document;
+      data.cfg.enabled={youtube:true,twitch:false,tiktok:false,kick:false};
+      data.status={youtube:'terhubung'};
+      data.settings.global.sendOn=true;
+      data.settings.global.senders.youtube={account:'Kanal uji',session:'1'};
+      events.onmessage({data:JSON.stringify({type:'init',data})});
+      page.getElementById('cb_chat').click();
+      assert.match(page.getElementById('sendTo').textContent,/YouTube · Kanal uji/);
+      const input=page.getElementById('msg');
+      input.value='halo';
+      const enter={key:'Enter',isTrusted:true,preventDefault(){}};
+      input.onkeydown({...enter,isComposing:true});
+      input.onkeydown({...enter,repeat:true});
+      page.getElementById('send').click();
+      assert.equal(sent.length,0);
+      data.settings.global.senders.youtube.session='2';
+      events.onmessage({data:JSON.stringify({type:'settings',data:data.settings})});
+      input.onkeydown(enter);
+      assert.equal(sent.length,0);
+      assert.equal(input.value,'halo');
+      input.onkeydown(enter);
+      assert.equal(sent.length,1);
+      assert.equal(sent[0].headers['X-CSL-Dock'],'a'.repeat(64));
+      assert.deepEqual(JSON.parse(sent[0].body),{targets:['youtube'],text:'halo',sessions:{youtube:'2'}});
+      await delay(5);
+      assert.deepEqual(errors,[]);
+    } finally {dock.window.close();}
+
     const manifest = upgrade ? JSON.parse(fs.readFileSync(path.join(extension,'manifest.json'))) : {};
     if(!upgrade) assert.ok(!fs.existsSync(extension));
     assert.ok(!manifest.permissions && !manifest.content_scripts && !manifest.background);

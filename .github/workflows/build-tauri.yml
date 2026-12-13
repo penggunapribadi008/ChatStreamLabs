@@ -139,3 +139,26 @@ jobs:
           path: dist/*.exe
           if-no-files-found: error
           retention-days: 7
+
+      - name: Siapkan alat uji lokal khusus pengembang
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          $install = Join-Path $env:RUNNER_TEMP ChatStreamSmoke
+          $dir = New-Item -ItemType Directory -Path uji-lokal -Force
+          $launcher = Get-Content scripts/uji-youtube/Uji.ps1 -Raw
+          foreach ($pair in @{APP='chatstream-labs.exe'; SERVER='csl-server.exe'; UI='app/index.html'}.GetEnumerator()) {
+            $hash = (Get-FileHash -LiteralPath (Join-Path $install $pair.Value) -Algorithm SHA256).Hash
+            $launcher = $launcher.Replace("@$($pair.Key)_HASH@", $hash)
+          }
+          Set-Content (Join-Path $dir Uji.ps1) -Value $launcher -Encoding ascii
+          Copy-Item scripts/uji-youtube/Uji-YouTube.cmd $dir
+
+      - name: Simpan alat uji terpisah dari installer
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Uji-YouTube-Developer
+          path: uji-lokal/
+          if-no-files-found: error
+          retention-days: 7

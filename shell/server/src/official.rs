@@ -373,6 +373,7 @@ pub fn sender_status(s: &crate::server::Srv) -> Value {
             "configured": p.client().is_ok(),
             "pending": pending,
             "account": account.map(|a| &a.name),
+            "session": account.map(|a| a.epoch.to_string()),
             "notice": slot.map(|v| &v.notice),
         });
     }
@@ -952,21 +953,11 @@ pub async fn send(s: &S, b: &Value) -> Value {
     if selected.is_empty() {
         return Value::Object(output);
     }
-    let names = selected
-        .iter()
-        .map(|(p, a)| format!("{} · {}", p.name(), a.name))
-        .collect::<Vec<_>>()
-        .join("\n");
-    if s.bridge
-        .ask(
-            "confirmOfficialChat",
-            vec![json!(names), json!(text)],
-            json!(false),
-        )
-        .await
-        != true
-    {
-        return json!({"error":"Pengiriman dibatalkan atau konfirmasi kedaluwarsa."});
+    // Bind Enter/Send to the exact account sessions shown in the composer.
+    if selected.len() != output.len() || selected.iter().any(|(p,a)| {
+        b["sessions"][p.name()].as_str() != Some(a.epoch.to_string().as_str())
+    }) {
+        return json!({"error":"Akun berubah. Periksa kembali tujuan pesan."});
     }
     for (p, a) in selected {
         let r=async{
@@ -1120,7 +1111,7 @@ mod tests {
         })
     }
     #[tokio::test]
-    async fn official_accounts_read_confirm_send_and_disconnect() {
+    async fn official_accounts_read_direct_send_and_disconnect() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let api = Arc::new(MockApi::default());
@@ -1183,13 +1174,12 @@ mod tests {
         .await
         .unwrap();
         assert!(writing(&s));
-        let b = json!({"targets":["youtube","twitch","youtube"],"text":"pesan uji"});
-        let owner = s.clone();
-        let task = tokio::spawn(async move { send(&owner, &b).await });
-        tokio::time::sleep(Duration::from_millis(30)).await;
+        let mut b = json!({"targets":["youtube","twitch","youtube"],"text":"pesan uji"});
+        assert!(send(&s,&b).await["error"].is_string());
+        let accounts = sender_status(&s);
+        b["sessions"] = json!({"youtube":accounts["youtube"]["session"],"twitch":accounts["twitch"]["session"]});
         assert_eq!(posts.load(Ordering::SeqCst), 0);
-        s.bridge.reply(1, Some(json!(true)));
-        let result = task.await.unwrap();
+        let result = send(&s,&b).await;
         assert_eq!(result, json!({"youtube":"ok","twitch":"Slow mode"}));
         assert_eq!(posts.load(Ordering::SeqCst), 2);
         for p in ["youtube", "twitch"] {
@@ -1221,18 +1211,11 @@ mod tests {
             assert_eq!(s.st.lock().unwrap().status[name], "terhubung");
         }
         assert_eq!(s.st.lock().unwrap().history.len(), 2);
-        let owner = s.clone();
-        let task = tokio::spawn(async move {
-            send(
-                &owner,
-                &json!({"targets":["youtube","twitch"],"text":"uji"}),
-            )
-            .await
-        });
-        tokio::time::sleep(Duration::from_millis(40)).await;
+        assert!(send(&s,&b).await["error"].is_string());
+        let accounts = sender_status(&s);
+        b["sessions"] = json!({"youtube":accounts["youtube"]["session"],"twitch":accounts["twitch"]["session"]});
         s.st.lock().unwrap().yt_live = "other-video".into();
-        s.bridge.reply(2, Some(json!(true)));
-        let result = task.await.unwrap();
+        let result = send(&s,&b).await;
         assert_ne!(result["youtube"], "ok");
         assert_eq!(result["twitch"], "Slow mode");
         assert_eq!(posts.load(Ordering::SeqCst), 3);

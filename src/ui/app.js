@@ -30,6 +30,7 @@ const PF4=['youtube','tiktok','twitch','kick'];
 let EN={youtube:true,tiktok:true,twitch:false,kick:false};
 const setEN=e=>{if(e)PF4.forEach(p=>{if(e[p]!=null)EN[p]=!!e[p];});};
 let S={dock:{},overlay:{},global:{}},saved=JSON.parse(JSON.stringify(S)),conf={},viewers={},status={},curTab='k',likes={},draftTpl=null,curStruct='std',curPid='polos',msgsData=[],accState={};
+let updateDestination=()=>{};
 let filt='all';try{filt=localStorage.getItem('flt')||'all';}catch{}
 const $=id=>document.getElementById(id),list=$('list');
 // v15.3.4: pengaturan alert v15.3.3 dibawa ke yang baru (alert hadiah ikut ttGift; like di samping = ttLikeSide -> alert saja, tidak di chat; lama/jumlah ttGaDur/ttGaMax dipakai kedua alert). Hanya jalan selama pengaturan baru belum tersimpan.
@@ -141,7 +142,7 @@ function fltBuild(){const b=$('fltb'),pk=$('fltp');if(!b||!pk)return;const on=PF
   if(filt!=='all'&&!on.includes(filt)){filt='all';try{localStorage.setItem('flt',filt)}catch{}}
   b.innerHTML=fltIcon(filt);b.title='Filter chat: '+(filt==='all'?'Semua':PNAME[filt]);
   pk.innerHTML=['all',...on].map(p=>'<button type="button" class="cbb rnd fo'+(p===filt?' on':'')+'" data-f="'+p+'" title="'+(p==='all'?'Semua':PNAME[p])+'">'+fltIcon(p)+'</button>').join('');}
-function setFilt(v){filt=v;try{localStorage.setItem('flt',filt)}catch{};fltBuild();applyStyle();toLatest();} // v15.6.0: filter berupa ikon (bulatan di kolom ketik), bukan <select>
+function setFilt(v){filt=v;updateDestination();try{localStorage.setItem('flt',filt)}catch{};fltBuild();applyStyle();toLatest();} // v15.6.0: filter berupa ikon (bulatan di kolom ketik), bukan <select>
 function renderSenders(){
   const senders = S.global?.senders || {};
   $('senderCard').hidden = !EN.youtube && !EN.twitch;
@@ -1128,7 +1129,7 @@ const rq=()=>{if(window.__rq)window.__rq();};
 function fltOpen(on){on=!!on;clearTimeout(fltT);if(on===cbar.classList.contains('fo'))return;cbar.classList.toggle('fo',on);if(on)fltT=setTimeout(()=>fltOpen(false),6000);rq();}
 function cmpOpen(on){on=!!on;if(on===cbar.classList.contains('open'))return;
   cbar.classList.toggle('open',on);$('cb_chat').classList.toggle('on',on);
-  if(on){cmpAt=Date.now();const i=$('msg');if(!document.body.classList.contains('nosend')){if(isLocked)post('/chat-focus',{on:true});i.focus();setTimeout(()=>{if(cbar.classList.contains('open'))i.focus();},150);}}
+  if(on){updateDestination();cmpAt=Date.now();const i=$('msg');if(!document.body.classList.contains('nosend')){if(isLocked)post('/chat-focus',{on:true});i.focus();setTimeout(()=>{if(cbar.classList.contains('open'))i.focus();},150);}}
   else{try{$('msg').blur();}catch{}if(isLocked)post('/chat-focus',{on:false});}
   rq();}
 $('cb_chat').onclick=()=>{fltOpen(false);cmpOpen(!cbar.classList.contains('open'));};
@@ -1147,11 +1148,33 @@ function sendTargets(f,en,st){return f==='all'?PF4.filter(p=>en[p]&&/^terhubung/
 // v15.2.0 optimistis: kolom pesan dikosongkan LANGSUNG saat Enter (terasa instan). Kalau SEMUA target gagal, teksnya dikembalikan + error ditampilkan; kalau minimal satu berhasil, tetap kosong.
 // Boleh beberapa pesan berjalan bersamaan (tombol kirim tidak dikunci). Kalau kolom sudah diisi pesan baru saat kegagalan datang, teks yang gagal ditaruh di depannya (tidak ada yang hilang/ditimpa).
 // v15.6.0: kolom ditutup begitu pesan berangkat (fokus kembali ke game); kalau gagal, kolom dibuka lagi dengan teksnya.
-async function doSend(){
+const dockProof=window.__cslDockProof;
+delete window.__cslDockProof;
+let shownSessions={};
+function currentDestinations(){
+  return sendTargets(filt,EN,status).filter(p=>{
+    const a=S.global?.senders?.[p];
+    return a?.account && a.session && EN[p] && status[p]==='terhubung';
+  });
+}
+updateDestination=()=>{
+  if(!publicChat || view!=='dock')return;
+  const targets=currentDestinations(),label=$('sendTo');
+  shownSessions=Object.fromEntries(targets.map(p=>[p,S.global.senders[p].session]));
+  label.textContent=targets.length?'Kirim ke '+targets.map(p=>PNAME[p]+' · '+S.global.senders[p].account).join('  +  '):'Belum ada tujuan aktif';
+  label.hidden=false;
+  rq();
+};
+async function doSend(event){
+  if(publicChat && (!event?.isTrusted || !cbar.classList.contains('open')))return;
   const text=$('msg').value.trim();if(!text)return;
   let targets=sendTargets(filt,EN,status);
   if(publicChat){
-    targets=targets.filter(p=>S.global.senders?.[p]?.account && EN[p] && status[p]==='terhubung');
+    if(!dockProof){flash('Kirim dari Chat Dock aplikasi desktop.');return;}
+    targets=currentDestinations();
+    if(targets.length!==Object.keys(shownSessions).length || targets.some(p=>shownSessions[p]!==S.global.senders[p].session)){
+      updateDestination();flash('Tujuan berubah. Periksa tujuan sebelum mengirim lagi.');return;
+    }
     if(!targets.length){
       flash('Tujuan ini belum bisa mengirim. Periksa filter atau izin di Koneksi.');
       return;
@@ -1161,7 +1184,10 @@ async function doSend(){
   $('msg').value='';cmpOpen(false);
   const back=()=>{const i=$('msg');i.value=i.value.trim()?text+' '+i.value:text;cmpOpen(true);};
   try{
-    const response = await post('/send',{text,targets});
+    const response = publicChat ? await fetch('/send',{
+      method:'POST',redirect:'error',headers:{...controlHeaders,'X-CSL-Dock':dockProof},
+      body:JSON.stringify({text,targets,sessions:shownSessions})
+    }) : await post('/send',{text,targets});
     if(response.status===403){back();flash('Izin kirim berakhir. Hubungkan ulang di Koneksi.');return;}
     const r=await response.json();
     if(r.error){back();flash('Gagal: '+r.error);}
@@ -1169,7 +1195,7 @@ async function doSend(){
       if(!okk.length)back();
       if(bad.length)flash(bad.map(k=>PNAME[k]+': '+r[k]).join(' | '));}
   }catch(e){back();flash('Gagal: '+e.message);}}
-$('send').onclick=doSend;$('msg').onkeydown=e=>{if(e.key==='Enter')doSend();else if(e.key==='Escape')cmpOpen(false);};
+$('send').onclick=doSend;$('msg').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!e.repeat&&e.keyCode!==229){e.preventDefault();doSend(e);}else if(e.key==='Escape')cmpOpen(false);};
 }
 
 // ---- jendela laporan penonton ----

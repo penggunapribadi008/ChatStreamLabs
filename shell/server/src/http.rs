@@ -120,14 +120,30 @@ async fn handler(State(s): State<S>, req: Request<Body>) -> Response {
                 (header::CACHE_CONTROL,"no-store"),(header::REFERRER_POLICY,"no-referrer")]).into_response();
         }
         if parts.method == Method::GET && matches!(path.as_str(), "/official/accepted" | "/official/rejected") {
-            let message = if path == "/official/accepted" {
-                "Izin diterima. Tutup tab ini dan periksa akun pengirim di Dashboard → Koneksi."
+            let (title, hint, script) = if path == "/official/accepted" {
+                ("Izin diterima", "Kembali ke Chat Dock. Kalau tab masih terbuka, tekan <kbd>Ctrl + W</kbd>.",
+                 "<script>window.close()</script>")
             } else {
-                "Izin belum berhasil. Tutup tab ini dan lihat pesan di Dashboard → Koneksi → Kirim dari Chat Dock."
+                ("Izin belum berhasil", "Lihat pesan di Dashboard → Koneksi → Kirim dari Chat Dock.", "")
             };
-            return ([(header::CACHE_CONTROL,"no-store"),(header::REFERRER_POLICY,"no-referrer")],message).into_response();
+            // Static copy only. No account, auth parameters or third-party assets.
+            let html = format!(r#"<!doctype html><html lang="id"><meta charset="utf-8">
+<title>{title} · ChatStream Labs</title><style>
+body{{background:#101113;color:#f5f6fa;display:grid;place-items:center;margin:0;min-height:100vh;font:16px system-ui}}
+main{{margin:24px;max-width:440px}}strong{{color:#ff686e}}h1{{margin:14px 0 8px}}p{{color:#c4c7cd;line-height:1.65}}kbd{{color:white;white-space:nowrap}}
+</style><main><strong>ChatStream Labs</strong><h1>{title}</h1><p>{hint}</p></main>{script}</html>"#);
+            return ([(header::CACHE_CONTROL,"no-store"),(header::REFERRER_POLICY,"no-referrer"),
+                (header::CONTENT_SECURITY_POLICY,"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")],
+                axum::response::Html(html)).into_response();
         }
-        if path == "/send" && !crate::official::writing(&s) { return plain(StatusCode::FORBIDDEN,"Kirim belum diaktifkan"); }
+        if path == "/send" {
+            let proof = std::env::var("CSL_DOCK_PROOF").unwrap_or_default();
+            if parts.method != Method::POST || proof.len() != 64
+                || parts.headers.get("x-csl-dock").map(|v| v.as_bytes()) != Some(proof.as_bytes())
+                || !crate::official::writing(&s) {
+                return plain(StatusCode::FORBIDDEN,"Kirim hanya tersedia di Chat Dock yang terhubung.");
+            }
+        }
         if matches!(path.as_str(), "/ext" | "/send-set" | "/autoopen-set" | "/autoconn-set") {
             return plain(StatusCode::FORBIDDEN, "Gunakan halaman resmi platform");
         }

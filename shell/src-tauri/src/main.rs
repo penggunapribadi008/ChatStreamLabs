@@ -127,6 +127,22 @@ fn read_global(app: &AppHandle) -> Value {
         .unwrap_or_else(|| json!({}))
 }
 
+// Shared only with the native chat window and sidecar, never in the HTTP page.
+fn dock_proof() -> &'static str {
+    static KEY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    KEY.get_or_init(|| {
+        #[link(name = "bcrypt")]
+        extern "system" {
+            fn BCryptGenRandom(alg: isize, data: *mut u8, size: u32, flags: u32) -> i32;
+        }
+        let mut buf = [0u8; 32];
+        if unsafe { BCryptGenRandom(0, buf.as_mut_ptr(), 32, 2) } != 0 {
+            return String::new();
+        }
+        buf.iter().map(|b| format!("{b:02x}")).collect()
+    })
+}
+
 fn page_url(app: &AppHandle, path: &str) -> tauri::Url {
     let mut port = sh(app).port.load(Ordering::SeqCst);
     if port == 0 {
@@ -428,7 +444,13 @@ fn open_chat(app: &AppHandle) {
 fn make_chat(app: &AppHandle) {
     let locked = sh(app).locked.load(Ordering::SeqCst);
     let path = format!("/?view=dock&locked=1{}", if locked { "&pin=1" } else { "" });
-    let built = wb(app, "chat", WebviewUrl::External(page_url(app, &path)))
+    let url = page_url(app, &path);
+    let init = format!(
+        "if (self === top && location.href === '{}') window.__cslDockProof = '{}';",
+        url, dock_proof()
+    );
+    let built = wb(app, "chat", WebviewUrl::External(url))
+        .initialization_script(init)
         .title("ChatStream Labs")
         .inner_size(460.0, 800.0)
         .min_inner_size(300.0, 300.0)
@@ -2230,11 +2252,6 @@ fn handle_hook(app: &AppHandle, name: &str, a: &[Value]) -> Value {
     let arg_b = |i: usize| a.get(i).and_then(|v| v.as_bool()).unwrap_or(false);
     let arg_s = |i: usize| a.get(i).and_then(|v| v.as_str()).unwrap_or("").to_string();
     match name {
-        "confirmOfficialChat" => {
-            let approved=app.dialog().message(format!("Kirim sebagai dan ke kanal berikut?\n{}\n\n{}",arg_s(0),arg_s(1)))
-                .title("Konfirmasi kirim chat").buttons(MessageDialogButtons::OkCancelCustom("Kirim".into(),"Batal".into())).blocking_show();
-            json!(approved)
-        }
         "protect" => {
             sh(app).protect.store(arg_b(0), Ordering::SeqCst);
             load_dock_prot(app, a.get(1)); // v1.1.9: argumen ke-2 = peta mata Browser Dock {id: true/false}
@@ -2406,6 +2423,7 @@ fn spawn_sidecar(app: &AppHandle) -> Result<(), String> {
         .shell()
         .sidecar("csl-server")
         .map_err(|e| e.to_string())?
+        .env("CSL_DOCK_PROOF", dock_proof())
         .env("CG_DATA", data_dir(app).to_string_lossy().to_string())
         .env("CSL_APP_DIR", appdir.to_string_lossy().to_string())
         .env("CSL_EXT_SRC", ext.to_string_lossy().to_string())
