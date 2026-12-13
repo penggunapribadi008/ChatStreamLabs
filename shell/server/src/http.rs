@@ -114,7 +114,17 @@ async fn handler(State(s): State<S>, req: Request<Body>) -> Response {
         if parts.method == Method::GET && path.starts_with("/official/callback/") {
             let name=path.trim_start_matches("/official/callback/");
             let result=crate::official::callback(&s,name,&q).await;
-            let message=result.err().unwrap_or_else(||"Izin diterima. Kembali ke Dashboard untuk melihat status koneksi.".into());
+            // Keep OAuth parameters out of the final address bar, even on failure.
+            let location = if result.is_ok() { "/official/accepted" } else { "/official/rejected" };
+            return (StatusCode::SEE_OTHER, [(header::LOCATION,location),
+                (header::CACHE_CONTROL,"no-store"),(header::REFERRER_POLICY,"no-referrer")]).into_response();
+        }
+        if parts.method == Method::GET && matches!(path.as_str(), "/official/accepted" | "/official/rejected") {
+            let message = if path == "/official/accepted" {
+                "Izin diterima. Tutup tab ini dan periksa akun pengirim di Dashboard → Koneksi."
+            } else {
+                "Izin belum berhasil. Tutup tab ini dan lihat pesan di Dashboard → Koneksi → Kirim dari Chat Dock."
+            };
             return ([(header::CACHE_CONTROL,"no-store"),(header::REFERRER_POLICY,"no-referrer")],message).into_response();
         }
         if path == "/send" && !crate::official::writing(&s) { return plain(StatusCode::FORBIDDEN,"Kirim belum diaktifkan"); }
@@ -723,4 +733,23 @@ impl Srv {
             conn::start_kk(&me);
         });
     }
+}
+
+#[cfg(all(test, not(feature = "legacy-fixtures")))]
+#[tokio::test]
+async fn rejected_callback_redirects_without_credentials() {
+    let dir = std::env::temp_dir().join(format!("csl-callback-{}", rand::random::<u64>()));
+    std::fs::create_dir(&dir).unwrap();
+    let s = Srv::new(dir.clone(), dir.clone(), crate::bridge::Bridge::new());
+    let port = s.st.lock().unwrap().port;
+    let req = Request::builder()
+        .uri("/official/callback/youtube?state=fake&code=fake")
+        .header(header::HOST, format!("127.0.0.1:{port}"))
+        .body(Body::empty()).unwrap();
+    let result = handler(State(s), req).await;
+    assert_eq!(result.status(), StatusCode::SEE_OTHER);
+    assert_eq!(result.headers()[header::LOCATION], "/official/rejected");
+    assert_eq!(result.headers()[header::REFERRER_POLICY], "no-referrer");
+    assert_eq!(result.headers()[header::CACHE_CONTROL], "no-store");
+    let _ = std::fs::remove_dir(&dir);
 }

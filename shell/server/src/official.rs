@@ -186,6 +186,34 @@ fn http() -> Result<reqwest::Client> {
         .map_err(|_| "Klien HTTPS tidak tersedia.".into())
 }
 async fn response(request: reqwest::RequestBuilder) -> Result<Value> {
+    request_result(request, false).await
+}
+
+// Never forward platform descriptions, URLs, codes or other arbitrary fields to the UI.
+fn token_error(status: u16, body: &Value) -> String {
+    let detail = match (body["error"].as_str(), body["error_description"].as_str()) {
+        (
+            Some("invalid_request"),
+            Some("client_secret is missing" | "Missing required parameter: client_secret"),
+        ) => "Google meminta client_secret aplikasi desktop. Hubungi pengembang.",
+        (Some("invalid_grant"), _) => {
+            "Kode ditolak (invalid_grant). Mulai lagi dari Izinkan kirim."
+        }
+        (Some("invalid_client"), _) => "Kredensial aplikasi ditolak (invalid_client).",
+        (Some("redirect_uri_mismatch"), _) => {
+            "Alamat kembali aplikasi tidak cocok (redirect_uri_mismatch)."
+        }
+        (Some("invalid_request"), _) => {
+            "Permintaan tidak lengkap atau tidak valid (invalid_request)."
+        }
+        (Some("unauthorized_client"), _) => "Aplikasi belum diizinkan (unauthorized_client).",
+        (Some("invalid_scope"), _) => "Izin yang diminta tidak valid (invalid_scope).",
+        _ => "Platform menolak kode login.",
+    };
+    format!("HTTP {status}. {detail}")
+}
+
+async fn request_result(request: reqwest::RequestBuilder, token_exchange: bool) -> Result<Value> {
     #[cfg(test)]
     assert_eq!(
         request
@@ -202,6 +230,13 @@ async fn response(request: reqwest::RequestBuilder) -> Result<Value> {
         .await
         .map_err(|_| "Koneksi terputus. Hasil permintaan belum diketahui.".to_string())?;
     if !r.status().is_success() {
+        if token_exchange {
+            let status = r.status().as_u16();
+            return Err(token_error(
+                status,
+                &r.json::<Value>().await.unwrap_or_default(),
+            ));
+        }
         return Err(format!(
             "Platform menolak permintaan (HTTP {}).",
             r.status().as_u16()
@@ -462,7 +497,9 @@ async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String
         }
     }
     let requested_at = Instant::now();
-    let result = response(http.post(endpoint(s, p.token_url())).form(&form)).await?;
+    let result = request_result(http.post(endpoint(s, p.token_url())).form(&form), true)
+        .await
+        .map_err(|e| format!("Penukaran kode login gagal. {e}"))?;
     let token = field(&result, "/access_token")?;
     let scopes: Vec<&str> = if let Some(arr) = result["scope"].as_array() {
         arr.iter().filter_map(Value::as_str).collect()
@@ -486,7 +523,8 @@ async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String
                 .bearer_auth(token)
                 .query(&[("part", "snippet"), ("mine", "true")]),
         )
-        .await?;
+        .await
+        .map_err(|e| format!("Pemeriksaan kanal YouTube gagal. {e}"))?;
         let id = field(&chan, "/items/0/id")?;
         let name = field(&chan, "/items/0/snippet/title")?;
         let live = response(
@@ -499,7 +537,8 @@ async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String
                     ("maxResults", "50"),
                 ]),
         )
-        .await?;
+        .await
+        .map_err(|e| format!("Pencarian siaran YouTube gagal. {e}"))?;
         let mut active = live["items"].as_array().into_iter().flatten().filter(|v| {
             pending
                 .target
@@ -971,6 +1010,28 @@ mod tests {
         Arc,
     };
 
+    #[test]
+    fn token_errors_expose_only_known_reasons() {
+        for error in [
+            "invalid_grant",
+            "invalid_client",
+            "invalid_request",
+            "secret-fixture",
+        ] {
+            let msg = token_error(
+                400,
+                &json!({"error":error,"error_description":"secret-fixture"}),
+            );
+            assert!(!msg.contains("secret-fixture"));
+            if error != "secret-fixture" {
+                assert!(msg.contains(error));
+            }
+        }
+        let missing =
+            json!({"error":"invalid_request","error_description":"client_secret is missing"});
+        assert!(token_error(400, &missing).contains("client_secret"));
+    }
+
     #[derive(Default)]
     struct MockApi {
         posts: AtomicUsize,
@@ -986,6 +1047,16 @@ mod tests {
                 let form: HashMap<String, String> =
                     url::form_urlencoded::parse(&body).into_owned().collect();
                 assert!(form["code_verifier"].len() >= 43);
+                if form["code"] == "fixture-rejected" {
+                    return (
+                        axum::http::StatusCode::BAD_REQUEST,
+                        json!({
+                            "error":"invalid_grant", "error_description":"secret-fixture"
+                        })
+                        .to_string(),
+                    )
+                        .into_response();
+                }
                 assert_eq!(form["code"], "fixture-code");
                 let scope = if route == "/token" {
                     json!(Platform::Youtube.scopes(true, false))
@@ -1070,6 +1141,21 @@ mod tests {
             .unwrap()
             .cfg
             .insert("enabled".into(), json!({"youtube":true,"twitch":true}));
+        begin(&s, "youtube", true, None).unwrap();
+        let state = s.official.slots.lock().unwrap()["youtube"]
+            .pending
+            .as_ref()
+            .unwrap()
+            .state
+            .clone();
+        let rejected = HashMap::from([
+            ("state".into(), state),
+            ("code".into(), "fixture-rejected".into()),
+        ]);
+        let err = callback(&s, "youtube", &rejected).await.unwrap_err();
+        assert!(err.contains("Penukaran kode login") && err.contains("invalid_grant"));
+        assert!(!err.contains("secret-fixture"));
+        assert!(callback(&s, "youtube", &rejected).await.is_err());
         for p in [Platform::Youtube, Platform::Twitch] {
             begin(&s, p.name(), true, None).unwrap();
             let mut q = HashMap::from([
