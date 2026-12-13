@@ -136,11 +136,11 @@ main{{margin:24px;max-width:440px}}strong{{color:#ff686e}}h1{{margin:14px 0 8px}
                 (header::CONTENT_SECURITY_POLICY,"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")],
                 axum::response::Html(html)).into_response();
         }
-        if path == "/send" {
+        if matches!(path.as_str(), "/send" | "/youtube/interaction") {
             let proof = std::env::var("CSL_DOCK_PROOF").unwrap_or_default();
             if parts.method != Method::POST || proof.len() != 64
                 || parts.headers.get("x-csl-dock").map(|v| v.as_bytes()) != Some(proof.as_bytes())
-                || !crate::official::writing(&s) {
+                || (path == "/send" && !crate::official::writing(&s)) {
                 return plain(StatusCode::FORBIDDEN,"Kirim hanya tersedia di Chat Dock yang terhubung.");
             }
         }
@@ -427,6 +427,7 @@ async fn post(s: &S, path: &str, q: &HashMap<String, String>, bytes: Bytes) -> O
         "/official/disconnect" if crate::PUBLIC_BUILD => json_h!(b,{
             match crate::official::disconnect(s,b["platform"].as_str().unwrap_or("")).await { Ok(())=>json!({"ok":true}), Err(e)=>json!({"error":e}) }
         }),
+        "/youtube/interaction" if crate::PUBLIC_BUILD => json_h!(b,{ crate::official::interaction::run(s,&b).await }),
         "/send" if crate::PUBLIC_BUILD => json_h!(b,{ crate::official::send(s,&b).await }),
         "/send" => json_h!(b, {
             let text: String = vstr(g(&b, "text")).chars().take(190).collect();

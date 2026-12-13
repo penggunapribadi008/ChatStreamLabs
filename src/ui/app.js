@@ -499,7 +499,10 @@ if(isStatic){
     else if(type==='likes'){if(!isAdmin){const pv=likes.tiktok;likes=data||{};showLikes();likeFx(pv,likes.tiktok);}}
     else if(type==='since'){since=data&&data.since!=null?data.since:null;showSince();}
     else if(type==='viewers'){if(!isAdmin){viewers=data;showViewers();}else if(isDash){viewers=data;dashRender();}}
-    else if(type==='msg'){if(!isAdmin&&!isPrev&&(!data.target||data.target===view))add(data);}};
+    else if(type==='cslLevel')window.dispatchEvent(new CustomEvent('cslLevel',{detail:data}));
+    else if(type==='msg'){if(!isAdmin&&!isPrev&&(!data.target||data.target===view))add(data);}
+    if(view==='dock'&&(type==='init'||type==='settings'||type==='status'||type==='cfg'))window.dispatchEvent(new Event('cslInteractionSync'));
+  };
 }
 // ---- jendela terkunci (pin): laporkan area yang menerima klik ----
 // v15.6.0: jendela terkunci tembus-klik penuh; HANYA tombol di bilah kontrol (v15.6.2: bulatan chat, kolom ketik, kirim, bulatan filter + pilihannya) yang menerima klik dan ketikan.
@@ -509,9 +512,9 @@ if(isLocked&&!isAdmin){
   let st=null,lastSg='';
   const add=(rs,e,pad)=>{const r=e.getBoundingClientRect();if(r.width>0&&r.height>0)rs.push({x:r.left-pad,y:r.top-pad,width:r.width+pad*2,height:r.height+pad*2});};
   const send=()=>{const rs=[],cl=document.body.classList,ks=cl.contains('lkscroll'),hk=cl.contains('lkhook');
-    document.querySelectorAll('#cbar .cbb,#cbar #msg').forEach(e=>add(rs,e,3)); // elemen yang disembunyikan (display:none) berukuran 0 dan dilewati
+    document.querySelectorAll('#cbar .cbb,#cbar #msg,#ixMini,#ixPanel').forEach(e=>add(rs,e,3)); // elemen yang disembunyikan (display:none) berukuran 0 dan dilewati
     let ls=null;
-    if(ks){
+    if(ks&&$('ixPanel').hidden){
       const tb=$('tobottom');if(tb.style.display!=='none')add(rs,tb,4);
       if(!hk)add(rs,$('lkstrip'),0);
       if(list.scrollHeight>list.clientHeight+1){const r=list.getBoundingClientRect();if(r.width>0&&r.height>0)ls={x:r.left,y:r.top,width:r.width,height:r.height};} // area yang ditelan hook roda: hanya kalau chat memang bisa di-scroll
@@ -1150,6 +1153,7 @@ function sendTargets(f,en,st){return f==='all'?PF4.filter(p=>en[p]&&/^terhubung/
 // v15.6.0: kolom ditutup begitu pesan berangkat (fokus kembali ke game); kalau gagal, kolom dibuka lagi dengan teksnya.
 const dockProof=window.__cslDockProof;
 delete window.__cslDockProof;
+/* mount-interactions */
 let shownSessions={};
 function currentDestinations(){
   return sendTargets(filt,EN,status).filter(p=>{

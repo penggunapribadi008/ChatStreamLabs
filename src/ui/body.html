@@ -3,10 +3,13 @@
 <div id="tb"><div class="ttl"><img src="/icon.png" alt=""><span id="tbt">ChatStream Labs</span></div><div class="wbs"><button class="wb" id="wmin" title="Perkecil" aria-label="Perkecil"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5h8"/></svg></button><button class="wb x" id="wclose" title="Tutup" aria-label="Tutup"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1L1 9"/></svg></button></div></div>
 <div id="app">
   <div id="top"><div class="vchip" id="chy"><img src="/yt.png" alt=""><b id="vy">-</b></div><div class="vchip" id="cht"><img src="/tt.png" alt=""><b id="vt">-</b></div><div class="vchip off" id="cw"><img src="/tw.png" alt=""><b id="vw">-</b></div><div class="vchip off" id="ck"><img src="/kick.png" alt=""><b id="vk">-</b></div><div id="tot" class="vchip" title="Penonton yang menonton saat ini, dari semua platform yang tersambung. Bukan angka puncak."><small>Total penonton</small><b id="vs">-</b></div></div>
+  <button id="ixMini" type="button" hidden title="Lihat Level CSL"></button>
   <div id="lw"><div id="nt"><div id="ntj"></div><div id="ntl"></div></div><div id="list"><div id="msgs"></div></div><div id="lkstrip"><i></i></div><button id="tobottom">&#8595; Chat terbaru</button></div>
+  <section id="ixPanel" hidden role="dialog" aria-label="Interaksi YouTube"></section>
   <div id="cbar">
     <div id="sendTo" role="status" hidden></div>
     <div id="cmp"><input aria-describedby="sendTo" id="msg" type="text" placeholder="Ketik pesan untuk penonton…" maxlength="150"><button type="button" class="cbb rnd" id="send" title="Kirim" aria-label="Kirim"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button></div>
+    <button type="button" class="cbb rnd" hidden id="ixOpen" aria-controls="ixPanel" aria-expanded="false" aria-label="Interaksi YouTube" title="Interaksi YouTube"></button>
     <button type="button" class="cbb rnd" id="cb_chat" title="Ketik chat" aria-label="Ketik chat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 20.5l1.6-5.4A8.5 8.5 0 1 1 21 11.5z"/></svg></button>
     <div id="fwrap"><div id="fltp"></div><button type="button" class="cbb rnd" id="fltb" title="Filter chat" aria-label="Filter chat"></button></div>
     <div id="cerr"></div>

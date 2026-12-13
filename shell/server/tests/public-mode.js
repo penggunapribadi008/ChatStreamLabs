@@ -47,6 +47,7 @@ async function verify(upgrade) {
     }
     assert.ok(!hooks.some(h=>h.name==='open'));
     assert.equal((await post('/send',{targets:['youtube'],text:'uji'})).status,403);
+    assert.equal((await post('/youtube/interaction',{action:'start',goal:5})).status,403);
     assert.equal((await fetch(base+'/ext')).status,403);
     assert.equal((await post('/settings',{view:'global',values:legacy})).status,200);
     assert.equal((await post('/ready',{})).status,200);
@@ -139,7 +140,7 @@ async function verify(upgrade) {
         window.ResizeObserver=class {observe(){} disconnect(){}};
         window.fetch=async (url,options)=>{
           if(url==='/send') sent.push(options);
-          return {status:200,json:async()=>({youtube:'ok'})};
+          return {ok:true,status:200,json:async()=>url==='/youtube/interaction'?{round:null}:{youtube:'ok'}};
         };
       }});
     try {
@@ -149,6 +150,15 @@ async function verify(upgrade) {
       data.settings.global.sendOn=true;
       data.settings.global.senders.youtube={account:'Kanal uji',session:'1'};
       events.onmessage({data:JSON.stringify({type:'init',data})});
+      await delay(5);
+      page.getElementById('ixOpen').click();
+      assert.equal(page.getElementById('ixPanel').hidden,false);
+      assert.equal(page.querySelectorAll('.ixOption').length,2);
+      page.querySelector('[data-act=add]').click();
+      page.querySelector('[data-act=add]').click();
+      assert.equal(page.querySelectorAll('.ixOption').length,4);
+      assert.equal(page.querySelector('[data-act=add]'),null);
+      page.querySelector('[data-act=hide]').click();
       page.getElementById('cb_chat').click();
       assert.match(page.getElementById('sendTo').textContent,/YouTube · Kanal uji/);
       const input=page.getElementById('msg');

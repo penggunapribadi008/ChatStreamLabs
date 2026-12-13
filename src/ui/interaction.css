@@ -1,0 +1,71 @@
+/* Interaksi dalam Chat Dock */
+#ixOpen[hidden],#cbar.open #ixOpen,#ixPanel [hidden],#ixPanel[hidden],#ixMini[hidden]{display:none!important}
+#ixOpen{opacity:.85}
+#ixOpen.on{background:#3c2028;color:#ff757e;border-color:#8b3844}
+#ixPanel,#ixMini{--ix-red:#ff5966;--ix-line:#35363e;--ix-muted:#b3b4c1;--ix-fill:#27282f;color:#fafafd;font:13px/1.45 var(--font-ui);text-align:left}
+#ixPanel{position:absolute;z-index:20;bottom:54px;right:10px;width:min(440px,calc(100% - 20px));max-height:calc(100% - 64px);background:#191a1f;border:1px solid #393a44;border-radius:17px;box-shadow:0 12px 36px #0008;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#474852 transparent}
+#ixPanel header,#ixPanel .ixRow,#ixPanel button,#ixMini{display:flex;align-items:center;gap:8px}
+#ixPanel header{position:sticky;top:0;background:#191a1f;padding:13px 16px 11px;z-index:1;border-bottom:1px solid var(--ix-line)}
+#ixPanel header strong{font-size:16px;letter-spacing:-.35px}
+#ixPanel header img{width:19px;height:19px}
+#ixPanel button,#ixMini{cursor:pointer;font:600 13px var(--font-ui);color:#f3f3f6;border:1px solid transparent;border-radius:9px;background:var(--ix-fill);min-height:34px;justify-content:center;padding:6px 10px}
+#ixPanel button:hover,#ixMini:hover{filter:brightness(1.18)}
+#ixPanel button:disabled{cursor:default;opacity:.48}
+#ixPanel button:focus-visible,#ixMini:focus-visible{outline:2px solid #ff8892;outline-offset:-2px}
+#ixPanel .ixPlain{background:none;min-height:28px;padding:3px;color:var(--ix-muted)}
+#ixPanel .ixPlain:hover{background:#303139;color:white}
+#ixPanel .ixRight{margin-left:auto}
+#ixPanel .ixBody{padding:14px 16px 16px}
+#ixPanel nav{display:flex;gap:3px;padding:4px;border-radius:12px;background:#101115;margin-bottom:15px}
+#ixPanel nav button{flex:1;color:var(--ix-muted);background:none;font-size:12px;padding:4px;min-height:31px}
+#ixPanel nav button[aria-pressed=true]{background:#303139;color:white;box-shadow:0 1px 4px #0005}
+#ixPanel nav button[aria-pressed=true] svg{color:var(--ix-red)}
+#ixPanel .ixSub{font-size:12px;color:var(--ix-muted);margin:0;overflow-wrap:anywhere}
+#ixPanel .ixName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ixPanel .ixTitle{font-weight:650;font-size:13px;margin:13px 0 6px;display:flex;align-items:center;justify-content:space-between}
+#ixPanel .ixTitle span{font-size:11px;font-weight:400;color:var(--ix-muted)}
+#ixPanel input{display:block;min-width:0;width:100%;padding:9px 11px;font:13px var(--font-ui);border:1px solid var(--ix-line);border-radius:9px;background:#101115;color:#fff;user-select:text}
+#ixPanel input:focus{outline:1px solid var(--ix-red);outline-offset:-1px}
+#ixPanel input::placeholder{color:#91939f}
+#ixPanel .ixOption{position:relative;margin-bottom:7px}
+#ixPanel .ixOption input{padding-left:34px}
+#ixPanel .ixOption i{font:600 12px var(--font-ui);position:absolute;left:12px;color:#ff8993}
+#ixPanel .ixOption button{position:absolute;right:6px}
+#ixPanel .ixOption:has(button) input{padding-right:36px}
+#ixPanel .ixAdd{font-size:12px;color:#ff8993}
+#ixPanel .ixAction{margin-top:14px}
+#ixPanel .ixAction button{flex:1}
+#ixPanel .ixPrimary{background:#e53a4b;color:white;min-height:37px}
+#ixPanel .ixError{margin-top:9px;color:#ff9ba4;overflow-wrap:anywhere}
+#ixPanel .ixQuestion{font-size:16px;line-height:1.4;overflow-wrap:anywhere;margin:12px 0}
+#ixPanel .ixResult{margin:12px 0;overflow-wrap:anywhere}
+#ixPanel .ixResult b{flex:none}
+#ixPanel .ixTrack{height:7px;border-radius:10px;background:#35363e;margin:6px 0;overflow:hidden}
+#ixPanel .ixTrack div{height:100%;border-radius:inherit;background:var(--ix-red);transition:width .3s ease-out}
+#ixPanel .ixBanner{background:linear-gradient(115deg,#392129,#24242c);border:1px solid #55343d;border-radius:12px;padding:14px;margin:0 0 13px}
+#ixPanel .ixBanner strong{font-size:20px;letter-spacing:-.5px}
+#ixPanel .ixBanner .ixRow{margin-bottom:8px}
+#ixPanel .ixGoal{flex:1;font-variant-numeric:tabular-nums}
+#ixPanel .ixGoal[aria-pressed=true]{color:#ff9ba4;background:#38212a;border-color:#b84653}
+#ixPanel time{font:600 14px var(--font-ui);font-variant-numeric:tabular-nums}
+#ixMini{flex:none;margin:4px 10px;display:flex;justify-content:flex-start;align-items:center;gap:9px;background:#232329;border-color:#36373f;font-size:12px}
+#ixMini span{flex:1;height:4px;background:#464750;border-radius:9px;overflow:hidden}
+#ixMini i{display:block;height:4px;background:var(--ix-red)}
+#ixMini svg{color:#ff808b}
+@media(max-width:350px){#ixPanel .ixBody{padding:12px}#ixPanel nav button{gap:4px}#ixPanel .ixAction button{font-size:12px;padding:5px}#ixPanel header{padding:9px 12px}}
+#ixPanel[aria-busy=true] #ixContent{opacity:.6;cursor:progress}
+
+#ixPanel{scroll-padding:55px 0 64px}
+#ixPanel .ixAction{position:sticky;bottom:0;background:#191a1f;box-shadow:0 -5px 0 #191a1f,0 6px 0 #191a1f}
+#ixPanel .ixError:not([hidden]){position:sticky;bottom:0;background:#191a1f;padding:6px 0}
+@media(max-height:580px){
+ #ixPanel header{padding:6px 12px}
+ #ixPanel .ixBody{padding:9px 12px 11px}
+ #ixPanel nav{padding:3px;margin-bottom:5px}
+ #ixPanel .ixTitle{margin:6px 0 4px}
+ #ixPanel input{padding-top:6px;padding-bottom:6px}
+ #ixPanel .ixOption{margin-bottom:5px}
+ #ixPanel .ixAction{margin-top:9px}
+ #ixPanel .ixQuestion{margin:8px 0}
+ #ixPanel .ixResult{margin:8px 0}
+}

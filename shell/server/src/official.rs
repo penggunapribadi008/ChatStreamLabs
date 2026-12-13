@@ -1,4 +1,5 @@
 //! Koneksi resmi hanya untuk kanal yang dimiliki akun pemberi izin.
+pub mod interaction;
 use crate::server::S;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use futures_util::{SinkExt, StreamExt};
@@ -107,6 +108,7 @@ struct Account {
 }
 #[derive(Default)]
 pub struct Official {
+    interactions: interaction::Interactions,
     #[cfg(test)]
     mock_origin: Mutex<Option<String>>,
     slots: Mutex<HashMap<String, Slot>>,
@@ -1086,6 +1088,14 @@ mod tests {
                 assert_eq!(b["transport"]["session_id"], "socket");
                 json!({"data":[{}]})
             }
+            "/youtube/v3/liveChat/messages/transition" => json!({"id":"poll","snippet":{"pollDetails":{"status":"closed","metadata":{"questionText":"Q","options":[{"optionText":"A","tally":"2"},{"optionText":"B","tally":"0"}]}}}}),
+            "/youtube/v3/liveChat/messages" if serde_json::from_slice::<Value>(&body).unwrap()["snippet"]["type"]=="pollEvent" => {
+                let mut poll:Value=serde_json::from_slice(&body).unwrap();
+                assert_eq!(poll["snippet"]["liveChatId"],"room");
+                poll["id"]=json!("poll");
+                poll["snippet"]["pollDetails"]["status"]=json!("active");
+                poll
+            }
             "/youtube/v3/liveChat/messages" | "/helix/chat/messages" => {
                 api.posts.fetch_add(1, Ordering::SeqCst);
                 let b: Value = serde_json::from_slice(&body).unwrap();
@@ -1214,6 +1224,18 @@ mod tests {
         assert!(send(&s,&b).await["error"].is_string());
         let accounts = sender_status(&s);
         b["sessions"] = json!({"youtube":accounts["youtube"]["session"],"twitch":accounts["twitch"]["session"]});
+        let session=&accounts["youtube"]["session"];
+        let mut request=json!({"action":"create","question":"Q","options":["A","B"],"session":"stale"});
+        assert!(interaction::run(&s,&request).await["error"].is_string());
+        request["session"]=session.clone();
+        assert_eq!(interaction::run(&s,&request).await["poll"]["status"],"active");
+        request["action"]=json!("close");
+        assert!(interaction::run(&s,&request).await["error"].is_string());
+        request["id"]=json!("poll");
+        assert_eq!(interaction::run(&s,&request).await["poll"]["options"][0]["tally"],"2");
+        request["action"]=json!("refresh");
+        assert_eq!(interaction::run(&s,&request).await,json!({"poll":null}));
+        assert!(interaction::run(&s,&request).await["error"].is_string());
         s.st.lock().unwrap().yt_live = "other-video".into();
         let result = send(&s,&b).await;
         assert_ne!(result["youtube"], "ok");

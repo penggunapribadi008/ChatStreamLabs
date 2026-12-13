@@ -103,6 +103,7 @@ async fn run_yt(s: S, my: u64, t: YtTarget) {
             match yt::fetch_chat(&s, &opts).await {
                 Ok((items, cont)) => {
                     for c in items {
+                        crate::official::interaction::on_chat(&s,&opts.live_id,&c);
                         s.push(yt::chat_to_msg(&c));
                     }
                     opts.continuation = cont;
