@@ -45,7 +45,7 @@
   <div class="pane on" id="pk"><div class="pageheading"><h1>Koneksi</h1></div>
     <div class="connectgroup">
       <div class="cng">
-      <div class="cn" id="cn_youtube"><div class="cnh"><img src="/yt.png" alt=""><b>YouTube</b><label class="sw" title="Aktifkan / nonaktifkan YouTube"><input type="checkbox" id="en_youtube"><i></i></label></div><div class="cnr"><input type="text" id="yt" placeholder="@username, link channel, atau ID channel (UC...)"><div class="cst" id="st_youtube"></div></div></div>
+      <div class="cn" id="cn_youtube"><div class="cnh"><img src="/yt.png" alt=""><b>YouTube</b><label class="sw" title="Aktifkan / nonaktifkan YouTube"><input type="checkbox" id="en_youtube"><i></i></label></div><div class="cnr"><input type="text" id="yt" placeholder="@username, link channel, atau ID channel (UC...)"><div class="cst" id="st_youtube"></div><button id="ytUse" class="btn b3 sm" type="button" hidden>Pakai kanal saya</button></div></div>
       <div class="cn" id="cn_tiktok"><div class="cnh"><img src="/tt.png" alt=""><b>TikTok</b><label class="sw" title="Aktifkan / nonaktifkan TikTok"><input type="checkbox" id="en_tiktok"><i></i></label></div><div class="cnr"><input type="text" id="tk" placeholder="Username TikTok, contoh @namakamu"><div class="cst" id="st_tiktok"></div></div></div>
       <div class="cn" id="cn_twitch"><div class="cnh"><img src="/tw.png" alt=""><b>Twitch <span class="exp">eksperimental</span></b><label class="sw" title="Aktifkan / nonaktifkan Twitch"><input type="checkbox" id="en_twitch"><i></i></label></div><div class="cnr"><input type="text" id="twu" placeholder="Username Twitch, contoh namakamu"><div class="cst" id="st_twitch"></div></div></div>
       <div class="cn" id="cn_kick"><div class="cnh"><img src="/kick.png" alt=""><b>Kick <span class="exp">eksperimental</span></b><label class="sw" title="Aktifkan / nonaktifkan Kick"><input type="checkbox" id="en_kick"><i></i></label></div><div class="cnr"><input type="text" id="kku" placeholder="Username Kick, contoh namakamu"><div class="cst" id="st_kick"></div></div><details class="kkopt"><summary>Kick tidak mau tersambung?</summary><input type="number" id="kkroom" placeholder="ID chatroom Kick (opsional)"></details></div>
@@ -54,10 +54,16 @@
       <div class="btns"><button class="btn b1" id="conn">Sambungkan</button><button class="btn b2" id="disc">Putuskan</button></div></div>
     <div class="card" id="senderCard" hidden>
       <h3>Kirim dari Chat Dock</h3>
-      <p class="hint">Sambungkan live milikmu, lalu beri izin lewat browser. Di Chat Dock, Enter atau tombol Kirim langsung mengirim ke semua tujuan yang tertera di atas kolom pesan.</p>
-      <p class="hint" id="youtubePermission">Izin Google untuk kirim chat juga mencakup melihat, mengedit, dan menghapus video, rating, komentar, serta teks video. ChatStream Labs memakai izin ini untuk mengenali kanal dan siaran aktif milikmu, mengirim pesan, serta membuat dan mengakhiri polling yang kamu pilih.</p>
-      <p class="hint" id="youtubeLoginInfo" hidden></p>
-      <div class="manualrow" data-sender="youtube"><img src="/yt.png" alt="" width="20"><b>YouTube</b><span class="hint" role="status"></span><button aria-describedby="youtubePermission youtubeLoginInfo" class="btn b3 sm" type="button">Izinkan kirim</button></div>
+      <p class="hint" id="senderHelp">Untuk membaca chat saja, cukup isi username. Kamu bisa login YouTube sebelum live.</p>
+      <details open id="ytPrivacy" class="clean-disclosure"><summary>Izin Google dan penyimpanan akun</summary>
+      <p class="hint" id="youtubePermission">Izin Google untuk kirim chat juga mencakup melihat, mengedit, dan menghapus video, rating, komentar, serta teks video. CSL memakai izin ini untuk mengenali kanal dan siaranmu, mengirim chat, serta mengelola polling yang kamu pilih.</p>
+      <p class="hint" id="youtubeLoginInfo" hidden></p></details>
+      <div class="manualrow ytIdentity" data-sender="youtube">
+        <div class="ytFace"><img id="ytPhoto" alt="" referrerpolicy="no-referrer" hidden><img src="/yt.png" alt="" width="20"></div>
+        <div class="ytDetails"><b id="ytName">YouTube</b><span id="ytHandle" class="hint" hidden></span></div>
+        <span class="hint" role="status" aria-live="polite"></span>
+        <button aria-describedby="youtubePermission youtubeLoginInfo" class="btn b3 sm" type="button">Login dengan Google</button>
+      </div>
       <div class="manualrow" data-sender="twitch"><img src="/tw.png" alt="" width="20"><b>Twitch</b><span class="hint" role="status"></span><button class="btn b3 sm" type="button">Izinkan kirim</button></div>
     </div>
     <div class="card sendcard"><h3 class="h3sw"><span>Kirim Chat <span class="exp">Eksperimental</span></span><label class="sw" title="Aktifkan kolom kirim chat di dock"><input type="checkbox" id="sendOn" aria-label="Aktifkan Kirim Chat"><span class="kn"></span></label></h3>

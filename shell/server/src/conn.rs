@@ -45,6 +45,7 @@ async fn retry_wait(s: &S, k: &str, msg: &str, ms: u64) {
 // ---------------------------------------------------------------- YouTube
 pub fn start_yt(s: &S) {
     let my = bump(s, 0);
+    crate::official::clear_sender(s,"youtube");
     s.set_viewers("youtube", None);
     if !s.is_en("youtube") {
         return s.set_status("youtube", "nonaktif");
@@ -93,6 +94,7 @@ async fn run_yt(s: S, my: u64, t: YtTarget) {
         }
         poll_yt(&s, &opts.live_id, my);
         s.set_status("youtube", "terhubung");
+        crate::official::youtube::connected_live(&s);
         // Sesudah tersambung, error sesaat (sinyal putus 1-2 detik) diabaikan; baru putus kalau 6 error dalam 20 detik (mis. live sudah berakhir).
         let mut errs: Vec<Instant> = vec![];
         let why = loop {
@@ -118,6 +120,8 @@ async fn run_yt(s: S, my: u64, t: YtTarget) {
                 }
             }
         };
+        if cur_gen(&s, 0) != my {return;}
+        crate::official::clear_sender(&s,"youtube");
         retry_wait(&s, "youtube", &why, 15_000).await;
     }
 }

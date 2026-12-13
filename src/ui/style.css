@@ -658,3 +658,23 @@ body:is(.settings,.dashboard) #pp .platform-settings .plat,body:is(.settings,.da
 /* V2.3.1 — Kirim Chat: only the heading and master switch remain when OFF.
    Public browser mode is independent from the desktop send feature. */
 #pk .sendcard:has(#sendOn:not(:checked)):not(:has(.h3sw > label[hidden])) > :not(h3){display:none!important}
+
+/* Identitas pengirim di Koneksi */
+#pk .ytIdentity{border-top:1px solid var(--line);padding:14px 0 0;margin-top:14px;gap:10px 12px}
+#pk .ytFace{display:grid;place-items:center;position:relative;width:34px;height:34px;flex:none}
+#pk .ytFace img{width:28px;height:28px}
+#pk #ytPhoto{width:34px;height:34px;object-fit:cover;border-radius:50%}
+#pk .ytFace.hasPhoto img:last-child{width:16px;height:16px;position:absolute;right:-3px;bottom:-2px}
+#pk .ytDetails{display:grid;gap:2px;flex:1 1 110px;min-width:0}
+#pk .ytDetails>*{margin:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#pk .ytIdentity [role=status]{margin:0;max-width:45%;overflow-wrap:anywhere}
+#pk .ytIdentity.ytReady [role=status]{color:#6fd5aa}
+#pk .ytIdentity.ytReady [role=status]:before{content:'';display:inline-block;background:currentColor;width:6px;height:6px;border-radius:50%;vertical-align:middle;margin-right:6px}
+#pk #ytUse{margin-left:auto}
+#pk #youtubeLoginInfo{overflow-wrap:anywhere}
+@media(max-width:850px){#pk .ytIdentity [role=status]{order:4;flex-basis:100%;max-width:none}}
+#pk #ytPrivacy{margin-top:12px}
+#pk #ytPrivacy summary{min-height:36px;padding:10px 0}
+#pk #ytPrivacy:not([open])+.ytIdentity{margin-top:0}
+#pk #ytPrivacy[open] .hint{margin:0 0 8px}
+#pk .ytIdentity [role=status]{line-height:1.5}

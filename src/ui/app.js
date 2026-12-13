@@ -135,7 +135,7 @@ function showViewers(){showLikes();$('vy').textContent=fmt(viewers.youtube);$('v
   const a=PF4.filter(p=>EN[p]).map(k=>viewers[k]).filter(x=>x!=null);$('vs').textContent=a.length?fmt(a.reduce((x,y)=>x+y,0)):'-';}
 function stView(v){v=String(v||'-');if(/^terhubung/i.test(v))return['ok','Terhubung'+v.slice(9)];if(/^(channel tidak ketemu|nama channel kembar|youtube minta persetujuan|username tidak dikenali)/i.test(v))return['bad',v.replace(/ - coba lagi \d+ detik$/,'').replace(/^./,c=>c.toUpperCase())]; // v1.1.15: alasan jelas untuk isian channel yang salah (bukan "belum live")
   if(/not found|not online|isn't online|tidak ditemukan|offline/i.test(v))return['wait','Belum live, mencoba lagi'];if(/gagal|coba lagi/i.test(v))return['bad','Gagal tersambung, mencoba lagi'];return['',v.charAt(0).toUpperCase()+v.slice(1)];}
-function showSt(s){status=s;if(isSet && publicChat) renderSenders();PF4.forEach(k=>{const b=$('st_'+k);if(!b)return;b.textContent='';if(!EN[k])return;const [c,t]=stView(s[k]),v=document.createElement('span');v.className='sv'+(c?' '+c:'');v.textContent=t;b.appendChild(v);});showViewers();if(isDash)dashRender();}
+function showSt(s){status=s;if(isSet && publicChat) renderSenders();PF4.forEach(k=>{const b=$('st_'+k);if(!b)return;b.textContent='';if(!EN[k])return;const [c,t]=stView(k==='youtube' && s[k]==='belum diisi' && $('yt').value.trim()?'belum disambungkan':s[k]),v=document.createElement('span');v.className='sv'+(c?' '+c:'');v.textContent=t;b.appendChild(v);});showViewers();if(isDash)dashRender();}
 // dipanggil saat switch platform berubah (dan saat pertama dimuat)
 const fltIcon=p=>p==='all'?FLT_ALL:'<img src="'+PL[p]+'" alt="">';
 function fltBuild(){const b=$('fltb'),pk=$('fltp');if(!b||!pk)return;const on=PF4.filter(p=>EN[p]);
@@ -143,26 +143,62 @@ function fltBuild(){const b=$('fltb'),pk=$('fltp');if(!b||!pk)return;const on=PF
   b.innerHTML=fltIcon(filt);b.title='Filter chat: '+(filt==='all'?'Semua':PNAME[filt]);
   pk.innerHTML=['all',...on].map(p=>'<button type="button" class="cbb rnd fo'+(p===filt?' on':'')+'" data-f="'+p+'" title="'+(p==='all'?'Semua':PNAME[p])+'">'+fltIcon(p)+'</button>').join('');}
 function setFilt(v){filt=v;updateDestination();try{localStorage.setItem('flt',filt)}catch{};fltBuild();applyStyle();toLatest();} // v15.6.0: filter berupa ikon (bulatan di kolom ketik), bukan <select>
+let ytAutofill=null;
+function renderYouTube(sender,connected){
+  const profile=sender.profile, handle=profile?.handle||'';
+  const input=$('yt'),photo=$('ytPhoto'),face=photo.parentElement;
+  const details=$('ytPrivacy');
+  if(details.dataset.linked!==String(!!profile)){
+    details.open=!profile;
+    details.dataset.linked=String(!!profile);
+  }
+  details.hidden=!EN.youtube&&!profile;
+  $('senderHelp').textContent=profile||!EN.youtube?'Enter di Chat Dock langsung mengirim ke semua tujuan yang tertera.':'Untuk membaca chat saja, cukup isi username. Kamu bisa login YouTube sebelum live.';
+  $('ytName').title=$('ytName').textContent=profile?.name||'YouTube';
+  $('ytHandle').textContent=handle;
+  $('ytHandle').hidden=!handle;
+  const avatar=/^https:\/\/yt3\.(ggpht|googleusercontent)\.com\//.test(profile?.avatar||'')?profile.avatar:'';
+  if((photo.getAttribute('src')||'')!==avatar){
+    photo.hidden=true;face.classList.remove('hasPhoto');
+    photo.onload=()=>{if(photo.getAttribute('src')===avatar && avatar){photo.hidden=false;face.classList.add('hasPhoto');}};
+    photo.onerror=()=>{photo.hidden=true;face.classList.remove('hasPhoto');};
+    if(avatar)photo.src=avatar;else photo.removeAttribute('src');
+  }
+  if(handle && ytAutofill!==handle && !connected && (!input.value.trim() || (ytAutofill==='' && document.activeElement!==input)))input.value=handle;
+  ytAutofill=handle;
+  const syncUse=()=>{
+    $('ytUse').hidden=!handle||input.value.trim().toLowerCase()===handle.toLowerCase();
+    const label=$('st_youtube').querySelector('.sv');
+    if(label && status.youtube==='belum diisi')label.textContent=input.value.trim()?'Belum disambungkan':'Belum diisi';
+  };
+  input.oninput=syncUse;
+  $('ytUse').onclick=()=>{input.value=handle;syncUse();input.focus();};
+  syncUse();
+}
 function renderSenders(){
   const senders = S.global?.senders || {};
-  $('senderCard').hidden = !EN.youtube && !EN.twitch;
-  $('youtubePermission').hidden = !EN.youtube;
+  $('senderCard').hidden = !EN.youtube && !EN.twitch && !senders.youtube?.profile;
+  $('youtubePermission').hidden = !EN.youtube&&!senders.youtube?.profile;
   const info=$('youtubeLoginInfo'),host=senders.youtube?.loginHost;
-  info.hidden=!EN.youtube||!host;
-  info.textContent=info.hidden?'':'Saat login, layanan CSL di '+host+' memproses kode dan token sementara lewat Cloudflare. Pesan dan polling dikirim langsung ke YouTube. Izin sesi perlu diperbarui setelah kedaluwarsa.';
+  info.hidden=(!EN.youtube&&!senders.youtube?.profile)||!host;
+  info.textContent=info.hidden?'':'Token disimpan terenkripsi di Windows. Saat login dan perpanjangan akses, '+host+' memproses token melalui Cloudflare. Cabut izin untuk menghapus sesi.';
   for(const row of document.querySelectorAll('[data-sender]')){
     const platform = row.dataset.sender;
     const sender = senders[platform] || {};
     const button = row.querySelector('button');
     const connected = status[platform] === 'terhubung';
-    const linked = sender.account || sender.pending;
+    const youtube=platform==='youtube', profile=sender.profile;
+    if(youtube)renderYouTube(sender,connected);
+    const linked = profile || sender.account || sender.pending;
     row.hidden = !EN[platform] && !linked;
-    button.disabled = !linked && (!sender.configured || !connected);
-    button.textContent = sender.account ? 'Cabut izin' : sender.pending ? 'Batalkan' : 'Izinkan kirim';
+    button.disabled = !linked && (!sender.configured || (!youtube && !connected));
+    button.textContent = profile || sender.account ? 'Cabut izin' : sender.pending ? 'Batalkan' : youtube ? 'Login dengan Google' : 'Izinkan kirim';
     let message = sender.notice || (connected ? 'Siap diberi izin' : 'Sambungkan live dulu');
-    if(!sender.configured) message = sender.needsSetup?'Login Google belum disiapkan. Untuk uji lokal, atur ChatStreamLabs.YouTube di Credential Manager lalu buka ulang CSL.':'Client ID belum disetel di build ini';
+    if(youtube && !sender.notice)message=profile ? (connected?'Memeriksa siaran…':'Akun tertaut') : 'Belum login';
+    if(!sender.configured) message = sender.needsSetup?'Login Google belum disiapkan di versi ini.':'Client ID belum disetel di build ini';
     if(sender.pending) message = 'Menunggu izin di browser';
-    if(sender.account) message = 'Pengirim · ' + sender.account;
+    if(sender.account) message = profile ? (connected?'Siap mengirim':'Akun tertaut') : 'Pengirim · ' + sender.account;
+    if(youtube)row.classList.toggle('ytReady',!!profile && !sender.notice);
     row.querySelector('[role=status]').textContent = message;
   }
 }
@@ -821,7 +857,7 @@ if(publicChat){
     button.onclick = async () => {
       const sender = S.global?.senders?.[platform];
       if(!sender) return;
-      const route = sender.account || sender.pending ? '/official/disconnect' : '/official/authorize';
+      const route = sender.profile || sender.account || sender.pending ? '/official/disconnect' : '/official/authorize';
       button.disabled = true;
       try {
         const result = await (await post(route,{platform})).json();
@@ -895,7 +931,7 @@ $('obsadd').onclick=async()=>{const m=$('obsmsg');m.className='hint';m.textConte
   const r=await(await post('/obs-add',{width:+$('obsW').value||500,height:+$('obsH').value||900,...(!publicChat||$('obsPass').value?{password:$('obsPass').value}:{})})).json();
   if(r.error){m.className='hint no';m.textContent='Gagal: '+r.error;}else{m.className='hint ok';m.textContent='Berhasil ditambahkan ke OBS.';}};
 }
-function initSettings(){fill('dock');fill('overlay');fillGlobal();applyUi(cur('dock'));$('yt').value=conf.youtube||'';$('tk').value=conf.tiktok||'';$('twu').value=conf.twitch||'';$('kku').value=conf.kick||'';$('kkroom').value=conf.kickRoom||'';$('u2').value=location.origin+'/?view=overlay';showPort();syncPlats();
+function initSettings(){fill('dock');fill('overlay');fillGlobal();applyUi(cur('dock'));$('yt').value=conf.youtube||S.global?.senders?.youtube?.profile?.handle||'';$('tk').value=conf.tiktok||'';$('twu').value=conf.twitch||'';$('kku').value=conf.kick||'';$('kkroom').value=conf.kickRoom||'';$('u2').value=location.origin+'/?view=overlay';showPort();syncPlats();
   hk={...HK_DEF,...((S.global&&S.global.hotkeys)||{})};hkRender();snapAll();setTab(isDash?'d':'k');acct();setInterval(()=>{if(!document.hidden){acct();}},5000);if(isDash)initDash();
   addEventListener('beforeunload',()=>{fetch('/draft-clear',{method:'POST',headers:controlHeaders,body:'{}',keepalive:true});});}
 // ---- Dashboard: sidebar, halaman beranda, pratinjau kanan (Pribadi / Overlay), laporan ----

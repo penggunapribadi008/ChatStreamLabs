@@ -15,7 +15,7 @@ const call=(form=params,headers={},path='/token')=>worker.fetch(new Request(orig
 test('health returns just public metadata',async()=>{
   const request=new Request(origin+'/health');
   assert.equal((await worker.fetch(request,{})).status,503);
-  assert.deepEqual(await (await worker.fetch(request,env)).json(),{version:1,client_id:id});
+  assert.deepEqual(await (await worker.fetch(request,env)).json(),{version:2,client_id:id});
 });
 
 test('reject invalid input before contacting Google',async t=>{
@@ -62,4 +62,24 @@ test('configured rate limiter blocks calls before token exchange',async t=>{
     {...env,LOGIN_LIMITER:{limit:async()=>({success:false})}});
   assert.equal(r.status,429);
   assert.equal(upstream.mock.calls.length,0);
+});
+
+test('session and refresh accept only their dedicated grants',async t=>{
+  const grant={client_id:id,grant_type:'refresh_token',refresh_token:'fixture-only'};
+  const mock=t.mock.method(globalThis,'fetch',async(url,init)=>{
+    const sent=Object.fromEntries(new URLSearchParams(init.body));
+    assert.equal(url,'https://oauth2.googleapis.com/token');
+    assert.equal(sent.client_secret,env.CSL_GOOGLE_DESKTOP_SECRET);
+    if(sent.grant_type==='refresh_token')assert.deepEqual(sent,{...grant,client_secret:env.CSL_GOOGLE_DESKTOP_SECRET});
+    return Response.json({access_token:'test',token_type:'Bearer',expires_in:3600,scope,refresh_token:'fixture-only',other:'discard'});
+  });
+  for(const [form,path] of [[grant,'/token'],[params,'/refresh'],[grant,'/session'],[{...grant,extra:'no'},'/refresh']])
+    assert.equal((await call(form,{},path)).status,400);
+  assert.equal(mock.mock.calls.length,0);
+  for(const [form,path] of [[params,'/session'],[grant,'/refresh']]){
+    const r=await call(form,{},path);
+    assert.equal(r.headers.get('cache-control'),'no-store');
+    const data=await r.json();
+    assert.equal(data.refresh_token,'fixture-only');assert.equal(data.other,undefined);
+  }
 });

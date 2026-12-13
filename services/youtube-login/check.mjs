@@ -8,7 +8,7 @@ if (!host) {
   const res=await fetch('https://'+host+'/health',{redirect:'error',signal:AbortSignal.timeout(10000)});
   if (!res.ok) throw Error('Layanan OAuth belum siap. Periksa konfigurasi Worker.');
   const data=await res.json();
-  if (data.version!==1 || !data.client_id || data.client_id!==process.env.CSL_GOOGLE_CLIENT_ID)
-    throw Error('Client ID Worker tidak cocok dengan build.');
+  if (data.version!==2 || !data.client_id || data.client_id!==process.env.CSL_GOOGLE_CLIENT_ID)
+    throw Error('Periksa versi Worker (minimal kode versi 2) dan kecocokan Client ID dengan build.');
   console.log('Konfigurasi Worker cocok. Login asli tetap harus diuji.');
 }

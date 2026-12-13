@@ -18,7 +18,7 @@ if(publicChat && view==='dock' && !isPrev && !isStatic){
     const account=sender();
     displayedSession=account?.session;
     if(!account?.account || !displayedSession){
-      return '<h3 class="ixQuestion">Hubungkan akun pengirim</h3><p class="ixSub">Buka Koneksi → Kirim dari Chat Dock → YouTube → Izinkan kirim. Pilih akun pemilik siaran.</p>';
+      return '<h3 class="ixQuestion">Hubungkan akun pengirim</h3><p class="ixSub">Login dengan Google di Koneksi, lalu sambungkan siaran milik akun itu.</p>';
     }
     let html='<div class="ixRow"><span class="ixName">'+safe(account.account)+'</span><button data-act="refresh" class="ixRight ixPlain" title="Periksa polling aktif">'+refresh+' Perbarui</button></div>';
     if(!poll){

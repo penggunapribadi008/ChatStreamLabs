@@ -1,5 +1,6 @@
 //! Koneksi resmi hanya untuk kanal yang dimiliki akun pemberi izin.
 pub mod interaction;
+pub mod youtube;
 use crate::server::S;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use futures_util::{SinkExt, StreamExt};
@@ -157,6 +158,7 @@ pub struct Official {
 }
 #[derive(Default)]
 struct Slot {
+    link: Option<youtube::Link>,
     valid_until: Option<Instant>,
     ready: bool,
     epoch: u64,
@@ -418,6 +420,7 @@ pub fn sender_status(s: &crate::server::Srv) -> Value {
             "configured": p.client().is_ok() && (p!=Platform::Youtube || youtube_ready()),
             "loginHost": if p==Platform::Youtube {relay_host()} else {""},
             "needsSetup": p==Platform::Youtube && p.client().is_ok() && !youtube_ready(),
+            "profile": slot.and_then(|v|v.link.as_ref()).map(|l|&l.profile),
             "pending": pending,
             "account": account.map(|a| &a.name),
             "session": account.map(|a| a.epoch.to_string()),
@@ -430,6 +433,10 @@ pub fn sender_status(s: &crate::server::Srv) -> Value {
 pub fn authorize_sender(s: &S, name: &str) -> Result<()> {
     let p = Platform::parse(name)?;
     p.client()?;
+    if p==Platform::Youtube {
+        if s.official.slots.lock().unwrap().get(name).is_some_and(|v|v.link.is_some()) {return Err("Cabut izin akun lama terlebih dahulu.".into());}
+        return begin(s,name,true,Some(String::new()));
+    }
     begin(s, name, true, Some(active_target(s, p)?))
 }
 
@@ -453,6 +460,9 @@ fn begin(s: &S, name: &str, write: bool, target: Option<String>) -> Result<()> {
         "https://id.twitch.tv/oauth2/authorize"
     })
     .unwrap();
+    if p==Platform::Youtube && target.as_deref()==Some("") {
+        url.query_pairs_mut().extend_pairs([("access_type","offline"),("prompt","consent select_account")]);
+    }
     url.query_pairs_mut().extend_pairs([
         ("client_id", client.as_str()),
         ("redirect_uri", &p.redirect(port)),
@@ -546,11 +556,13 @@ async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String
     if p == Platform::Youtube {
         if !relay_host().is_empty() {
             token_url = relay_url(relay_host())?;
+            if pending.target.as_deref()==Some("") {token_url=format!("https://{}/session",relay_host());}
         } else {
             secret = local_secret(&client).ok_or("Konfigurasi Google lokal tidak tersedia. Periksa Credential Manager lalu buka ulang CSL.")?;
             form.push(("client_secret", secret.as_str()));
         }
     }
+    let started_ms=crate::util::now_ms();
     let requested_at = Instant::now();
     let result = request_result(http.post(endpoint(s, token_url)).form(&form), true)
         .await
@@ -571,6 +583,9 @@ async fn finish(s: &S, p: Platform, pending: Pending, q: &HashMap<String, String
         .all(|scope| scopes.contains(&scope))
     {
         return Err("Izin yang dipilih belum diberikan.".into());
+    }
+    if p==Platform::Youtube && pending.target.as_deref()==Some("") {
+        return youtube::bind(s,pending.epoch,&result,started_ms).await;
     }
     let (id, name, chat) = if p == Platform::Youtube {
         let chan = response(
@@ -942,6 +957,7 @@ pub async fn disconnect(s: &S, name: &str) -> Result<()> {
         .get(name)
         .and_then(|slot| slot.account.as_ref())
         .and_then(|a| access(a).ok());
+    let token=if p==Platform::Youtube {youtube::unlink(s)?.or(token)}else{token};
     reset(s, name);
     publish(s);
     if let Some(token) = token {
@@ -1095,9 +1111,14 @@ mod tests {
         let method = req.method().clone();
         let body = axum::body::to_bytes(req.into_body(), 8192).await.unwrap();
         let result = match route.as_str() {
-            "/token" | "/oauth2/token" => {
+            "/token" | "/session" | "/refresh" | "/oauth2/token" => {
                 let form: HashMap<String, String> =
                     url::form_urlencoded::parse(&body).into_owned().collect();
+                if form["grant_type"]=="refresh_token" {
+                    assert_eq!(form["refresh_token"],"refresh-fixture");
+                    assert_eq!(form.len(),if relay_host().is_empty(){4}else{3});
+                    return json!({"access_token":"renewed-fixture","scope":Platform::Youtube.scopes(true,true),"expires_in":3600}).to_string().into_response();
+                }
                 assert!(form["code_verifier"].len() >= 43);
                 if !relay_host().is_empty() || route=="/oauth2/token" {
                     assert!(!form.contains_key("client_secret"));
@@ -1115,15 +1136,15 @@ mod tests {
                         .into_response();
                 }
                 assert_eq!(form["code"], "fixture-code");
-                let scope = if route == "/token" {
+                let scope = if route != "/oauth2/token" {
                     json!(Platform::Youtube.scopes(true, false))
                 } else {
                     json!(["user:read:chat", "user:write:chat"])
                 };
-                json!({"access_token":"private-fixture","scope":scope,"expires_in":3600})
+                json!({"refresh_token":"refresh-fixture","access_token":"private-fixture","scope":scope,"expires_in":3600})
             }
             "/youtube/v3/channels" => {
-                json!({"items":[{"id":"owner","snippet":{"title":"Kanal uji"}}]})
+                json!({"items":[{"id":"owner","snippet":{"title":"Kanal uji","customUrl":"@kanaluji"}}]})
             }
             "/youtube/v3/liveBroadcasts" => {
                 json!({"items":[{"id":"video-test1","snippet":{"channelId":"owner","liveChatId":"room"},"status":{"lifeCycleStatus":"live"}}]})
@@ -1353,6 +1374,48 @@ mod tests {
         assert!(callback(&s, "twitch", &denied).await.is_err());
         assert!(!may_send(&s, "twitch"));
         assert_eq!(s.st.lock().unwrap().status["twitch"], "terhubung");
+        disconnect(&s, "youtube").await.unwrap();
+        assert!(!dir.join("youtube-session-v2.dpapi").exists());
+        s.st.lock().unwrap().yt_live.clear();
+        authorize_sender(&s,"youtube").unwrap();
+        let state=s.official.slots.lock().unwrap()["youtube"].pending.as_ref().unwrap().state.clone();
+        callback(&s,"youtube",&HashMap::from([("state".into(),state),("code".into(),"fixture-code".into())])).await.unwrap();
+        assert!(!may_send(&s,"youtube"));
+        assert_eq!(sender_status(&s)["youtube"]["profile"]["handle"],"@kanaluji");
+        assert!(!sender_status(&s).to_string().contains("refresh-fixture"));
+        let path=dir.join("youtube-session-v2.dpapi");
+        let bytes=std::fs::read(&path).unwrap();
+        assert!(!String::from_utf8_lossy(&bytes).contains("refresh-fixture"));
+        let mut stored:Value=serde_json::from_slice(&protect(&bytes,false).unwrap()).unwrap();
+        stored["until"]=json!(0);
+        std::fs::write(&path,protect(stored.to_string().as_bytes(),true).unwrap()).unwrap();
+        let restored=crate::server::Srv::new(dir.clone(),dir.clone(),crate::bridge::Bridge::new());
+        *restored.official.mock_origin.lock().unwrap()=Some(addr.to_string());
+        youtube::restore(&restored);
+        assert_eq!(sender_status(&restored)["youtube"]["profile"]["name"],"Kanal uji");
+        {
+            let mut st=restored.st.lock().unwrap();
+            st.cfg.insert("enabled".into(),json!({"youtube":true}));
+            st.status.insert("youtube".into(),json!("terhubung"));
+            st.yt_live="video-test1".into();
+        }
+        youtube::connected_live(&restored);
+        tokio::time::timeout(Duration::from_secs(3),async {
+            while !may_send(&restored,"youtube"){tokio::time::sleep(Duration::from_millis(10)).await;}
+        }).await.unwrap();
+        assert_eq!(access(restored.official.slots.lock().unwrap()["youtube"].account.as_ref().unwrap()).unwrap(),"renewed-fixture");
+        restored.st.lock().unwrap().yt_live="different".into();
+        youtube::connected_live(&restored);
+        assert!(!may_send(&restored,"youtube"));
+        tokio::time::timeout(Duration::from_secs(3),async {
+            while !sender_status(&restored)["youtube"]["notice"].as_str().unwrap_or("").contains("Hanya baca"){
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }).await.unwrap();
+        assert!(!may_send(&restored,"youtube"));
+        assert!(interaction::run(&restored,&request).await["error"].is_string());
+        disconnect(&restored,"youtube").await.unwrap();
+        assert!(!path.exists());
         server.abort();
         std::fs::remove_dir_all(dir).unwrap();
     }
